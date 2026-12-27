@@ -4,9 +4,9 @@
 
 **禾秝軟體開發團隊**
 
-大改版：只留下三件事 —— **讀卡號**、**金鑰（字典 / nested / darkside / 離線樣本）**、**卡片模擬（HCE NDEF）**
+大改版：只留下三件事 —— **讀卡號**、**金鑰（字典 / nested / darkside / 離線樣本 / 寫回卡片）**、**卡片模擬（HCE NDEF / 自訂 APDU）**
 
-[![Version](https://img.shields.io/badge/version-v5.2.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
+[![Version](https://img.shields.io/badge/version-v5.3.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Android](https://img.shields.io/badge/android-6.0%2B-green.svg)](https://developer.android.com/)
 
@@ -79,6 +79,13 @@
 3. **寫入**：逐扇區認證 → `writeBlock`（每 block 回報進度、可取消）→ 全部寫完後**讀回驗證**
 4. **結果**：`寫入完成：已寫 N/N block，驗證全部一致`；或錯誤碼 `NOT_CLASSIC`／`NO_UID`／`NO_OPS`／`AUTH_FAILED`／`WRITE_FAILED`／`VERIFY_MISMATCH`／`CANCELLED`
 5. **失敗自動還原**：`VERIFY_MISMATCH`／`WRITE_FAILED` 且備份存在 → 跳對話框「要用備份還原嗎？」→ 按「還原」用備份 dump 再寫一次（trailer 設定沿用原計畫）
+
+### 差異預覽（`WriteDiff`）
+
+- 寫前先讀一次目前卡片內容（同一次讀取也當寫前備份），比對 `WritePlan` 內要寫的 block
+- 顯示「會變動 N 個 block（不變 M 個）」，最多列 20 筆 `Bxx 舊hex → 新hex`
+- 只比對計畫內的 block（含 trailer 的計畫 trailer 也比）；讀不到卡內容 → 「無法比較（讀不到卡片內容）」
+- 有扇區讀不到會附註「其 block 差異可能不準」
 
 ### sector trailer 風險（預設不寫）
 
