@@ -6,7 +6,7 @@
 
 一款全功能 Android NFC 工具箱應用程式，整合門禁卡讀取、金鑰恢復（nested / darkside / hardnested）、HCE 模擬、標籤分析等工具
 
-[![Version](https://img.shields.io/badge/version-v4.7.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
+[![Version](https://img.shields.io/badge/version-v4.8.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Android](https://img.shields.io/badge/android-6.0%2B-green.svg)](https://developer.android.com/)
 
@@ -46,7 +46,7 @@ HeliRFID 是一款專為 Android 設計的全功能 NFC 工具箱，提供從基
 
 ### 下載 APK
 
-**最新版本：v4.7.0** (2026-12-28)
+**最新版本：v4.8.0** (2026-12-28)
 
 [📥 下載最新 Release APK](https://github.com/js0935/HeliRFID/releases/latest)（asset：`app-release.apk`）
 
@@ -126,6 +126,7 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 | 金鑰恢復（`KeyRecoveryActivity`） | 字典掃描（進度：`sector x/y · 已試 N 把金鑰 · 找到 M`）→ **Nested 攻擊**／**Darkside 攻擊**／**hardnested 樣本**（選檔 → `HardnestedCore.solve` → 顯示 key，貼卡時驗證）；**進度條＋取消鈕**（取消顯示「已取消（已驗證 N）」）；找到的 key 自動寫入金鑰庫 |
 | 進階金鑰檔案（`AdvancedKeyManagerActivity`） | 建立 Std/Extended/Hotel 模板 `.keys`；**從檔案載入 `.mfd`/`.keys`**（顯示金鑰數）並匯出 `.keys` |
 | **寫回卡片**（`WritePlan`／`CardWriter`／`WriteDiff`） | `KeyManagementActivity` 按「寫回卡片（金鑰庫 dump）」：差異預覽（前 20 筆 block 舊→新 hex）→ 確認 →（勾 trailer 需再輸入 UID 或 `WRITE TRAILER`）→ **寫前備份**（存 `ProfileStore` 備份槽）→ 逐 block 寫入（進度＋取消）→ **讀回驗證** → 失敗問「要用備份還原嗎？」；**預設跳過 sector trailer** |
+| **Dump 檢視／編輯**（`DumpView`） | `DumpEditorActivity` 每個 block 顯示 hex＋ASCII，下方解碼：value block（value／addr）、trailer（Key A／Access bits＋補數／GPB／Key B）、`C1C2C3` 與 MF1S50 權限文字；點 block 可編輯（驗證 32 hex） |
 | 核心 | `Crapto1`（Crypto1 / LFSR recovery 32·64 / rollback）、`NestedAttack`、`DarksideAttack`+`DarksideCore`+`DarksideSample`、`HardnestedSample`+`HardnestedCore`、`KeyDictionary`、`KeyTester`（含 cancel 重載）、`NfcUid` |
 
 **字典來源優先序**：常見金鑰（raw）→ `KeyDictionary.builtin()` → `auto_keys/<uid>.key.mfd`（`Downloads/HeliRFID/auto_keys` 或 `Downloads/auto_keys`）→ 使用者自訂（`.keys` 一行一把 / `.mfd` 讀 sector trailer 的 keyA・keyB）→ `Downloads/HeliRFID/keys/*.keys`
@@ -170,6 +171,16 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 ---
 
 ## 版本資訊
+
+### v4.8.0 (2026-12-28) - Dump 檢視強化
+
+- **`DumpView` 移植**：block hex／ASCII、`setBlockHex`、value block 解碼（補數檢查）、sector trailer 解碼（keyA／access bits C1C2C3＋補數／GPB／keyB）、權限文字（MF1S50 Table 7/8）、1K/4K 扇區版面、`describeBlock`／`describeSector`
+- **`DumpEditorActivity`**：每個 block 顯示 hex＋ASCII，下面多一行解碼——
+  - trailer：`Key A / GPB / Key B`、`Access xxxxxx`（補數不一致會標註）、`trailer 權限`，並列出本扇區各資料 block 的 `C1C2C3 + 權限`
+  - value block：`value=… addr=…`
+  - 一般資料 block：`C1C2C3 + 權限文字`
+  - trailer 高亮改用 `sectorTrailerBlock()`（支援 4K 版面）；編輯對話框保留並驗證 32 hex、同步 `DumpStore`
+- **測試**：`DumpViewTest`(9) → 合計 **116 tests**
 
 ### v4.7.0 (2026-12-28) - 寫回卡片與安全機制
 
@@ -283,8 +294,9 @@ keyPassword=***
 
 ```bash
 export JAVA_HOME=<JDK 17>
-./gradlew test     # 87 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample
-                   #   KeyDictionary / KeyTester / NdefCodec / ApduScript / ProfileStore / ProfileArchive）
+./gradlew test     # 116 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample /
+                   #   KeyDictionary / KeyTester / NdefCodec / ApduScript / ProfileStore /
+                   #   ProfileArchive / WritePlan / WriteDiff / DumpView）
 ```
 
 | 測試類別 | 內容 |
@@ -299,6 +311,9 @@ export JAVA_HOME=<JDK 17>
 | `ApduScriptTest`（7） | APDU 腳本解析、最長前綴、未命中 null、hex 工具 |
 | `ProfileStoreTest`（6） | `CardProfile` JSON round-trip、`ProfileStore` save/load/list/delete、備份槽 |
 | `ProfileArchiveTest`（6） | 整庫 zip 匯出/匯入 round-trip、同名覆蓋、壞 zip、zip-slip |
+| `WritePlanTest`（12） | 寫卡計畫（trailer 排除／含 trailer、keyA/keyB 選擇、4K 版面）、驗證比對、備份／還原計畫 |
+| `WriteDiffTest`（8） | 寫卡前差異預覽（相同／不同 block、trailer 比對、null／長度不足、空計畫） |
+| `DumpViewTest`（9） | block hex/ascii、`setBlockHex`、value block 解碼、trailer（keyA/access bits 補數/keyB）、權限文字、扇區版面 |
 
 ---
 

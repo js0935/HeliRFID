@@ -14,6 +14,22 @@
 
 ## 📅 版本歷史
 
+### [4.8.0] - 2026-12-28 - Dump 檢視強化
+
+#### 新增
+
+- **`DumpView`（自 revamp-v5 移植，純 Java）**：block hex／ASCII、`setBlockHex`、value block 解碼（value／~value 補數檢查／addr）、sector trailer 解碼（`Trailer{keyA, accessHex, gpb, keyB, bitsValid, access[], dataPerm[], trailerPerm}`，C1C2C3 含補數檢查）、`dataBlockPerm()`／`trailerBlockPerm()` 權限文字（NXP MF1S50 Table 7/8）、1K／4K 扇區版面換算（`sectorFirstBlock`／`sectorBlockCount`／`sectorTrailerBlock`）、`describeBlock()`／`describeSector()`
+- **`DumpEditorActivity` 解碼顯示**：每個 block 列 hex＋ASCII，下方新增一行詳細解碼——trailer 顯示 `Key A / GPB / Key B`、`Access xxxxxx`（補數不一致標註）、`trailer 權限` 並列出本扇區各資料 block 的 `C1C2C3 + 權限`；value block 顯示 `value=… addr=…`；一般 block 顯示 `C1C2C3 + 權限文字`
+- **`dump_editor_item.xml`**：改為兩層（上排 block/hex/ascii，下排 `txtEditorBlockDetail`）
+- **測試**：`DumpViewTest`(9) → 合計 **116 tests**
+
+#### 變更
+
+- `DumpEditorActivity`：trailer 高亮改用 `DumpView.sectorTrailerBlock()`（支援 4K 版面）；編輯對話框標題顯示扇區、trailer／value block 加提示；hex 驗證改用 `[0-9A-Fa-f]{32}`；編輯後同步 `DumpStore.setDumpData()`
+- 版本 4.8.0（versionCode 17）
+
+---
+
 ### [4.7.0] - 2026-12-28 - 寫回卡片與安全機制
 
 #### 新增
