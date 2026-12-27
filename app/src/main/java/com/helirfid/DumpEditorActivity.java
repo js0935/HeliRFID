@@ -176,21 +176,27 @@ public class DumpEditorActivity extends BaseNfcActivity {
             TextView txtBlockNum = convert.findViewById(R.id.txtEditorBlockNum);
             TextView txtBlockHex = convert.findViewById(R.id.txtEditorBlockHex);
             TextView txtBlockAscii = convert.findViewById(R.id.txtEditorBlockAscii);
+            TextView txtBlockDetail = convert.findViewById(R.id.txtEditorBlockDetail);
 
             byte[] blk = blocks.get(pos);
             txtBlockNum.setText(String.format("[%03d]", pos));
 
-            StringBuilder hex = new StringBuilder();
-            StringBuilder ascii = new StringBuilder();
-            for (int i = 0; i < 16; i++) {
-                hex.append(String.format("%02X ", blk[i]));
-                byte b = blk[i];
-                ascii.append((b >= 0x20 && b <= 0x7E) ? (char) b : '.');
-            }
-            txtBlockHex.setText(hex.toString().trim());
-            txtBlockAscii.setText(ascii.toString());
+            byte[] dump = dumpBytes();
+            txtBlockHex.setText(DumpView.blockHex(dump, pos));
+            txtBlockAscii.setText(DumpView.blockAscii(dump, pos));
 
-            if (pos % 4 == 3) {
+            // 詳細解碼（DumpView）：value block / trailer / 權限
+            String detail = buildDetail(dump, pos);
+            if (detail == null || detail.isEmpty()) {
+                txtBlockDetail.setVisibility(View.GONE);
+            } else {
+                txtBlockDetail.setVisibility(View.VISIBLE);
+                txtBlockDetail.setText(detail);
+            }
+
+            int sector = blockToSector(pos);
+            boolean isTrailer = sector >= 0 && pos == DumpView.sectorTrailerBlock(sector);
+            if (isTrailer) {
                 convert.setBackgroundColor(0x20FFAA00);
             } else {
                 convert.setBackgroundColor(0x00000000);
@@ -201,12 +207,72 @@ public class DumpEditorActivity extends BaseNfcActivity {
         }
     }
 
+    /** 把目前 blocks 拼成完整 dump（給 DumpView 解碼用） */
+    private byte[] dumpBytes() {
+        byte[] dump = new byte[blocks.size() * 16];
+        for (int i = 0; i < blocks.size(); i++) {
+            System.arraycopy(blocks.get(i), 0, dump, i * 16, 16);
+        }
+        return dump;
+    }
+
+    /** block 編號 → 扇區（1K：block/4；4K 的 block 128+：32 + (block-128)/16）；超出範圍回 -1 */
+    static int blockToSector(int block) {
+        if (block < 0) return -1;
+        if (block < 128) return block / 4;
+        return 32 + (block - 128) / 16;
+    }
+
+    /** 用 DumpView 產生該 block 的詳細文字（value block / trailer key 與 access bits / 權限） */
+    private String buildDetail(byte[] dump, int pos) {
+        if (dump == null || pos * 16 + 16 > dump.length) return "";
+        int sector = blockToSector(pos);
+        if (sector < 0) return "";
+        StringBuilder sb = new StringBuilder();
+        if (pos == DumpView.sectorTrailerBlock(sector)) {
+            DumpView.Trailer t = DumpView.decodeTrailer(dump, sector);
+            sb.append("Key A ").append(t.keyA)
+                    .append("  GPB ").append(String.format("%02X", t.gpb))
+                    .append("  Key B ").append(t.keyB).append('\n');
+            sb.append("Access ").append(t.accessHex)
+                    .append(t.bitsValid ? "" : "（補數不一致！）").append('\n');
+            sb.append("trailer 權限：").append(t.trailerPerm);
+            // 本扇區各資料 block 的 C1C2C3 與權限
+            int n = DumpView.sectorBlockCount(sector);
+            for (int i = 0; i < n - 1; i++) {
+                DumpView.Access a = t.access[i];
+                sb.append("\n  B").append(String.format("%02d", DumpView.sectorFirstBlock(sector) + i))
+                        .append(" C1C2C3=").append(a.c1).append(a.c2).append(a.c3)
+                        .append(a.valid ? "" : "（補數不一致）")
+                        .append("  ").append(t.dataPerm[i]);
+            }
+        } else if (DumpView.looksLikeValueBlock(dump, pos)) {
+            DumpView.ValueBlock v = DumpView.decodeValueBlock(
+                    java.util.Arrays.copyOfRange(dump, pos * 16, pos * 16 + 16));
+            sb.append("value block：value=").append(v.value)
+                    .append(" addr=").append(v.addr)
+                    .append(v.valid ? "" : "（補數／格式不一致！）");
+        } else {
+            // 一般資料 block：顯示該扇區的 C1C2C3 與權限
+            DumpView.Trailer t = DumpView.decodeTrailer(dump, sector);
+            int n = DumpView.sectorBlockCount(sector);
+            int idx = pos - DumpView.sectorFirstBlock(sector);
+            if (idx >= 0 && idx < n - 1 && t.access != null && idx < t.access.length) {
+                DumpView.Access a = t.access[idx];
+                sb.append("C1C2C3=").append(a.c1).append(a.c2).append(a.c3)
+                        .append(a.valid ? "" : "（補數不一致）")
+                        .append("  ").append(t.dataPerm[idx]);
+            }
+        }
+        return sb.toString();
+    }
+
     private void showEditDialog(int pos) {
         byte[] blk = blocks.get(pos);
         StringBuilder sb = new StringBuilder();
         for (byte b : blk) sb.append(String.format("%02X ", b));
 
-        EditText input = new EditText(this);
+        final EditText input = new EditText(this);
         input.setInputType(InputType.TYPE_CLASS_TEXT);
         input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(47)});
         input.setText(sb.toString().trim());
@@ -214,14 +280,23 @@ public class DumpEditorActivity extends BaseNfcActivity {
         input.setSingleLine(true);
         input.setTypeface(android.graphics.Typeface.MONOSPACE);
 
+        int sector = blockToSector(pos);
+        String title = "編輯區塊 " + pos + (sector >= 0 ? "（S" + sector + "）" : "");
+        String msg = "輸入 16 bytes hex (空格分隔)";
+        if (sector >= 0 && pos == DumpView.sectorTrailerBlock(sector)) {
+            msg = "這是 sector trailer（keyA / access bits / keyB）\n" + msg;
+        } else if (DumpView.looksLikeValueBlock(dumpBytes(), pos)) {
+            msg = "這是 value block\n" + msg;
+        }
+
         new AlertDialog.Builder(this)
-                .setTitle("編輯區塊 " + pos)
-                .setMessage("輸入 16 bytes hex (空格分隔)")
+                .setTitle(title)
+                .setMessage(msg)
                 .setView(input)
                 .setPositiveButton("確定", (DialogInterface dialog, int which) -> {
                     String hex = input.getText().toString().trim().replace(" ", "");
-                    if (hex.length() != 32) {
-                        Toast.makeText(this, "需要 32 hex 字元", Toast.LENGTH_SHORT).show();
+                    if (!hex.matches("[0-9A-Fa-f]{32}")) {
+                        Toast.makeText(this, "需要 32 個 hex 字元（0-9 A-F）", Toast.LENGTH_SHORT).show();
                         return;
                     }
                     byte[] newBlk = new byte[16];
@@ -229,7 +304,10 @@ public class DumpEditorActivity extends BaseNfcActivity {
                         newBlk[i] = (byte) ((Character.digit(hex.charAt(i * 2), 16) << 4)
                                 + Character.digit(hex.charAt(i * 2 + 1), 16));
                     blocks.set(pos, newBlk);
+                    // 同步回 DumpStore（儲存時才寫檔）
+                    DumpStore.setDumpData(dumpBytes());
                     adapter.notifyDataSetChanged();
+                    Toast.makeText(this, "已更新區塊 " + pos, Toast.LENGTH_SHORT).show();
                 })
                 .setNegativeButton("取消", null)
                 .show();
