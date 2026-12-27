@@ -150,6 +150,8 @@ keytool -genkeypair -v -keystore keystore/helirfid-release.jks -alias helirfid \
 
 ## 測試
 
+> 真機驗收清單（每模組可勾選步驟、預期結果、已知限制）：**[docs/TESTING.md](docs/TESTING.md)**
+
 ```bash
 ./gradlew test
 ```
@@ -199,6 +201,7 @@ app/src/main/java/com/helirfid/
   NdefCodec.java           NDEF 編碼／解碼（TNF、語言碼、URI 前綴表）
   ApduScript.java          APDU 腳本解析與最長前綴比對
 app/src/test/java/com/helirfid/   JUnit 測試
+docs/TESTING.md            真機驗收清單（QA）
 V5_PLAN.md                 改版規劃
 ```
 
