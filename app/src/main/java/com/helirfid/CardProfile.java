@@ -21,6 +21,8 @@ public class CardProfile {
     public byte[] dump = new byte[0];
     public long createdAt = 0;
     public long updatedAt = 0;
+    public boolean backup = false;
+    public long backupAt = 0;
 
     public CardProfile() {}
 
@@ -95,6 +97,10 @@ public class CardProfile {
         m.put("dump", encodeBase64(dump == null ? new byte[0] : dump));
         m.put("createdAt", createdAt);
         m.put("updatedAt", updatedAt);
+        if (backup) {
+            m.put("backup", Boolean.TRUE);
+            m.put("backupAt", backupAt);
+        }
         return MiniJson.stringify(m);
     }
 
@@ -114,6 +120,8 @@ public class CardProfile {
         p.dump = decodeBase64(str(m.get("dump")));
         p.createdAt = num(m.get("createdAt"));
         p.updatedAt = num(m.get("updatedAt"));
+        p.backup = Boolean.TRUE.equals(m.get("backup"));
+        p.backupAt = num(m.get("backupAt"));
         return p;
     }
 

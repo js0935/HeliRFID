@@ -109,6 +109,23 @@ public final class WritePlan {
         return bad;
     }
 
+    /**
+     * 備份計畫（方向 Q）：寫卡前先讀回卡片用。
+     * 只含有 key 的扇區、一律跳過 trailer（備份資料 block；trailer 是可重建的 key/access bits）。
+     */
+    public static Plan buildBackup(byte[] dump, int sectorCount, int blockCount, String[] keyA, String[] keyB) {
+        return build(dump, sectorCount, blockCount, keyA, keyB, false);
+    }
+
+    /**
+     * 還原計畫（方向 Q）：用備份 dump 寫回卡片。
+     * includeTrailer 由呼叫端決定（通常沿用原本的寫入計畫設定）。
+     */
+    public static Plan buildRestore(byte[] backupDump, int sectorCount, int blockCount,
+                                    String[] keyA, String[] keyB, boolean includeTrailer) {
+        return build(backupDump, sectorCount, blockCount, keyA, keyB, includeTrailer);
+    }
+
     /** 單一 block 比對 */
     public static boolean sameBlock(byte[] a, int aOff, byte[] b, int bOff) {
         if (a == null || b == null) return false;

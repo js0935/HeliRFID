@@ -32,6 +32,7 @@ public final class ProfileArchive {
             if (fs != null) {
                 for (File f : fs) {
                     if (!f.isFile() || !f.getName().endsWith(".json")) continue;
+                    if (f.getName().endsWith(".backup.json")) continue;   // 備份檔不進整庫 zip
                     byte[] json = readFile(f);
                     zo.putNextEntry(new ZipEntry(f.getName()));
                     zo.write(json);

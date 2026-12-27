@@ -41,6 +41,82 @@ public class CardWriter {
         return r;
     }
 
+    public static class Backup {
+        public byte[] dump;
+        public int sectorsRead;
+        public int blocksRead;
+        public int sectorsSkipped;
+        public String message = "";
+    }
+
+    /**
+     * 寫卡前備份：用已知金鑰把可讀的扇區整區讀回（含 trailer），存成備份 dump。
+     * 讀不到的扇區（沒 key / 認證失敗）記在 sectorsSkipped，dump 對應區域為 0。
+     */
+    public static Backup backup(Tag tag, int sectorCount, int blockCount,
+                                String[] keyA, String[] keyB, AtomicBoolean cancel, Progress p) {
+        Backup b = new Backup();
+        MifareClassic mfc = MifareClassic.get(tag);
+        if (mfc == null) {
+            b.message = "這張卡不是 MIFARE Classic";
+            return b;
+        }
+        b.dump = new byte[Math.max(0, blockCount) * 16];
+        try {
+            mfc.connect();
+            for (int s = 0; s < sectorCount; s++) {
+                if (cancelled(cancel)) break;
+                String ka = keyA != null && s < keyA.length ? keyA[s] : null;
+                String kb = keyB != null && s < keyB.length ? keyB[s] : null;
+                String useKey = null;
+                boolean useA = true;
+                if (ka != null && !ka.isEmpty()) {
+                    useKey = ka;
+                    useA = true;
+                } else if (kb != null && !kb.isEmpty()) {
+                    useKey = kb;
+                    useA = false;
+                }
+                if (useKey == null) {
+                    b.sectorsSkipped++;
+                    continue;
+                }
+                byte[] k = NfcUid.fromHex(useKey);
+                boolean ok = useA
+                        ? mfc.authenticateSectorWithKeyA(s, k)
+                        : mfc.authenticateSectorWithKeyB(s, k);
+                if (!ok) {
+                    b.sectorsSkipped++;
+                    continue;
+                }
+                int first = mfc.sectorToBlock(s);
+                int n = mfc.getBlockCountInSector(s);
+                for (int i = 0; i < n; i++) {
+                    int blk = first + i;
+                    if (blk * 16 + 16 > b.dump.length) break;
+                    try {
+                        byte[] d = mfc.readBlock(blk);
+                        if (d != null && d.length == 16) {
+                            System.arraycopy(d, 0, b.dump, blk * 16, 16);
+                            b.blocksRead++;
+                        }
+                    } catch (Exception ignored) {}
+                }
+                b.sectorsRead++;
+                if (p != null) p.onProgress("備份 sector " + (s + 1) + "/" + sectorCount);
+            }
+        } catch (Exception e) {
+            b.message = "備份錯誤：" + e.getMessage();
+        } finally {
+            try { mfc.close(); } catch (Exception ignored) {}
+        }
+        if (b.message.isEmpty()) {
+            b.message = "已備份 " + b.sectorsRead + " 個扇區（" + b.blocksRead + " block）"
+                    + (b.sectorsSkipped > 0 ? "，跳過 " + b.sectorsSkipped + " 個扇區" : "");
+        }
+        return b;
+    }
+
     public static Result write(Tag tag, byte[] dump, int sectorCount, int blockCount,
                                String[] keyA, String[] keyB, boolean includeTrailer,
                                AtomicBoolean cancel, Progress p) {

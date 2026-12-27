@@ -42,6 +42,7 @@ public class ProfileStore {
         if (fs == null) return out;
         for (File f : fs) {
             if (!f.isFile() || !f.getName().endsWith(".json")) continue;
+            if (f.getName().endsWith(".backup.json")) continue;   // 備份檔不算 profile
             try {
                 out.add(CardProfile.fromJson(readText(f)));
             } catch (Exception ignored) {}
@@ -89,11 +90,59 @@ public class ProfileStore {
         return f.isFile() && f.delete();
     }
 
+    // ── 寫卡前備份（方向 Q）────────────────────────────
+
+    private File backupFileFor(String uid) {
+        String u = uid == null ? "" : uid.replaceAll("[^0-9A-Fa-f]", "").toUpperCase(Locale.US);
+        return new File(dir, u + ".backup.json");
+    }
+
+    /** 存備份（<uid>.backup.json，只有一個備份槽，新備份覆蓋舊的） */
+    public boolean saveBackup(CardProfile p) {
+        if (p == null || p.uid == null || p.uid.isEmpty()) return false;
+        try {
+            if (!dir.exists() && !dir.mkdirs()) return false;
+            p.uid = p.uid.toUpperCase(Locale.US);
+            p.backup = true;
+            p.backupAt = System.currentTimeMillis();
+            p.updatedAt = p.backupAt;
+            File f = backupFileFor(p.uid);
+            try (FileOutputStream out = new FileOutputStream(f)) {
+                out.write(p.toJson().getBytes(StandardCharsets.UTF_8));
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public CardProfile loadBackup(String uid) {
+        if (uid == null || uid.isEmpty()) return null;
+        File f = backupFileFor(uid);
+        if (!f.isFile()) return null;
+        try {
+            return CardProfile.fromJson(readText(f));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public boolean hasBackup(String uid) {
+        return uid != null && !uid.isEmpty() && backupFileFor(uid).isFile();
+    }
+
+    public boolean deleteBackup(String uid) {
+        File f = backupFileFor(uid);
+        return f.isFile() && f.delete();
+    }
+
     public int count() {
         File[] fs = dir.listFiles();
         if (fs == null) return 0;
         int n = 0;
-        for (File f : fs) if (f.isFile() && f.getName().endsWith(".json")) n++;
+        for (File f : fs) {
+            if (f.isFile() && f.getName().endsWith(".json") && !f.getName().endsWith(".backup.json")) n++;
+        }
         return n;
     }
 

@@ -2,6 +2,7 @@ package com.helirfid;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -106,6 +107,36 @@ public class ProfileStoreTest {
         assertTrue(store.delete("11223344"));
         assertEquals(1, store.count());
         assertNull(store.load("11223344"));
+    }
+
+    @Test
+    public void backupSaveLoadAndExcludedFromList() throws Exception {
+        ProfileStore store = new ProfileStore(tempDir());
+        CardProfile a = new CardProfile("A0B1C2D3", 16, 64);
+        a.putKey(0, "FFFFFFFFFFFF", null);
+        assertTrue(store.save(a));
+        assertEquals(1, store.list().size());
+        assertFalse(store.hasBackup("A0B1C2D3"));
+
+        CardProfile bak = new CardProfile("A0B1C2D3", 16, 64);
+        bak.putDump(new byte[64 * 16]);
+        bak.dump[0] = 0x42;
+        assertTrue(store.saveBackup(bak));
+        assertTrue(store.hasBackup("A0B1C2D3"));
+
+        CardProfile loaded = store.loadBackup("A0B1C2D3");
+        assertNotNull(loaded);
+        assertTrue(loaded.backup);
+        assertTrue(loaded.backupAt > 0);
+        assertEquals(0x42, loaded.dump[0]);
+
+        // 備份檔不算 profile，list 仍只有 1 張
+        assertEquals(1, store.list().size());
+        assertEquals(1, store.count());   // count() 也不含 .backup.json
+
+        assertTrue(store.deleteBackup("A0B1C2D3"));
+        assertFalse(store.hasBackup("A0B1C2D3"));
+        assertNull(store.loadBackup("A0B1C2D3"));
     }
 
     @Test

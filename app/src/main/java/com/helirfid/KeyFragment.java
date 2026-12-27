@@ -277,7 +277,40 @@ public class KeyFragment extends Fragment {
                 .setTitle(R.string.key_write_confirm_title)
                 .setMessage(msg)
                 .setView(cbTrailer)
-                .setPositiveButton("寫入", (d, w) -> runWrite(dump, sectors, blocks, ka, kb, cbTrailer.isChecked()))
+                .setPositiveButton("寫入", (d, w) -> {
+                    if (cbTrailer.isChecked()) {
+                        confirmTrailerThenWrite(dump, sectors, blocks, ka, kb);
+                    } else {
+                        runWrite(dump, sectors, blocks, ka, kb, false);
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    /** 勾了「含 sector trailer」→ 二次確認：要輸入 UID 或 WRITE TRAILER */
+    private void confirmTrailerThenWrite(final byte[] dump, final int sectors, final int blocks,
+                                         final String[] ka, final String[] kb) {
+        final String uid = (lastResult != null && lastResult.uid != null && !lastResult.uid.isEmpty())
+                ? lastResult.uid
+                : (lastTag != null ? NfcUid.hex(lastTag.getId()) : "");
+        final android.widget.EditText ed = new android.widget.EditText(requireContext());
+        ed.setHint("UID 或 WRITE TRAILER");
+        ed.setTypeface(android.graphics.Typeface.MONOSPACE);
+
+        new android.app.AlertDialog.Builder(requireContext())
+                .setTitle("寫入 trailer 二次確認")
+                .setMessage("將覆蓋 sector trailer（key / access bits），可能導致卡片無法再讀取。\n\n"
+                        + "請輸入卡片 UID（" + uid + "）或輸入 WRITE TRAILER 才能繼續。")
+                .setView(ed)
+                .setPositiveButton("繼續", (d, w) -> {
+                    String in = ed.getText().toString().trim();
+                    if (in.equalsIgnoreCase(uid) || in.equalsIgnoreCase("WRITE TRAILER")) {
+                        runWrite(dump, sectors, blocks, ka, kb, true);
+                    } else {
+                        Toast.makeText(requireContext(), "輸入不符，已取消", Toast.LENGTH_SHORT).show();
+                    }
+                })
                 .setNegativeButton("取消", null)
                 .show();
     }
@@ -286,16 +319,64 @@ public class KeyFragment extends Fragment {
                           final String[] ka, final String[] kb, final boolean includeTrailer) {
         cancel.set(false);
         setBusy(true);
-        progress("寫回卡片中…" + (includeTrailer ? "（含 trailer）" : "（不含 trailer）"));
+        progress("寫卡前備份中…" + (includeTrailer ? "（含 trailer）" : "（不含 trailer）"));
         final Tag tag = lastTag;
         new Thread(() -> {
+            // 1) 寫前備份（用已知金鑰讀回可讀扇區）
+            CardWriter.Backup bk = CardWriter.backup(tag, sectors, blocks, ka, kb, cancel,
+                    m -> progress("備份：" + m));
+            if (bk.dump != null && bk.blocksRead > 0 && profileStore != null) {
+                String uid = (lastResult != null && lastResult.uid != null && !lastResult.uid.isEmpty())
+                        ? lastResult.uid : NfcUid.hex(tag.getId());
+                CardProfile bp = new CardProfile(uid, sectors, blocks);
+                bp.putDump(bk.dump);
+                for (int s = 0; s < sectors; s++) bp.putKey(s, ka[s], kb[s]);
+                profileStore.saveBackup(bp);
+            }
+            final String backupMsg = bk.message;
+            ui.post(() -> txtProgress.setText(backupMsg));
+
+            // 2) 寫入
             CardWriter.Result r = CardWriter.write(tag, dump, sectors, blocks, ka, kb, includeTrailer,
                     cancel, m -> progress("寫入：" + m));
             setBusy(false);
-            lastNestedMsg = r.ok ? r.message : ("寫入失敗（" + r.code + "）：" + r.message);
+            lastNestedMsg = r.ok ? (backupMsg + "；" + r.message)
+                    : ("寫入失敗（" + r.code + "）：" + r.message);
             ui.post(() -> {
                 txtProgress.setText(lastNestedMsg);
                 Toast.makeText(requireContext(), r.ok ? "寫入完成" : "寫入有問題：" + r.code, Toast.LENGTH_LONG).show();
+                if (!r.ok && !r.cancelled && bk.dump != null && bk.blocksRead > 0) {
+                    askRestore(tag, bk, sectors, blocks, ka, kb, includeTrailer);
+                }
+            });
+        }).start();
+    }
+
+    /** 寫入失敗且有備份 → 問要不要還原 */
+    private void askRestore(final Tag tag, final CardWriter.Backup bk, final int sectors, final int blocks,
+                            final String[] ka, final String[] kb, final boolean includeTrailer) {
+        new android.app.AlertDialog.Builder(requireContext())
+                .setTitle("要用備份還原嗎？")
+                .setMessage(bk.message + "\n\n會用備份的 block 寫回卡片（"
+                        + (includeTrailer ? "含 trailer" : "不含 trailer") + "）")
+                .setPositiveButton("還原", (d, w) -> runRestore(tag, bk.dump, sectors, blocks, ka, kb, includeTrailer))
+                .setNegativeButton("不用", null)
+                .show();
+    }
+
+    private void runRestore(final Tag tag, final byte[] backupDump, final int sectors, final int blocks,
+                            final String[] ka, final String[] kb, final boolean includeTrailer) {
+        cancel.set(false);
+        setBusy(true);
+        progress("還原中…");
+        new Thread(() -> {
+            CardWriter.Result rr = CardWriter.write(tag, backupDump, sectors, blocks, ka, kb, includeTrailer,
+                    cancel, m -> progress("還原：" + m));
+            setBusy(false);
+            lastNestedMsg = rr.ok ? ("還原完成：" + rr.message) : ("還原失敗（" + rr.code + "）：" + rr.message);
+            ui.post(() -> {
+                txtProgress.setText(lastNestedMsg);
+                Toast.makeText(requireContext(), rr.ok ? "還原完成" : "還原失敗：" + rr.code, Toast.LENGTH_LONG).show();
             });
         }).start();
     }

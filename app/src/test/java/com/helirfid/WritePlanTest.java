@@ -152,6 +152,51 @@ public class WritePlanTest {
     }
 
     @Test
+    public void backupPlanSkipsTrailerAndUsesOnlyKeyedSectors() {
+        byte[] dump = dump1k();
+        String[] ka = keysWith(16, 0, 5);
+        String[] kb = new String[16];
+        kb[7] = "D3F7D3F7D3F7";
+
+        WritePlan.Plan p = WritePlan.buildBackup(dump, 16, 64, ka, kb);
+        // 扇區 0、5（keyA）＋ 扇區 7（keyB），每個 3 block（不含 trailer）
+        assertEquals(9, p.ops.size());
+        for (WritePlan.BlockOp op : p.ops) assertFalse("備份計畫不應含 trailer", op.trailer);
+        assertEquals(3, p.skippedTrailer.size());
+        assertEquals(13, p.skippedNoKey.size());
+        // 扇區 7 用 keyB
+        boolean sawKeyB = false;
+        for (WritePlan.BlockOp op : p.ops) {
+            if (op.sector == 7) {
+                sawKeyB = true;
+                assertFalse(op.keyA);
+                assertEquals("D3F7D3F7D3F7", op.keyHex);
+            }
+        }
+        assertTrue(sawKeyB);
+    }
+
+    @Test
+    public void restorePlanWritesBackupBlocks() {
+        byte[] backup = dump1k();
+        // 讓備份內容與「目前卡片」不同，確認 restore 用的是備份資料
+        byte[] current = dump1k();
+        current[0] ^= (byte) 0xFF;
+
+        String[] ka = keysWith(16, 0);
+        WritePlan.Plan restore = WritePlan.buildRestore(backup, 16, 64, ka, null, false);
+        assertEquals(3, restore.ops.size());
+        assertArrayEquals(java.util.Arrays.copyOfRange(backup, 0, 16), restore.ops.get(0).data);
+        assertFalse(java.util.Arrays.equals(
+                java.util.Arrays.copyOfRange(current, 0, 16), restore.ops.get(0).data));
+
+        // 含 trailer 的還原計畫
+        WritePlan.Plan restoreTrailer = WritePlan.buildRestore(backup, 16, 64, ka, null, true);
+        assertEquals(4, restoreTrailer.ops.size());
+        assertTrue(restoreTrailer.ops.get(3).trailer);
+    }
+
+    @Test
     public void emptyInputs() {
         assertEquals(0, WritePlan.build(null, 16, 64, null, null, false).ops.size());
         assertEquals(0, WritePlan.build(dump1k(), 0, 64, null, null, false).ops.size());
