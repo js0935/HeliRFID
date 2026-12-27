@@ -14,6 +14,30 @@
 
 ## 📅 版本歷史
 
+### [4.5.0] - 2026-12-28 - 金鑰核心與卡片模擬專精
+
+#### 新增
+
+- **金鑰核心移植（自 revamp-v5 驗證版）**：`Crapto1`（Crypto1 / filter / parity / lfsrRollback / lfsrRecovery32·64 / lfsrPrefixKs / lfsrCommonPrefix）、`NestedAttack`、`DarksideAttack`＋`DarksideCore`＋`DarksideSample`、`HardnestedSample`＋`HardnestedCore`（ks=ntEnc^nt → lfsrRecovery32 → parity 過濾 → rollback+getLfsr → 多樣本交集）、`KeyDictionary`、`NfcUid`
+- **`KeyTester` 併入新版 API**：`Found`/`Result`/`test(tag, keys, progress)`/`readSectorWithKey(...)`（原本 `KEY_ENTRIES` 160 組字典與靜態方法保留）
+- **常見金鑰字典**：`res/raw/keys_known.txt` 605 把（來源 Majess69 gist「Know Keys RFID card」）＋ `KeyManager.loadKnownKeys()`；字典測試／驗證地圖／金鑰恢復掃描都會用到（合計約 690 把，未含自訂）
+- **M1T auto_keys**：`KeyManager.findAutoKeyMfd()`／`loadAutoKeys()`，讀 `Downloads/HeliRFID/auto_keys` 或 `Downloads/auto_keys` 的 `<uid>.key.mfd`（`KeyDictionary.matchesAutoKeyName()`）
+- **卡片模擬**：`NdefItem`、`NdefCodec`（多筆 NDEF：text 含語言碼、URI 前綴表、電話／簡訊）、`ApduScript`（`指令前綴hex=回應hex`、最長前綴優先）、`HceApduService`（預設 AID `A0000002471001`，未命中 `6D00`）＋ `apduservice_custom.xml`
+- **測試**：`Crapto1Test`(9)、`DarksideAttackTest`(9)、`HardnestedCoreTest`(16)、`HardnestedSampleTest`(14)、`KeyDictionaryTest`(7)、`NdefCodecTest`(10)、`ApduScriptTest`(7) → 共 **72 tests**；`app/build.gradle` 加 `testImplementation junit:junit:4.13.2`
+
+#### 變更
+
+- `KeyRecoveryActivity`：加「Nested 攻擊」「Darkside 攻擊」「hardnested 樣本」按鈕（選檔 → parse → 統計 → `HardnestedCore.solve` → 顯示 key，貼卡時用 `readSectorWithKey` 驗證）
+- `KeyManagementActivity`：加「掃描卡片 · 字典測試」「載入 .keys / .mfd」「匯出 .mfd」「匯出 .keys」；原有金鑰檔案管理（建立／匯入／刪除）保留
+- `AuthMapActivity`：改用 `KeyTester.test` 掃描，逐扇區顯示 `S00 ✓ A=… B=…`
+- `HceSimulationService`：支援多筆 NDEF（`sim_items`）＋ 0xD6 外部寫入解析回記錄清單（`sim_written_at`）＋ 自訂 AID／APDU 腳本設定（`sim_aid`／`sim_apdu_script`），原本 profile 模擬保留
+- `HceNdefEmulationActivity`：多筆 NDEF 記錄 UI（新增／↑↓／刪除）、套用、顯示外部寫入時間；讀標籤改用 `NdefCodec.decodeMessage`
+- `HceActivity`：新增自訂 AID／APDU 腳本區塊（儲存 + 動態 `registerAidsForService`，失敗提示只能用預設 AID）
+- 移除 `KeyDictionary.BUILTIN` 裡長度錯誤的 8 碼 `48454C49`
+- 版本 4.5.0（versionCode 14）
+
+---
+
 ### [4.4.0] - 2026-12-28 - 工具箱分類收納（5 類 28 個工具）
 
 #### 新增

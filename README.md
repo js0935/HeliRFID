@@ -4,9 +4,9 @@
 
 **禾秝軟體開發團隊**
 
-一款全功能 Android NFC 工具箱應用程式，整合門禁卡讀取、金鑰管理、HCE 模擬、標籤分析等工具（工具箱改為 5 大分類收納）
+一款全功能 Android NFC 工具箱應用程式，整合門禁卡讀取、金鑰恢復（nested / darkside / hardnested）、HCE 模擬、標籤分析等工具
 
-[![Version](https://img.shields.io/badge/version-v4.4.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
+[![Version](https://img.shields.io/badge/version-v4.5.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Android](https://img.shields.io/badge/android-6.0%2B-green.svg)](https://developer.android.com/)
 
@@ -21,8 +21,9 @@ HeliRFID 是一款專為 Android 設計的全功能 NFC 工具箱，提供從基
 ### 核心功能一覽
 
 - **門禁卡讀取**：UID → 10碼/8碼/Wiegand26/34 多格式轉換
+- **金鑰恢復（v4.5.0）**：nested（已知金鑰推其他扇區）、darkside、hardnested 離線樣本（`HardnestedCore`）；字典測試／驗證地圖（常見金鑰 605 把＋內建 83 把＋M1T auto_keys＋自訂 `.keys`/`.mfd`）
 - **EMV 信用卡讀取**：PAN/AID/到期日/持卡人 (Visa/Mastercard/Amex/JCB/UnionPay)
-- **HCE NDEF 模擬**：將手機模擬為 NDEF Type 4 Tag (文字/網址/電話/簡訊)
+- **HCE NDEF 模擬**：將手機模擬為 NDEF Type 4 Tag（**多筆**文字/網址/電話/簡訊、外部 0xD6 寫入回寫清單）；自訂 AID／APDU 腳本（預設 `A0000002471001`）
 - **任務自動化**：280 種動作，NFC 觸發 WiFi/藍牙/音量/App/TTS/Webhook 等
 - **標籤分析**：Memory Dump / 存取條件解碼 / 原廠簽章檢查 / 金鑰測試
 - **ICODE SLIX**：ISO 15693 AFI 讀寫/DSFID/鎖定
@@ -45,7 +46,7 @@ HeliRFID 是一款專為 Android 設計的全功能 NFC 工具箱，提供從基
 
 ### 下載 APK
 
-**最新版本：v4.4.0** (2026-12-28)
+**最新版本：v4.5.0** (2026-12-28)
 
 [📥 下載最新 Release APK](https://github.com/js0935/HeliRFID/releases/latest)（asset：`app-release.apk`）
 
@@ -73,18 +74,33 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 
 ### 使用步驟
 
-1. 從主畫面點擊「HCE 標籤模擬」進入
+1. 從主頁點「HCE 標籤模擬」（`HceActivity`）或工具箱「模擬／HCE → NDEF HCE 模擬」（`HceNdefEmulationActivity`）
 2. **設定模擬內容**：選擇類型（文字/網址/電話/簡訊）並填入內容
-3. **掃描實體卡片儲存設定檔**（選用）：點擊「掃描卡片」讀取 NFC 標籤資訊，可儲存為模擬設定檔（最多 10 筆）
-4. **開啟模擬**：點擊「啟動模擬」按鈕，手機即開始模擬 NFC 標籤
-5. **將手機靠近讀取器**：另一台 NFC 裝置或讀卡器靠近手機背面即可讀取到設定的 NDEF 內容
+3. **多筆 NDEF 記錄（v4.5.0）**：按「新增記錄」可加多筆，用 `↑ ↓ ✕` 調順序／刪除
+4. **開啟模擬**：按「啟動模擬」，手機即開始模擬 NFC 標籤
+5. **將手機靠近讀取器**：另一台 NFC 裝置或讀卡器靠近手機背面即可讀取
+6. **外部寫入（0xD6 UPDATE BINARY）**：讀卡器寫入後，回到模擬頁會顯示「已被外部寫入（時間）」並更新記錄清單
+
+### 自訂 AID / APDU 腳本（v4.5.0）
+
+在 `HceActivity` 下方「自訂 AID / APDU 腳本」：
+
+```
+# 每行 指令前綴hex=回應hex
+00A4040007A0000002471001=6F0A9000
+00A40400=9000
+00CA9F7F=9F7F029000
+```
+
+- 最長前綴優先；未命中回 `6D00`
+- 預設 AID `A0000002471001`；輸入其他 AID 按儲存會嘗試 `CardEmulation.registerAidsForService()`，失敗會提示只能用預設 AID
 
 ### 功能特點
 
-- **多筆設定檔管理**：支援儲存最多 10 筆模擬設定檔，可選取刪除
-- **NDEF 內容自動復原**：重新開啟應用程式後自動載入上次儲存的 NDEF 內容
+- **多筆 NDEF 記錄**：`NdefCodec`（文字含語言碼、URI 前綴表、電話／簡訊）
+- **外部寫入解析**：`HceSimulationService.handleUpdateBinary` 解回記錄清單並記時間
+- **多筆設定檔管理**：支援儲存最多 10 筆模擬設定檔（`HceCardProfile`），可選取刪除
 - **FCI/CC 完整模擬**：符合 ISO 7816-4 標準的 File Control Information 與 Capability Container 回應
-- **支援多種 NDEF 格式**：文字 (TEXT)、網址 (URI)、電話 (TEL)、簡訊 (SMS)
 - **Foreground Dispatch**：使用標準 NFC 前台分派系統，相容性最高
 
 ### 技術細節
@@ -92,11 +108,26 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 | 項目 | 說明 |
 |------|------|
 | 模擬標準 | ISO 14443-4 / NDEF Type 4 Tag |
-| AID | D2760000850101 (NDEF) + D2760000850100 (非 NDEF) |
+| AID | `D2760000850101`（NDEF）＋ `A0000002471001`（自訂 APDU 腳本，`HceApduService`） |
 | CC 檔案 | `00 0E 20 FF FF 04 06 E1 04 [size] 00 FF 00` (14 bytes) |
 | FCI 結構 | 6F 13 84 07 D2760000850101 A5 08 06 02 20 FF 5F55 01 FE |
 | 最大 NDEF 大小 | 動態計算，依據 CC 檔案宣告 |
-| 寫入權限 | 唯讀 (0xFF)，不支援寫入 |
+| 寫入 | 支援 `0xD6` UPDATE BINARY（offset 0）→ 解回記錄清單 |
+
+---
+
+## 金鑰模組（v4.5.0）
+
+| 工具 | 說明 |
+|---|---|
+| 字典測試（`KeyManagementActivity`） | 常見金鑰 **605 把**（`res/raw/keys_known.txt`）＋內建 83 把＋M1T `auto_keys/<uid>.key.mfd`＋自訂 MCT `.keys`／M1T `.mfd`；結果匯出 `.mfd`、`.keys` |
+| 驗證地圖（`AuthMapActivity`） | 逐扇區顯示 `S00 ✓ A=… B=…`（`KeyTester.test`） |
+| 金鑰恢復（`KeyRecoveryActivity`） | 字典掃描 → **Nested 攻擊**（已知金鑰推其他扇區）／**Darkside 攻擊**／**hardnested 樣本**（選檔 → `HardnestedCore.solve` → 顯示 key，貼卡時驗證） |
+| 核心 | `Crapto1`（Crypto1 / LFSR recovery 32·64 / rollback）、`NestedAttack`、`DarksideAttack`+`DarksideCore`+`DarksideSample`、`HardnestedSample`+`HardnestedCore`、`KeyDictionary`、`NfcUid` |
+
+**字典來源優先序**：常見金鑰（raw）→ `KeyDictionary.builtin()` → `auto_keys/<uid>.key.mfd`（`Downloads/HeliRFID/auto_keys` 或 `Downloads/auto_keys`）→ 使用者自訂（`.keys` 一行一把 / `.mfd` 讀 sector trailer 的 keyA・keyB）→ `Downloads/HeliRFID/keys/*.keys`
+
+**已知限制（Android 標準 NFC 堆疊）**：無法控制 parity/CRC、無法送 chosen Nr／讀 4-bit NACK → nested／darkside 成功率低，會回 `RAW_UNSUPPORTED`／`NOT_VULNERABLE`（hardnested 可離線吃樣本）；EV1 卡（PRNG 修正）nested/darkside 不適用。
 
 ---
 
@@ -127,6 +158,14 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 ---
 
 ## 版本資訊
+
+### v4.5.0 (2026-12-28) - 金鑰核心 + 卡片模擬專精
+
+- **金鑰核心移植**：`Crapto1`、`NestedAttack`、`DarksideAttack`/`DarksideCore`/`DarksideSample`、`HardnestedSample`/`HardnestedCore`、`KeyDictionary`、`NfcUid`；`KeyTester` 併入新版 API（逐扇區字典測試＋讀 dump）
+- **UI 接線**：`KeyRecoveryActivity`（Nested／Darkside／hardnested 樣本）、`KeyManagementActivity`（字典測試＋載入 `.keys`/`.mfd`＋M1T `auto_keys`＋匯出 `.mfd`/`.keys`）、`AuthMapActivity`（逐扇區 Key A/B）
+- **卡片模擬**：`NdefItem`/`NdefCodec`（多筆 NDEF）、`HceSimulationService` 0xD6 外部寫入解析回記錄清單、`ApduScript`+`HceApduService`（自訂 AID `A0000002471001`／APDU 腳本，未命中 `6D00`）
+- **常見金鑰字典**：`res/raw/keys_known.txt` 605 把（＋內建 83 把）
+- 測試：`Crapto1Test`／`DarksideAttackTest`／`HardnestedCoreTest`／`HardnestedSampleTest`／`KeyDictionaryTest`／`NdefCodecTest`／`ApduScriptTest`，共 **72 tests**
 
 ### v4.4.0 (2026-12-28) - 工具箱分類收納
 
@@ -202,7 +241,7 @@ keyPassword=***
 
 ### 專案規模
 
-- Java 檔案：130 個
+- Java 檔案：143 個
 - Activities：96 個
 - Services：4 個
 - Receivers/Providers：2 個
