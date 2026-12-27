@@ -6,7 +6,7 @@
 
 一款全功能 Android NFC 工具箱應用程式，整合門禁卡讀取、金鑰恢復（nested / darkside / hardnested）、HCE 模擬、標籤分析等工具
 
-[![Version](https://img.shields.io/badge/version-v4.6.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
+[![Version](https://img.shields.io/badge/version-v4.7.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Android](https://img.shields.io/badge/android-6.0%2B-green.svg)](https://developer.android.com/)
 
@@ -46,7 +46,7 @@ HeliRFID 是一款專為 Android 設計的全功能 NFC 工具箱，提供從基
 
 ### 下載 APK
 
-**最新版本：v4.6.0** (2026-12-28)
+**最新版本：v4.7.0** (2026-12-28)
 
 [📥 下載最新 Release APK](https://github.com/js0935/HeliRFID/releases/latest)（asset：`app-release.apk`）
 
@@ -116,7 +116,7 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 
 ---
 
-## 金鑰模組（v4.6.0）
+## 金鑰模組（v4.7.0）
 
 | 工具 | 說明 |
 |---|---|
@@ -125,11 +125,21 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 | 驗證地圖（`AuthMapActivity`） | 逐扇區顯示 `S00 ✓ A=… B=…`（`KeyTester.test`）；**進度條＋取消鈕**，掃描中鎖按鈕 |
 | 金鑰恢復（`KeyRecoveryActivity`） | 字典掃描（進度：`sector x/y · 已試 N 把金鑰 · 找到 M`）→ **Nested 攻擊**／**Darkside 攻擊**／**hardnested 樣本**（選檔 → `HardnestedCore.solve` → 顯示 key，貼卡時驗證）；**進度條＋取消鈕**（取消顯示「已取消（已驗證 N）」）；找到的 key 自動寫入金鑰庫 |
 | 進階金鑰檔案（`AdvancedKeyManagerActivity`） | 建立 Std/Extended/Hotel 模板 `.keys`；**從檔案載入 `.mfd`/`.keys`**（顯示金鑰數）並匯出 `.keys` |
+| **寫回卡片**（`WritePlan`／`CardWriter`／`WriteDiff`） | `KeyManagementActivity` 按「寫回卡片（金鑰庫 dump）」：差異預覽（前 20 筆 block 舊→新 hex）→ 確認 →（勾 trailer 需再輸入 UID 或 `WRITE TRAILER`）→ **寫前備份**（存 `ProfileStore` 備份槽）→ 逐 block 寫入（進度＋取消）→ **讀回驗證** → 失敗問「要用備份還原嗎？」；**預設跳過 sector trailer** |
 | 核心 | `Crapto1`（Crypto1 / LFSR recovery 32·64 / rollback）、`NestedAttack`、`DarksideAttack`+`DarksideCore`+`DarksideSample`、`HardnestedSample`+`HardnestedCore`、`KeyDictionary`、`KeyTester`（含 cancel 重載）、`NfcUid` |
 
 **字典來源優先序**：常見金鑰（raw）→ `KeyDictionary.builtin()` → `auto_keys/<uid>.key.mfd`（`Downloads/HeliRFID/auto_keys` 或 `Downloads/auto_keys`）→ 使用者自訂（`.keys` 一行一把 / `.mfd` 讀 sector trailer 的 keyA・keyB）→ `Downloads/HeliRFID/keys/*.keys`
 
 **已知限制（Android 標準 NFC 堆疊）**：無法控制 parity/CRC、無法送 chosen Nr／讀 4-bit NACK → nested／darkside 成功率低，會回 `RAW_UNSUPPORTED`／`NOT_VULNERABLE`（hardnested 可離線吃樣本）；EV1 卡（PRNG 修正）nested/darkside 不適用。
+
+### 寫回卡片的安全機制（v4.7.0）
+
+1. **差異預覽**：先讀目前卡內容（同一次讀取也當寫前備份），比對 `WritePlan` 內要寫的 block →「會變動 N 個 block（不變 M 個）」＋最多 20 筆 `Bxx 舊hex → 新hex`；讀不到卡內容顯示「無法比較（讀不到卡片內容）」
+2. **sector trailer 預設不寫**：只有勾「含 sector trailer（key / access bits，風險高）」才會寫，且**必須再輸入卡片 UID 或 `WRITE TRAILER`** 才能繼續
+3. **寫前備份**：`CardWriter.backup()` 讀回可讀扇區 → `ProfileStore.saveBackup()`（`filesDir/profiles/<uid>.backup.json`，單一槽）
+4. **讀回驗證**：全部寫完後逐 block 讀回比對，不一致列 block 編號（`VERIFY_MISMATCH`）
+5. **失敗還原**：`VERIFY_MISMATCH`／`WRITE_FAILED` 且備份存在 → 跳「要用備份還原嗎？」→ 用備份 dump 再寫一次
+6. **可取消**：每 block 檢查 `AtomicBoolean`，取消回 `CANCELLED`（訊息含已寫數量）
 
 ---
 
@@ -160,6 +170,12 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 ---
 
 ## 版本資訊
+
+### v4.7.0 (2026-12-28) - 寫回卡片與安全機制
+
+- **寫回卡片**：`WritePlan`（寫卡計畫：哪些 block、trailer 排除、驗證比對、備份／還原計畫）、`CardWriter`（NFC I/O：寫前備份、逐扇區認證→`writeBlock`、讀回驗證、進度／取消）、`WriteDiff`（差異預覽）
+- **UI**：`KeyManagementActivity` 加「寫回卡片（金鑰庫 dump）」——差異預覽確認框、勾 trailer 需輸入 UID／`WRITE TRAILER` 二次確認、寫前備份存 `ProfileStore` 備份槽、進度條＋取消、失敗問「要用備份還原嗎？」
+- **測試**：`WritePlanTest`(12)、`WriteDiffTest`(8) → 合計 **107 tests**
 
 ### v4.6.0 (2026-12-28) - 金鑰庫與操作體驗收尾
 

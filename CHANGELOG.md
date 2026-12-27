@@ -14,6 +14,21 @@
 
 ## 📅 版本歷史
 
+### [4.7.0] - 2026-12-28 - 寫回卡片與安全機制
+
+#### 新增
+
+- **寫回卡片核心（自 revamp-v5 移植）**：`WritePlan`（寫卡計畫：每扇區選 keyA 優先／fallback keyB、**預設跳過 sector trailer**、`includeTrailer` 才寫；1K/4K 版面；`verify()` 讀回比對；`buildBackup()`／`buildRestore()`）、`CardWriter`（NFC I/O：`backup()` 寫前備份、`write()` 逐扇區認證→`writeBlock`→讀回驗證、進度回報、`AtomicBoolean` 取消、錯誤碼 `NOT_CLASSIC`／`NO_UID`／`NO_OPS`／`AUTH_FAILED`／`WRITE_FAILED`／`VERIFY_MISMATCH`／`CANCELLED`）、`WriteDiff`（差異預覽：變動清單＋舊/新 16 bytes、不變數、無法比較）
+- **寫回卡片 UI（`KeyManagementActivity`）**：按「寫回卡片（金鑰庫 dump）」→ 先背景讀目前卡內容算差異（「會變動 N 個 block（不變 M 個）」＋前 20 筆 `Bxx 舊hex → 新hex`）→ 確認對話框（勾「含 sector trailer（風險高）」）→ **勾 trailer 需再輸入卡片 UID 或 `WRITE TRAILER`** → 寫前備份存 `ProfileStore` 備份槽 → 寫入（進度條＋取消鈕、執行中 disable 按鈕）→ 讀回驗證 → 失敗且備份存在時跳「要用備份還原嗎？」
+- **測試**：`WritePlanTest`(12)、`WriteDiffTest`(8) → 合計 **107 tests**
+
+#### 變更
+
+- 版本 4.7.0（versionCode 16）
+- README：金鑰模組加「寫回卡片」一列＋「寫回卡片的安全機制」章節
+
+---
+
 ### [4.6.0] - 2026-12-28 - 金鑰庫與操作體驗收尾
 
 #### 新增

@@ -16,8 +16,8 @@ android {
         applicationId "com.helirfid"
         minSdk 23
         targetSdk 34
-        versionCode 15
-        versionName "4.6.0"
+        versionCode 16
+        versionName "4.7.0"
     }
 
     signingConfigs {
