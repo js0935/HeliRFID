@@ -20,6 +20,7 @@
     <string name="key_export">匯出 dump</string>
     <string name="key_export_keys">匯出金鑰</string>
     <string name="key_cancel">取消</string>
+    <string name="key_darkside">Darkside</string>
 
     <string name="sim_type_text">文字</string>
     <string name="sim_type_url">網址</string>

@@ -135,4 +135,31 @@ public class Crapto1Test {
         assertEquals(0x0033bb33, s.odd);
         assertEquals(0x0008084c, s.even);
     }
+
+    @Test
+    public void lfsrRecovery64KnownVectors() {
+        int[] st = Crapto1.lfsrRecovery64(0x91cf57d3, 0x4c07b924);
+        assertEquals(true, st.length >= 2);
+        assertEquals(0x6d382d6c, st[0]);
+        assertEquals(0xc9b0e4a4, st[1]);
+
+        st = Crapto1.lfsrRecovery64(0x86edc818, 0x1554459d);
+        assertEquals(true, st.length >= 2);
+        assertEquals(0x901caf33, st[0]);
+        assertEquals(0xd3008ba3, st[1]);
+    }
+
+    @Test
+    public void lfsrCommonPrefixKnownVector() {
+        int[] ks = {0x04, 0x08, 0x0f, 0x05, 0x07, 0x01, 0x07, 0x02};
+        int[] rows = {0x01, 0x02, 0x03, 0x0f, 0x14, 0x1a, 0x11, 0x13};
+        int[][] par = new int[8][8];
+        for (int c = 0; c < 8; c++) {
+            for (int j = 0; j < 8; j++) par[c][j] = (rows[c] >>> (7 - j)) & 1;
+        }
+        int[] st = Crapto1.lfsrCommonPrefix(0x12345678, 0x87654321, ks, par);
+        assertEquals(true, st.length >= 2);
+        assertEquals(0x0066c8a5, st[0]);
+        assertEquals(0x009ad904, st[1]);
+    }
 }

@@ -41,6 +41,7 @@ public class KeyFragment extends Fragment {
 
     private final List<String> keys = new ArrayList<>();
     private KeyTester.Result lastResult;
+    private Tag lastTag;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final AtomicBoolean cancel = new AtomicBoolean(false);
     private volatile boolean working = false;
@@ -79,6 +80,13 @@ public class KeyFragment extends Fragment {
         v.findViewById(R.id.btnKeyLoad).setOnClickListener(x -> pickFile());
         v.findViewById(R.id.btnKeyExport).setOnClickListener(x -> exportDump());
         v.findViewById(R.id.btnKeyExportKeys).setOnClickListener(x -> exportKeys());
+        v.findViewById(R.id.btnKeyDarkside).setOnClickListener(x -> {
+            if (lastTag == null) {
+                Toast.makeText(requireContext(), "先掃描一張卡（按開始測試）", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            runDarkside(lastTag);
+        });
     }
 
     private void pickFile() {
@@ -164,6 +172,7 @@ public class KeyFragment extends Fragment {
 
     private void onTag(Tag tag) {
         if (working) return;
+        lastTag = tag;
         cancel.set(false);
         lastNestedMsg = "";
         lastResult = null;
@@ -240,6 +249,65 @@ public class KeyFragment extends Fragment {
     }
 
     private int lastVerified = 0;
+
+    /** Darkside 攻擊：沒有已知金鑰時用（分批、可取消、有進度） */
+    private void runDarkside(Tag tag) {
+        if (working) return;
+        cancel.set(false);
+        setBusy(true);
+        KeyTester.Result r = lastResult;
+        if (r == null) {
+            r = new KeyTester.Result();
+            r.uid = NfcUid.hex(tag.getId());
+            android.nfc.tech.MifareClassic mfc = android.nfc.tech.MifareClassic.get(tag);
+            if (mfc != null) {
+                r.isMifareClassic = true;
+                r.sectorCount = mfc.getSectorCount();
+                r.blockCount = mfc.getBlockCount();
+                r.dump = new byte[r.blockCount * 16];
+            }
+            lastResult = r;
+        }
+        final KeyTester.Result rr = r;
+        progress("Darkside 攻擊啟動…");
+        new Thread(() -> {
+            boolean stop = false;
+            for (int s = 0; s < rr.sectorCount && !stop; s++) {
+                if (foundSector(rr, s) != null) continue;
+                for (boolean keyA : new boolean[]{true, false}) {
+                    if (cancel.get()) { stop = true; break; }
+                    final int fs = s;
+                    progress("Darkside：sector " + (fs + 1) + (keyA ? " (key A)" : " (key B)"));
+                    DarksideAttack.Result dr = DarksideAttack.attack(tag, s, keyA, cancel,
+                            msg -> progress("Darkside：" + msg));
+                    if (dr.ok) {
+                        KeyTester.Found f = new KeyTester.Found();
+                        f.sector = s;
+                        if (keyA) f.keyA = dr.keyA; else f.keyB = dr.keyB;
+                        rr.found.add(f);
+                        byte[] k = NfcUid.fromHex(keyA ? dr.keyA : dr.keyB);
+                        KeyTester.readSectorWithKey(tag, s, k, keyA, rr.dump);
+                        lastNestedMsg = "darkside sector " + (s + 1) + " 找到金鑰";
+                        ui.post(() -> {
+                            showResult(rr);
+                            txtProgress.setText(lastNestedMsg);
+                        });
+                        break;
+                    }
+                    if (dr.cancelled || "RAW_UNSUPPORTED".equals(dr.code) || "NOT_VULNERABLE".equals(dr.code)) {
+                        lastNestedMsg = dr.message;
+                        stop = true;
+                        break;
+                    }
+                }
+            }
+            setBusy(false);
+            ui.post(() -> {
+                showResult(rr);
+                txtProgress.setText(lastNestedMsg.isEmpty() ? "Darkside 完成" : lastNestedMsg);
+            });
+        }).start();
+    }
 
     private static int parseVerified(String msg) {
         try {
