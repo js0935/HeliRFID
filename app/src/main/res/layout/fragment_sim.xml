@@ -16,6 +16,26 @@
             android:text="@string/sim_note"
             android:textSize="13sp" />
 
+        <TextView
+            android:id="@+id/txtSimStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:textSize="13sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/sim_records_title"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:id="@+id/simRecords"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
         <RadioGroup
             android:id="@+id/rgSimType"
             android:layout_width="match_parent"
@@ -63,6 +83,13 @@
             android:paddingTop="8dp">
 
             <Button
+                android:id="@+id/btnSimAdd"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/sim_add" />
+
+            <Button
                 android:id="@+id/btnSimApply"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -78,10 +105,34 @@
         </LinearLayout>
 
         <TextView
-            android:id="@+id/txtSimStatus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingTop="12dp"
-            android:textSize="13sp" />
+            android:paddingTop="16dp"
+            android:text="@string/sim_apdu_title"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/editSimAid"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/sim_aid_hint"
+            android:inputType="text"
+            android:fontFamily="monospace" />
+
+        <EditText
+            android:id="@+id/editSimApduScript"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/sim_apdu_hint"
+            android:inputType="textMultiLine"
+            android:minLines="3"
+            android:gravity="top"
+            android:fontFamily="monospace" />
+
+        <Button
+            android:id="@+id/btnSimApduSave"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/sim_apdu_save" />
     </LinearLayout>
 </ScrollView>

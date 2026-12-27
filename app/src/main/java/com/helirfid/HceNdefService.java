@@ -3,20 +3,28 @@ package com.helirfid;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.nfc.NdefMessage;
-import android.nfc.NdefRecord;
 import android.nfc.cardemulation.HostApduService;
 import android.os.Bundle;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.List;
 
-/** 模組 3：HCE NDEF Type 4 Tag 模擬（AID D2760000850101） */
+/**
+ * 模組 3：HCE NDEF Type 4 Tag 模擬（AID D2760000850101）
+ * - 多筆 NDEF 記錄（存 SharedPreferences：sim_items，格式見 NdefCodec.itemsToPref）
+ * - 支援外部讀卡機寫入（0xD6 UPDATE BINARY）→ 解析回記錄清單並存回 sim_items（sim_written_at 記時間）
+ */
 public class HceNdefService extends HostApduService {
 
-    private static final String PREF = "hce_v5";
-    private static final String KEY_TYPE = "ndef_type";
-    private static final String KEY_DATA = "ndef_data";
-    private static final String KEY_CACHE = "ndef_cache";
+    public static final String PREF = "hce_v5";
+    public static final String KEY_TYPE = "ndef_type";       // 舊版單筆相容
+    public static final String KEY_DATA = "ndef_data";
+    public static final String KEY_CACHE = "ndef_cache";
+    public static final String KEY_ITEMS = "sim_items";      // 多筆記錄（NdefCodec.itemsToPref）
+    public static final String KEY_WRITTEN_AT = "sim_written_at";
+    public static final String KEY_AID = "sim_aid";
+    public static final String KEY_APDU_SCRIPT = "sim_apdu_script";
 
     public static final int TYPE_NONE = 0;
     public static final int TYPE_TEXT = 1;
@@ -42,8 +50,26 @@ public class HceNdefService extends HostApduService {
     @Override
     public void onCreate() {
         super.onCreate();
-        String cached = getSharedPreferences(PREF, MODE_PRIVATE).getString(KEY_CACHE, "");
-        if (!cached.isEmpty()) ndefMessage = NfcUid.fromHex(cached);
+        reloadFromPrefs();
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        reloadFromPrefs();
+        return START_STICKY;
+    }
+
+    private void reloadFromPrefs() {
+        SharedPreferences sp = getSharedPreferences(PREF, MODE_PRIVATE);
+        String items = sp.getString(KEY_ITEMS, "");
+        if (items != null && !items.isEmpty()) {
+            List<NdefItem> list = NdefCodec.prefToItems(items);
+            ndefMessage = list.isEmpty() ? null : NdefCodec.encodeMessage(list);
+        } else {
+            // 舊版單筆相容
+            String cached = sp.getString(KEY_CACHE, "");
+            ndefMessage = cached.isEmpty() ? null : NfcUid.fromHex(cached);
+        }
     }
 
     @Override
@@ -150,6 +176,7 @@ public class HceNdefService extends HostApduService {
         return resp;
     }
 
+    /** 外部寫入 NDEF（0xD6 UPDATE BINARY）：解析回記錄清單存進 SharedPreferences */
     private byte[] handleUpdateBinary(byte[] cmd) {
         if (selectedFile != FILE_NDEF) return sw(SW_UNSUPPORTED);
         if (cmd.length < 5) return sw(SW_WRONG_LE);
@@ -158,10 +185,17 @@ public class HceNdefService extends HostApduService {
         int offset = ((cmd[2] & 0xFF) << 8) | (cmd[3] & 0xFF);
         if (offset == 0 && dataLen >= 2) {
             int msgLen = ((cmd[5] & 0xFF) << 8) | (cmd[6] & 0xFF);
-            if (dataLen >= 2 + msgLen) {
-                ndefMessage = Arrays.copyOfRange(cmd, 7, 7 + msgLen);
-                getSharedPreferences(PREF, MODE_PRIVATE).edit()
-                        .putString(KEY_CACHE, NfcUid.hex(ndefMessage)).apply();
+            if (dataLen >= 2 + msgLen && msgLen > 0) {
+                byte[] raw = Arrays.copyOfRange(cmd, 7, 7 + msgLen);
+                ndefMessage = raw;
+                List<NdefItem> items = NdefCodec.decodeMessage(raw);
+                SharedPreferences.Editor e = getSharedPreferences(PREF, MODE_PRIVATE).edit();
+                e.putString(KEY_CACHE, NfcUid.hex(raw));
+                if (!items.isEmpty()) {
+                    e.putString(KEY_ITEMS, NdefCodec.itemsToPref(items));
+                    e.putLong(KEY_WRITTEN_AT, System.currentTimeMillis());
+                }
+                e.apply();
             }
         }
         return sw(SW_OK);
@@ -179,24 +213,37 @@ public class HceNdefService extends HostApduService {
 
     // ── 靜態設定 API ──────────────────────────────────────
 
+    /** 套用多筆 NDEF 記錄 */
+    public static void applyItems(Context ctx, List<NdefItem> items) {
+        String pref = NdefCodec.itemsToPref(items);
+        byte[] msg = items == null || items.isEmpty() ? null : NdefCodec.encodeMessage(items);
+        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
+                .putString(KEY_ITEMS, pref)
+                .putString(KEY_CACHE, msg == null ? "" : NfcUid.hex(msg))
+                .apply();
+        ctx.startService(new Intent(ctx, HceNdefService.class));
+    }
+
+    /** 舊版單筆 API（保留相容） */
     public static void apply(Context ctx, int type, String data) {
-        SharedPreferences.Editor e = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit();
-        e.putInt(KEY_TYPE, type).putString(KEY_DATA, data == null ? "" : data).apply();
-
-        byte[] msg = buildMessage(type, data);
-        e.putString(KEY_CACHE, msg == null ? "" : NfcUid.hex(msg)).apply();
-
-        Intent i = new Intent(ctx, HceNdefService.class);
-        i.putExtra("reload", true);
-        ctx.startService(i);
+        List<NdefItem> items = new java.util.ArrayList<>();
+        if (type != TYPE_NONE && data != null && !data.isEmpty()) items.add(new NdefItem(type, data));
+        applyItems(ctx, items);
     }
 
     public static void clear(Context ctx) {
         ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
-                .putInt(KEY_TYPE, TYPE_NONE).putString(KEY_DATA, "").putString(KEY_CACHE, "").apply();
-        Intent i = new Intent(ctx, HceNdefService.class);
-        i.putExtra("reload", true);
-        ctx.startService(i);
+                .putString(KEY_ITEMS, "").putString(KEY_CACHE, "")
+                .putInt(KEY_TYPE, TYPE_NONE).putString(KEY_DATA, "").apply();
+        ctx.startService(new Intent(ctx, HceNdefService.class));
+    }
+
+    public static List<NdefItem> getItems(Context ctx) {
+        return NdefCodec.prefToItems(ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(KEY_ITEMS, ""));
+    }
+
+    public static long getWrittenAt(Context ctx) {
+        return ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getLong(KEY_WRITTEN_AT, 0);
     }
 
     public static int getType(Context ctx) {
@@ -207,29 +254,28 @@ public class HceNdefService extends HostApduService {
         return ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(KEY_DATA, "");
     }
 
-    private static byte[] buildMessage(int type, String data) {
-        if (data == null || data.isEmpty() || type == TYPE_NONE) return null;
-        try {
-            NdefRecord rec;
-            switch (type) {
-                case TYPE_URL:
-                    rec = NdefRecord.createUri(data.startsWith("http") ? data : "https://" + data);
-                    break;
-                case TYPE_PHONE:
-                    rec = NdefRecord.createUri("tel:" + data.replaceAll("[^0-9+]", ""));
-                    break;
-                case TYPE_SMS: {
-                    String[] p = data.split("\\|", 2);
-                    rec = NdefRecord.createUri("sms:" + p[0] + "?body=" + android.net.Uri.encode(p.length > 1 ? p[1] : ""));
-                    break;
-                }
-                default:
-                    rec = NdefRecord.createTextRecord("zh-TW", data);
-                    break;
-            }
-            return new NdefMessage(new NdefRecord[]{rec}).toByteArray();
-        } catch (Exception e) {
-            return null;
-        }
+    public static String getApduScript(Context ctx) {
+        return ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(KEY_APDU_SCRIPT, "");
+    }
+
+    public static void setApduScript(Context ctx, String script) {
+        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString(KEY_APDU_SCRIPT, script == null ? "" : script).apply();
+    }
+
+    public static String getCustomAid(Context ctx) {
+        return ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(KEY_AID, "");
+    }
+
+    public static void setCustomAid(Context ctx, String aidHex) {
+        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString(KEY_AID, aidHex == null ? "" : aidHex).apply();
+    }
+
+    /** 取得要給 HCE 用的 NDEF 位元組（測試／除錯用） */
+    public static byte[] buildNdefBytes(List<NdefItem> items) {
+        return items == null || items.isEmpty() ? new byte[0] : NdefCodec.encodeMessage(items);
+    }
+
+    static String utf8(byte[] b) {
+        return new String(b, StandardCharsets.UTF_8);
     }
 }

@@ -3,6 +3,8 @@
     <string name="app_name">HeliRFID v5</string>
     <string name="hce_service_desc">HeliRFID NDEF 模擬</string>
     <string name="hce_aid_desc">NDEF Type 4 Tag (D2760000850101)</string>
+    <string name="hce_apdu_desc">HeliRFID 自訂 APDU 模擬</string>
+    <string name="hce_apdu_aid_desc">自訂 AID (A0000002471001)</string>
 
     <string name="tab_uid">讀卡號</string>
     <string name="tab_key">金鑰</string>
@@ -33,5 +35,11 @@
     <string name="sim_type_sms">簡訊</string>
     <string name="sim_apply">套用模擬內容</string>
     <string name="sim_clear">清除模擬</string>
+    <string name="sim_add">新增記錄</string>
+    <string name="sim_records_title">NDEF 記錄（可多筆，順序可調）</string>
+    <string name="sim_apdu_title">自訂 AID / APDU 腳本</string>
+    <string name="sim_aid_hint">AID（hex，例 A0000002471001）</string>
+    <string name="sim_apdu_hint">每行 指令前綴hex=回應hex（例 00A4040007A0000002471001=6F0A9000）</string>
+    <string name="sim_apdu_save">儲存 APDU 腳本</string>
     <string name="sim_note">HCE 只能模擬 NDEF Type 4 Tag / ISO 7816-4 APDU；無法模擬 MIFARE Classic 的 UID（需外接 PN532 / ACR122U）。</string>
 </resources>
