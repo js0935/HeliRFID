@@ -22,7 +22,9 @@
 |---|---|
 | UID | hex、反轉、8 碼、**10 碼十進位**、**Wiegand 26**、**Wiegand 34** |
 | 卡片資訊 | ATQA、SAK、技術清單、是否 MIFARE Classic、記憶體大小（sector / block） |
-| 其他 | 一鍵複製 UID |
+| NDEF | 讀出 NDEF 記錄並解析：文字（語言碼＋內容）、網址（URI 前綴表還原）、電話／簡訊、其他 TNF 顯示 hex（`NdefDecode`） |
+| Ultralight / NTAG | 卡型判斷（ATQA／SAK／`MifareUltralight.getType()`）、預估 page 數、讀取前 16 pages（每 page 4 bytes hex）（`TagExtra`） |
+| 其他 | 一鍵複製 UID；非 Classic / ISO-DEP 等卡只顯示技術清單，不 crash |
 
 ### 2. 金鑰（`KeyFragment` / `KeyTester` / `KeyDictionary` / `NestedAttack` / `DarksideAttack` / `Crapto1`）
 
@@ -175,6 +177,8 @@ keytool -genkeypair -v -keystore keystore/helirfid-release.jks -alias helirfid \
 | `WritePlanTest` | 寫卡計畫（trailer 排除／含 trailer、keyA/keyB 選擇、4K 版面）、驗證比對、備份／還原計畫 |
 | `WriteDiffTest` | 寫卡前差異預覽（相同／不同 block、trailer 比對、null／長度不足、空計畫） |
 | `HardnestedSampleTest` | hardnested 樣本 parse／serialize round-trip、壞輸入（長度／非 hex／缺欄位／上限）、統計（樣本數、不同 nt、parity 1/0 分佈） |
+| `NdefDecodeTest` | NDEF 解碼（text 語言碼／UTF-16、URI 前綴還原、電話／簡訊、其他 TNF hex、壞資料不丟例外） |
+| `TagExtraTest` | Ultralight／NTAG／Ultralight C 卡型判斷、page 數預估、page 格式化 |
 
 ---
 
@@ -184,6 +188,8 @@ keytool -genkeypair -v -keystore keystore/helirfid-release.jks -alias helirfid \
 app/src/main/java/com/helirfid/
   MainActivity.java        三個分頁（讀卡號 / 金鑰 / 卡片模擬）
   UidFragment.java         模組 1
+  NdefDecode.java          NDEF 解碼（text/uri/其他 TNF）
+  TagExtra.java            Ultralight／NTAG 卡型判斷、page 格式化
   KeyFragment.java         模組 2
   SimFragment.java         模組 3
   NfcUid.java              UID 格式轉換

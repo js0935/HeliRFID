@@ -25,6 +25,25 @@ public final class NdefCodec {
 
     public static final String DEFAULT_LANG = "zh";
 
+    /** RTD_URI 前綴表：index → 前綴字串（超出範圍回 ""） */
+    public static String uriPrefixAt(int idx) {
+        return idx >= 0 && idx < URI_PREFIX.length ? URI_PREFIX[idx] : "";
+    }
+
+    public static int uriPrefixCount() {
+        return URI_PREFIX.length;
+    }
+
+    /** 找出字串最長命中的 URI 前綴 index（找不到回 0） */
+    public static int bestUriPrefix(String uri) {
+        if (uri == null) return 0;
+        int best = 0;
+        for (int i = 1; i < URI_PREFIX.length; i++) {
+            if (uri.startsWith(URI_PREFIX[i]) && URI_PREFIX[i].length() > URI_PREFIX[best].length()) best = i;
+        }
+        return best;
+    }
+
     // ── 單筆編碼 ────────────────────────────────────────
 
     public static byte[] encodeRecord(NdefItem item, boolean first, boolean last) {

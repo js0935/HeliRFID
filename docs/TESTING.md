@@ -55,13 +55,28 @@
 - [ ] 貼非 NFC 卡（悠遊卡／信用卡）→ 顯示該卡 UID 與技術（不一定有 MifareClassic）
 - [ ] 按「**停止掃描**」→ 按鈕文字變回「開始掃描」，再貼卡不會更新
 
-### 1.3 已知限制
+### 1.3 NDEF 與 Ultralight（方向 U）
+
+- [ ] 貼一張有 NDEF 的卡（NTAG / 手機模擬的 NDEF）→ 結果區出現 `NDEF : N 筆` 與記錄內容：
+  - [ ] 文字記錄顯示 `文字 [語言碼] 內容`（例 `1. 文字 [zh] 哈囉 HeliRFID`）
+  - [ ] 網址記錄顯示還原後的完整 URI（例 `2. 網址 https://example.com/a`）
+  - [ ] 電話／簡訊顯示 `tel:…`／`sms:…?body=…`
+  - [ ] 其他 TNF 顯示 `其他 TNF=4 type=ab 0102…`（payload hex）
+- [ ] 貼 MIFARE Ultralight（4 bytes UID）→ 顯示 `Ultralight 卡型 : MIFARE Ultralight`、`預估 page 數 : 16`、`Pages（前 N 頁）` 每頁 4 bytes hex（`P00 : 04A1B2C3` …）
+- [ ] 貼 NTAG213（7 bytes UID）→ 顯示 `NTAG 系列 / Ultralight（7 bytes UID）`、`預估 page 數 : 45`，讀到實際可讀的頁數（前 16 頁）
+- [ ] 貼 ISO-DEP 卡（DESFire / 信用卡）→ 只顯示 UID、ATQA/SAK、技術清單，不 crash
+- [ ] 貼沒有 NDEF 的 Classic 卡 → 不顯示 NDEF 區塊（或顯示「（無記錄）」），其餘欄位正常
+
+### 1.4 已知限制
 
 | 現象 | 原因 |
 |---|---|
 | 只有 UID、沒有 MifareClassic | 該卡不是 Classic（例如 NTAG / DESFire / CPU 卡） |
 | 7 bytes UID 卡 Wiegand 26 不顯示 | Wiegand 26 只支援 4 bytes UID |
 | 一直讀不到 | 手機 NFC 天線位置不對、卡太遠、或 NFC 被其他 App 佔用（先關其他 NFC App） |
+| NDEF 顯示「讀取失敗」 | 卡是 NDEF Formatable（未格式化）或非 NDEF 卡；不影響 UID 顯示 |
+| Ultralight 只讀到部分頁 | 該卡實際頁數小於 16（例 Ultralight 16 頁、NTAG213 45 頁），讀超出頁數會停 |
+| NTAG 卡型只顯示「NTAG 系列」 | 未做 `GET_VERSION`，無法區分 NTAG213/215/216 |
 
 ---
 
