@@ -21,3 +21,5 @@ heli_rfid_*.apk
 *.exe
 keystore.properties
 *.keystore
+keystore/
+*.jks

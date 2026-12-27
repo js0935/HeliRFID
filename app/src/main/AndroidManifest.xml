@@ -86,6 +86,10 @@
             android:exported="true"
             android:parentActivityName=".MainActivity"/>
 
+        <activity android:name=".ToolsCategoryActivity"
+            android:exported="true"
+            android:parentActivityName=".ToolsActivity"/>
+
         <activity android:name=".KeyManagementActivity"
             android:exported="true"
             android:parentActivityName=".ToolsActivity"/>
