@@ -110,6 +110,40 @@
             android:backgroundTint="@color/btn_blue"/>
     </LinearLayout>
 
+    <LinearLayout
+        android:orientation="horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="6dp">
+
+        <Button
+            android:id="@+id/btnWriteBack"
+            android:text="寫回卡片（金鑰庫 dump）"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginEnd="4dp"
+            android:backgroundTint="@color/btn_red"/>
+
+        <Button
+            android:id="@+id/btnWriteCancel"
+            android:text="取消"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:visibility="gone"
+            android:backgroundTint="@color/btn_orange"/>
+    </LinearLayout>
+
+    <ProgressBar
+        android:id="@+id/pbWrite"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:max="100"
+        android:progress="0"
+        android:visibility="gone"
+        android:layout_marginBottom="6dp"/>
+
     <!-- ====== 金鑰檔案管理（原本功能） ====== -->
     <LinearLayout
         android:orientation="horizontal"
