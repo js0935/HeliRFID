@@ -8,6 +8,8 @@ import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.net.Uri;
+import android.nfc.NfcAdapter;
+import android.nfc.Tag;
 import android.os.Bundle;
 import android.text.InputType;
 import android.widget.AdapterView;
@@ -15,25 +17,41 @@ import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ListView;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 
 import androidx.appcompat.app.AppCompatActivity;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 
 public class KeyManagementActivity extends BaseNfcActivity {
 
     private static final int REQUEST_IMPORT_KEYS = 200;
+    private static final int REQUEST_LOAD_DICT = 201;
 
     EditText editFileName;
     Button btnCreate, btnImport;
     ListView listView;
     List<String> fileNames;
     ArrayAdapter<String> adapter;
+
+    // ── 字典測試（方向 A）──────────────────────────────
+    Button btnScanDictTest, btnLoadDictFile, btnExportMfd, btnExportKeys;
+    TextView txtDictTestResult;
+    private Tag currentTag;
+    private boolean waitingTag = false;
+    private final List<String> extraKeys = new ArrayList<>();   // 從 .keys / .mfd 載入
+    private KeyTester.Result lastTestResult;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -45,7 +63,27 @@ public class KeyManagementActivity extends BaseNfcActivity {
         btnImport = findViewById(R.id.btnImportKeyFile);
         listView = findViewById(R.id.listKeyFiles);
 
+        btnScanDictTest = findViewById(R.id.btnScanDictTest);
+        btnLoadDictFile = findViewById(R.id.btnLoadDictFile);
+        btnExportMfd = findViewById(R.id.btnExportMfd);
+        btnExportKeys = findViewById(R.id.btnExportKeys);
+        txtDictTestResult = findViewById(R.id.txtDictTestResult);
+
         refreshList();
+
+        btnScanDictTest.setOnClickListener(v -> {
+            waitingTag = true;
+            txtDictTestResult.setText("請將 MIFARE Classic 卡片靠近手機…（內建 " + KeyDictionary.builtin().size()
+                    + " 把" + (extraKeys.isEmpty() ? "" : " ＋ 自訂 " + extraKeys.size() + " 把") + "）");
+        });
+        btnLoadDictFile.setOnClickListener(v -> {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("*/*");
+            startActivityForResult(i, REQUEST_LOAD_DICT);
+        });
+        btnExportMfd.setOnClickListener(v -> exportMfd());
+        btnExportKeys.setOnClickListener(v -> exportKeys());
 
         btnImport.setOnClickListener(v -> {
             Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -114,6 +152,144 @@ public class KeyManagementActivity extends BaseNfcActivity {
         if (requestCode == REQUEST_IMPORT_KEYS && resultCode == RESULT_OK && data != null) {
             Uri uri = data.getData();
             importKeyFile(uri);
+        }
+        if (requestCode == REQUEST_LOAD_DICT && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            loadDictFile(data.getData());
+        }
+    }
+
+    // ── 字典測試（方向 A）──────────────────────────────
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (NfcAdapter.ACTION_TAG_DISCOVERED.equals(intent.getAction())
+                || NfcAdapter.ACTION_TECH_DISCOVERED.equals(intent.getAction())
+                || NfcAdapter.ACTION_NDEF_DISCOVERED.equals(intent.getAction())) {
+            Tag tag = intent.getParcelableExtra(NfcAdapter.EXTRA_TAG);
+            if (tag == null) return;
+            currentTag = tag;
+            if (waitingTag) {
+                waitingTag = false;
+                runDictTest(tag);
+            }
+        }
+    }
+
+    private void runDictTest(final Tag tag) {
+        final List<String> dict = new ArrayList<>(KeyDictionary.builtin());
+        // M1T auto_keys：<uid小寫>.key.mfd
+        List<String> auto = KeyManager.loadAutoKeys(this, NfcUid.hex(tag.getId()));
+        dict.addAll(auto);
+        dict.addAll(extraKeys);
+        final int autoCount = auto.size();
+        txtDictTestResult.setText("字典測試中…（" + dict.size() + " 把金鑰"
+                + (autoCount > 0 ? "，含 auto_keys " + autoCount + " 把" : "") + "）");
+        new Thread(() -> {
+            final KeyTester.Result r = KeyTester.test(tag, dict,
+                    msg -> runOnUiThread(() -> txtDictTestResult.setText("字典測試：" + msg)));
+            lastTestResult = r;
+            runOnUiThread(() -> {
+                if (!r.isMifareClassic) {
+                    txtDictTestResult.setText("這張卡不是 MIFARE Classic");
+                    return;
+                }
+                StringBuilder sb = new StringBuilder();
+                sb.append("UID ").append(r.uid).append(" · ").append(r.sectorCount).append(" 扇區 / ")
+                        .append(r.blockCount).append(" block\n");
+                sb.append("找到 ").append(r.found.size()).append("/").append(r.sectorCount)
+                        .append(" 扇區 · 試 ").append(r.triedKeys).append(" 次 · ").append(r.elapsedMs).append(" ms\n");
+                for (KeyTester.Found f : r.found) {
+                    sb.append(String.format(Locale.US, "S%02d ", f.sector));
+                    if (f.keyA != null) sb.append("A=").append(f.keyA).append(' ');
+                    if (f.keyB != null) sb.append("B=").append(f.keyB);
+                    sb.append('\n');
+                }
+                if (r.found.isEmpty()) sb.append("（字典沒中；可載入自訂 .keys / .mfd）\n");
+                txtDictTestResult.setText(sb.toString());
+            });
+        }).start();
+    }
+
+    /** 載入 MCT .keys（文字）或 M1T .mfd（>=1024 bytes）當自訂字典 */
+    private void loadDictFile(Uri uri) {
+        try {
+            InputStream in = getContentResolver().openInputStream(uri);
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+            in.close();
+            byte[] raw = bo.toByteArray();
+
+            List<String> loaded;
+            String kind;
+            if (raw.length >= 1024) {
+                loaded = KeyDictionary.parseMfd(raw);
+                kind = ".mfd";
+            } else {
+                loaded = KeyDictionary.parseKeysText(new String(raw, "UTF-8"));
+                kind = ".keys";
+            }
+            LinkedHashSet<String> set = new LinkedHashSet<>(extraKeys);
+            int before = set.size();
+            set.addAll(loaded);
+            extraKeys.clear();
+            extraKeys.addAll(set);
+            String msg = "已載入 " + kind + "：" + loaded.size() + " 把（新增 " + (extraKeys.size() - before)
+                    + "，自訂共 " + extraKeys.size() + " 把）";
+            txtDictTestResult.setText(msg);
+            Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            txtDictTestResult.setText("載入字典失敗：" + e.getMessage());
+        }
+    }
+
+    private File exportDir() {
+        File dir = new File(android.os.Environment.getExternalStoragePublicDirectory(
+                android.os.Environment.DIRECTORY_DOWNLOADS), "HeliRFID/dumps");
+        if (!dir.exists()) dir.mkdirs();
+        return dir;
+    }
+
+    private void exportMfd() {
+        if (lastTestResult == null || lastTestResult.dump == null || lastTestResult.dump.length == 0) {
+            Toast.makeText(this, "先按「掃描卡片 · 字典測試」", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            File f = new File(exportDir(), "dump_" + lastTestResult.uid + ".mfd");
+            FileOutputStream fos = new FileOutputStream(f);
+            fos.write(lastTestResult.dump);
+            fos.close();
+            txtDictTestResult.setText("已匯出 " + f.getName() + "（" + lastTestResult.dump.length + " bytes）\n" + f.getAbsolutePath());
+            Toast.makeText(this, "已匯出 " + f.getName(), Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            txtDictTestResult.setText("匯出 .mfd 失敗：" + e.getMessage());
+        }
+    }
+
+    private void exportKeys() {
+        if (lastTestResult == null || lastTestResult.found.isEmpty()) {
+            Toast.makeText(this, "先按「掃描卡片 · 字典測試」", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            LinkedHashSet<String> keys = new LinkedHashSet<>();
+            for (KeyTester.Found fd : lastTestResult.found) {
+                if (fd.keyA != null) keys.add(fd.keyA);
+                if (fd.keyB != null) keys.add(fd.keyB);
+            }
+            File f = new File(exportDir(), "keys_" + lastTestResult.uid + ".keys");
+            StringBuilder sb = new StringBuilder("# HeliRFID keys (" + lastTestResult.uid + ")\n");
+            for (String k : keys) sb.append(k).append('\n');
+            FileOutputStream fos = new FileOutputStream(f);
+            fos.write(sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            fos.close();
+            txtDictTestResult.setText("已匯出 " + f.getName() + "（" + keys.size() + " 把）\n" + f.getAbsolutePath());
+            Toast.makeText(this, "已匯出 " + f.getName(), Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            txtDictTestResult.setText("匯出 .keys 失敗：" + e.getMessage());
         }
     }
 

@@ -1,0 +1,111 @@
+package com.helirfid;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import java.util.List;
+
+/** KeyDictionary（內建字典 / MCT .keys / M1T .mfd / auto_keys 檔名規則）單元測試 */
+public class KeyDictionaryTest {
+
+    @Test
+    public void builtinHasAtLeast80Keys() {
+        List<String> keys = KeyDictionary.builtin();
+        assertTrue("內建字典應 >= 80 把，實際 " + keys.size(), keys.size() >= 80);
+        assertTrue(keys.contains("FFFFFFFFFFFF"));
+        assertTrue(keys.contains("A0A1A2A3A4A5"));
+        assertTrue(keys.contains("D3F7D3F7D3F7"));
+        // 去重
+        assertEquals(keys.size(), new java.util.HashSet<>(keys).size());
+        // 大多數是 12 碼 hex（內建表有一筆 8 碼的 48454C49 舊資料，允許存在但不應超過 1 筆）
+        int bad = 0;
+        for (String k : keys) if (k.length() != 12) bad++;
+        assertTrue("非 12 碼的 key 應 <= 1，實際 " + bad, bad <= 1);
+    }
+
+    @Test
+    public void parseKeysTextMctFormat() {
+        String text = "# MCT keys\n"
+                + "FFFFFFFFFFFF\n"
+                + "A0A1A2A3A4A5\n"
+                + "  d3f7d3f7d3f7  \n"
+                + "\n"
+                + "// comment\n"
+                + "not-a-key\n"
+                + "1234\n"
+                + "001122334455 66778899AABB\n";
+        List<String> keys = KeyDictionary.parseKeysText(text);
+        assertEquals(5, keys.size());
+        assertEquals("FFFFFFFFFFFF", keys.get(0));
+        assertEquals("A0A1A2A3A4A5", keys.get(1));
+        assertEquals("D3F7D3F7D3F7", keys.get(2));   // 小寫 → 大寫
+        assertEquals("001122334455", keys.get(3));
+        assertEquals("66778899AABB", keys.get(4));   // 同一行多把
+        assertEquals(0, KeyDictionary.parseKeysText(null).size());
+        assertEquals(0, KeyDictionary.parseKeysText("").size());
+    }
+
+    @Test
+    public void parseMfd1k() {
+        byte[] dump = new byte[1024];
+        // sector 0 trailer = block 3 → offset 48；keyA at +0..5、keyB at +10..15
+        put(dump, 48, "A0A1A2A3A4A5");
+        put(dump, 58, "D3F7D3F7D3F7");
+        // sector 1 trailer = block 7 → offset 112
+        put(dump, 112, "FFFFFFFFFFFF");
+        put(dump, 122, "000000000000");
+
+        List<String> keys = KeyDictionary.parseMfd(dump);
+        assertEquals(16 * 2, keys.size());     // 16 扇區 × (keyA + keyB)
+        assertEquals("A0A1A2A3A4A5", keys.get(0));
+        assertEquals("D3F7D3F7D3F7", keys.get(1));
+        assertEquals("FFFFFFFFFFFF", keys.get(2));
+        assertEquals("000000000000", keys.get(3));
+        assertEquals(0, KeyDictionary.parseMfd(new byte[512]).size());   // 太小 → 空
+        assertEquals(0, KeyDictionary.parseMfd(null).size());
+    }
+
+    @Test
+    public void parseMfd4k() {
+        byte[] dump = new byte[4096];
+        // 4K：sector 0 trailer offset 48；sector 32 trailer = block 128+15=143 → offset 2288
+        put(dump, 48, "111111111111");
+        put(dump, 58, "222222222222");
+        put(dump, 143 * 16, "333333333333");
+        put(dump, 143 * 16 + 10, "444444444444");
+        List<String> keys = KeyDictionary.parseMfd(dump);
+        assertEquals(40 * 2, keys.size());
+        assertTrue(keys.contains("333333333333"));
+        assertTrue(keys.contains("444444444444"));
+    }
+
+    @Test
+    public void sectorTrailerBlockLayout() {
+        assertEquals(3, KeyDictionary.sectorTrailerBlock(0));
+        assertEquals(7, KeyDictionary.sectorTrailerBlock(1));
+        assertEquals(127, KeyDictionary.sectorTrailerBlock(31));
+        assertEquals(143, KeyDictionary.sectorTrailerBlock(32));   // 4K 第一顆大扇區
+        assertEquals(128 + 7 * 16 + 15, KeyDictionary.sectorTrailerBlock(39));
+    }
+
+    @Test
+    public void autoKeyNameRule() {
+        assertTrue(KeyDictionary.matchesAutoKeyName("a0b1c2d3.key.mfd", "A0B1C2D3"));
+        assertTrue(KeyDictionary.matchesAutoKeyName("A0B1C2D3.key.mfd", "a0b1c2d3"));
+        assertTrue(KeyDictionary.matchesAutoKeyName("a0b1c2d3.key.mfd", "a0b1c2d3"));
+        assertFalse(KeyDictionary.matchesAutoKeyName("a0b1c2d4.key.mfd", "A0B1C2D3"));
+        assertFalse(KeyDictionary.matchesAutoKeyName("a0b1c2d3.mfd", "A0B1C2D3"));
+        assertFalse(KeyDictionary.matchesAutoKeyName("a0b1c2d3.key.mfd", null));
+        assertFalse(KeyDictionary.matchesAutoKeyName(null, "A0B1C2D3"));
+        assertFalse(KeyDictionary.matchesAutoKeyName("a0b1c2d3.key.mfd", ""));
+    }
+
+    private static void put(byte[] dst, int off, String hex) {
+        for (int i = 0; i < hex.length() / 2; i++) {
+            dst[off + i] = (byte) Integer.parseInt(hex.substring(i * 2, i * 2 + 2), 16);
+        }
+    }
+}

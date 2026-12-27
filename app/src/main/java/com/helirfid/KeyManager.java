@@ -115,4 +115,38 @@ public class KeyManager {
         }
         return allKeys;
     }
+
+    // ── M1T auto_keys（<uid小寫>.key.mfd）──────────────────
+
+    /** 找 M1T auto_keys 規則的 mfd：Downloads/HeliRFID/auto_keys 或 Downloads/auto_keys 底下 */
+    public static File findAutoKeyMfd(Context context, String uidHex) {
+        if (uidHex == null) return null;
+        File dl = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+        File[] dirs = {new File(dl, "HeliRFID/auto_keys"), new File(dl, "auto_keys")};
+        for (File dir : dirs) {
+            File[] files = dir.listFiles();
+            if (files == null) continue;
+            for (File f : files) {
+                if (f.isFile() && KeyDictionary.matchesAutoKeyName(f.getName(), uidHex)) return f;
+            }
+        }
+        return null;
+    }
+
+    /** 讀 auto_keys mfd 並轉成金鑰清單（給字典測試用） */
+    public static List<String> loadAutoKeys(Context context, String uidHex) {
+        List<String> out = new ArrayList<>();
+        File f = findAutoKeyMfd(context, uidHex);
+        if (f == null) return out;
+        try {
+            byte[] raw = new byte[(int) f.length()];
+            try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+                int off = 0, n;
+                while (off < raw.length && (n = in.read(raw, off, raw.length - off)) > 0) off += n;
+            }
+            out.addAll(KeyDictionary.parseMfd(raw));
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
 }

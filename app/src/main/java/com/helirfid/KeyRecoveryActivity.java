@@ -34,6 +34,14 @@ public class KeyRecoveryActivity extends AppCompatActivity {
     Map<Integer, byte[]> recoveredKeys = new LinkedHashMap<>();
     Map<Integer, String> recoveryDetails = new LinkedHashMap<>();
 
+    // ── 方向 A：nested / darkside / hardnested 樣本 ──────────
+    private static final int REQ_HARDNESTED = 300;
+    Button btnNested, btnDarkside, btnHardnested;
+    final java.util.concurrent.atomic.AtomicBoolean cancel = new java.util.concurrent.atomic.AtomicBoolean(false);
+    final Map<Integer, String> authKeyHex = new LinkedHashMap<>();     // 扇區 → 已知金鑰 hex
+    final Map<Integer, Boolean> authIsKeyA = new LinkedHashMap<>();    // 該金鑰是 Key A 還是 Key B
+    private int lastSectorCount = 0;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -43,6 +51,13 @@ public class KeyRecoveryActivity extends AppCompatActivity {
         txtResult = findViewById(R.id.txtKeyRecoveryResult);
         editPattern = findViewById(R.id.editBrutePattern);
         btnSave = findViewById(R.id.btnSaveRecoveredKeys);
+        btnNested = findViewById(R.id.btnNestedAttack);
+        btnDarkside = findViewById(R.id.btnDarksideAttack);
+        btnHardnested = findViewById(R.id.btnHardnestedSample);
+
+        btnNested.setOnClickListener(v -> runNested());
+        btnDarkside.setOnClickListener(v -> runDarkside());
+        btnHardnested.setOnClickListener(v -> pickHardnested());
 
         nfcAdapter = NfcAdapter.getDefaultAdapter(this);
         Intent intent = new Intent(this, getClass());
@@ -210,6 +225,7 @@ public class KeyRecoveryActivity extends AppCompatActivity {
                 mfc.setTimeout(2000);
 
                 final int sectorCount = mfc.getSectorCount();
+                lastSectorCount = sectorCount;
                 StringBuilder uidSb = new StringBuilder("UID: ");
                 for (byte b : currentTag.getId()) uidSb.append(String.format("%02X", b));
 
@@ -270,6 +286,8 @@ public class KeyRecoveryActivity extends AppCompatActivity {
 
                             recoveryDetails.put(sector, sb.toString());
                             recoveredKeys.put(sector, keyA);
+                            authKeyHex.put(sector, bytesToHex(tryKeys.get(ki)));
+                            authIsKeyA.put(sector, true);
                             found = true;
                             break;
                         }
@@ -381,6 +399,198 @@ public class KeyRecoveryActivity extends AppCompatActivity {
         StringBuilder sb = new StringBuilder();
         for (byte b : bytes) sb.append(String.format("%02X", b));
         return sb.toString();
+    }
+
+    // ── 方向 A：nested / darkside / hardnested 樣本 ──────────
+
+    /** 把找到的金鑰記進結果（並更新畫面） */
+    private void recordKey(int sector, String keyHex, boolean isKeyA) {
+        authKeyHex.put(sector, keyHex);
+        authIsKeyA.put(sector, isKeyA);
+        recoveredKeys.put(sector, hexToBytes(keyHex));
+        StringBuilder sb = new StringBuilder();
+        sb.append("Sector ").append(sector).append("  找到金鑰（").append(isKeyA ? "Key A" : "Key B").append("）：")
+                .append(keyHex).append('\n');
+        recoveryDetails.put(sector, sb.toString());
+        runOnUiThread(() -> {
+            btnSave.setEnabled(!recoveredKeys.isEmpty());
+            txtResult.append("\n" + sb.toString());
+        });
+    }
+
+    /** Nested 攻擊：用已找到的扇區金鑰推其他扇區（可取消） */
+    private void runNested() {
+        if (currentTag == null) {
+            Toast.makeText(this, "先貼卡掃描（需要至少一個已知金鑰扇區）", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (authKeyHex.isEmpty()) {
+            Toast.makeText(this, "先用字典找到至少一個扇區的金鑰", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final int exSector = authKeyHex.keySet().iterator().next();
+        final byte[] exKey = hexToBytes(authKeyHex.get(exSector));
+        final boolean exIsA = Boolean.TRUE.equals(authIsKeyA.get(exSector));
+        final int sectorCount = lastSectorCount > 0 ? lastSectorCount : 16;
+        cancel.set(false);
+        txtStatus.setText("Nested 攻擊中…（已知金鑰 S" + exSector + "，剩餘扇區逐一嘗試）");
+        new Thread(() -> {
+            int found = 0;
+            boolean stop = false;
+            for (int s = 0; s < sectorCount && !stop; s++) {
+                if (authKeyHex.containsKey(s)) continue;
+                for (boolean targetA : new boolean[]{true, false}) {
+                    if (cancel.get()) { stop = true; break; }
+                    final int fs = s;
+                    final boolean fa = targetA;
+                    runOnUiThread(() -> txtStatus.setText("Nested：sector " + (fs + 1) + (fa ? " (key A)" : " (key B)")));
+                    NestedAttack.Result nr = NestedAttack.attack(currentTag, exSector, exKey, exIsA,
+                            s, targetA, cancel,
+                            msg -> runOnUiThread(() -> txtStatus.setText("Nested：" + msg)));
+                    if (nr.ok) {
+                        recordKey(s, targetA ? nr.keyA : nr.keyB, targetA);
+                        found++;
+                        break;
+                    }
+                    if (nr.cancelled) { stop = true; break; }
+                    if ("RAW_UNSUPPORTED".equals(nr.code) || "NOT_VULNERABLE".equals(nr.code)) {
+                        final String m = nr.message;
+                        runOnUiThread(() -> txtStatus.setText("Nested 無法進行：" + m));
+                        stop = true;
+                        break;
+                    }
+                }
+            }
+            final int n = found;
+            runOnUiThread(() -> txtStatus.setText("Nested 完成：新找到 " + n + " 個扇區（共 "
+                    + recoveredKeys.size() + "/" + sectorCount + "）"));
+        }).start();
+    }
+
+    /** Darkside 攻擊：沒有已知金鑰時用（可取消） */
+    private void runDarkside() {
+        if (currentTag == null) {
+            Toast.makeText(this, "先貼卡掃描", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final int sectorCount = lastSectorCount > 0 ? lastSectorCount : 16;
+        cancel.set(false);
+        txtStatus.setText("Darkside 攻擊中…");
+        new Thread(() -> {
+            int found = 0;
+            boolean stop = false;
+            for (int s = 0; s < sectorCount && !stop; s++) {
+                if (authKeyHex.containsKey(s)) continue;
+                for (boolean targetA : new boolean[]{true, false}) {
+                    if (cancel.get()) { stop = true; break; }
+                    final int fs = s;
+                    final boolean fa = targetA;
+                    runOnUiThread(() -> txtStatus.setText("Darkside：sector " + (fs + 1) + (fa ? " (key A)" : " (key B)")));
+                    DarksideAttack.Result dr = DarksideAttack.attack(currentTag, s, targetA, cancel,
+                            msg -> runOnUiThread(() -> txtStatus.setText("Darkside：" + msg)));
+                    if (dr.ok) {
+                        recordKey(s, targetA ? dr.keyA : dr.keyB, targetA);
+                        found++;
+                        break;
+                    }
+                    if (dr.cancelled) { stop = true; break; }
+                    if ("RAW_UNSUPPORTED".equals(dr.code) || "NOT_VULNERABLE".equals(dr.code)) {
+                        final String m = dr.message;
+                        runOnUiThread(() -> txtStatus.setText("Darkside 無法進行：" + m));
+                        stop = true;
+                        break;
+                    }
+                }
+            }
+            final int n = found;
+            runOnUiThread(() -> txtStatus.setText("Darkside 完成：新找到 " + n + " 個扇區（共 "
+                    + recoveredKeys.size() + "/" + sectorCount + "）"));
+        }).start();
+    }
+
+    /** hardnested 樣本：選檔 → parse → 統計 → HardnestedCore.solve → 顯示 key */
+    private void pickHardnested() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        startActivityForResult(i, REQ_HARDNESTED);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_HARDNESTED && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            try {
+                java.io.InputStream in = getContentResolver().openInputStream(data.getData());
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                in.close();
+                runHardnestedSample(new String(bo.toByteArray(), "UTF-8"));
+            } catch (Exception e) {
+                txtResult.setText("讀取 hardnested 樣本失敗：" + e.getMessage());
+            }
+        }
+    }
+
+    private void runHardnestedSample(String text) {
+        final HardnestedSample sample;
+        try {
+            sample = HardnestedSample.parse(text);
+        } catch (Exception e) {
+            txtResult.setText("hardnested 樣本格式錯誤：" + e.getMessage());
+            return;
+        }
+        final HardnestedSample.Stats st = sample.stats();
+        final String head = "hardnested 樣本：uid " + sample.uid + " · sector " + sample.sector
+                + " · block " + sample.block + "\n樣本 " + st.count + " 筆（不同 nt " + st.distinctNt + " 個）\n";
+        if (st.count == 0) {
+            txtResult.setText(head + "沒有樣本（至少需要 1 筆 auth=nt:ntEnc:par）");
+            return;
+        }
+        cancel.set(false);
+        txtStatus.setText("hardnested：還原候選狀態…");
+        final Tag tag = currentTag;
+        new Thread(() -> {
+            HardnestedCore.Result r = HardnestedCore.solve(sample, cancel,
+                    m -> runOnUiThread(() -> txtStatus.setText("hardnested：" + m)));
+            StringBuilder sb = new StringBuilder(head);
+            sb.append("候選 ").append(r.recovered).append(" → parity 後 ").append(r.parityFiltered)
+                    .append(" → 交集 key ").append(r.keys.size()).append(" 把\n");
+            if (r.cancelled) {
+                sb.append("已取消");
+            } else if (r.keys.isEmpty()) {
+                sb.append("找不到 key（樣本不足或資料不符）");
+            } else {
+                for (String k : r.keys) {
+                    sb.append("key：").append(k);
+                    if (tag != null) {
+                        byte[] dump = new byte[256 * 16];
+                        byte[] kb = hexToBytes(k);
+                        boolean okA = KeyTester.readSectorWithKey(tag, sample.sector, kb, true, dump);
+                        boolean okB = !okA && KeyTester.readSectorWithKey(tag, sample.sector, kb, false, dump);
+                        if (okA || okB) {
+                            sb.append("  ✓ 卡片驗證通過（").append(okA ? "Key A" : "Key B").append("）");
+                            recordKey(sample.sector, k, okA);
+                        } else {
+                            sb.append("  ✗ 卡片驗證失敗（可能不是這張卡）");
+                        }
+                    } else {
+                        sb.append("  （未貼卡，僅顯示結果）");
+                        authKeyHex.put(sample.sector, k);
+                        authIsKeyA.put(sample.sector, true);
+                    }
+                    sb.append('\n');
+                }
+            }
+            final String out = sb.toString();
+            runOnUiThread(() -> {
+                txtResult.setText(out);
+                txtStatus.setText(r.keys.isEmpty() ? "hardnested：找不到 key" : "hardnested：找到 " + r.keys.size() + " 把");
+                btnSave.setEnabled(!recoveredKeys.isEmpty());
+            });
+        }).start();
     }
 
     private static byte[] hexToBytes(String s) {

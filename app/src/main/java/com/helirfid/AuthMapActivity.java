@@ -10,23 +10,16 @@ import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * 驗證地圖：用 KeyTester（內建字典）掃描卡片，逐扇區顯示 Key A / Key B 是否找到。
+ */
 public class AuthMapActivity extends AppCompatActivity {
 
     TextView txtResult;
     Button btnScan, btnClear;
-
-    private static final byte[][] KEY_DICT = {
-        { (byte)0xFF,(byte)0xFF,(byte)0xFF,(byte)0xFF,(byte)0xFF,(byte)0xFF },
-        { (byte)0xA0,(byte)0xA1,(byte)0xA2,(byte)0xA3,(byte)0xA4,(byte)0xA5 },
-        { (byte)0xD3,(byte)0xF7,(byte)0xD3,(byte)0xF7,(byte)0xD3,(byte)0xF7 },
-        { (byte)0x00,(byte)0x00,(byte)0x00,(byte)0x00,(byte)0x00,(byte)0x00 },
-        { (byte)0xB0,(byte)0xB1,(byte)0xB2,(byte)0xB3,(byte)0xB4,(byte)0xB5 },
-        { (byte)0x4D,(byte)0x3A,(byte)0x99,(byte)0xCB,(byte)0x34,(byte)0x0B },
-        { (byte)0x1A,(byte)0x98,(byte)0x2C,(byte)0x7E,(byte)0x45,(byte)0x9A },
-        { (byte)0xAA,(byte)0xBB,(byte)0xCC,(byte)0xDD,(byte)0xEE,(byte)0xFF },
-        { (byte)0x11,(byte)0x22,(byte)0x33,(byte)0x44,(byte)0x55,(byte)0x66 },
-        { (byte)0xAB,(byte)0xCD,(byte)0xEF,(byte)0x12,(byte)0x34,(byte)0x56 }
-    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -38,7 +31,7 @@ public class AuthMapActivity extends AppCompatActivity {
         btnClear = findViewById(R.id.btnAuthMapClear);
 
         btnClear.setOnClickListener(v -> txtResult.setText(""));
-        btnScan.setOnClickListener(v -> txtResult.setText("請將 MIFARE Classic 卡片靠近手機"));
+        btnScan.setOnClickListener(v -> txtResult.setText("請將 MIFARE Classic 卡片靠近手機…"));
     }
 
     @Override
@@ -67,79 +60,52 @@ public class AuthMapActivity extends AppCompatActivity {
     protected void onNewIntent(android.content.Intent intent) {
         super.onNewIntent(intent);
         if (NfcAdapter.ACTION_TAG_DISCOVERED.equals(intent.getAction())
-                || NfcAdapter.ACTION_TECH_DISCOVERED.equals(intent.getAction())) {
+                || NfcAdapter.ACTION_TECH_DISCOVERED.equals(intent.getAction())
+                || NfcAdapter.ACTION_NDEF_DISCOVERED.equals(intent.getAction())) {
             Tag tag = intent.getParcelableExtra(NfcAdapter.EXTRA_TAG);
             if (tag != null) scanAuth(tag);
         }
     }
 
-    private void scanAuth(Tag tag) {
-        MifareClassic mfc = MifareClassic.get(tag);
-        if (mfc == null) {
+    /** 用新版 KeyTester 掃描（內建字典 KeyDictionary.builtin()），逐扇區顯示 Key A / B */
+    private void scanAuth(final Tag tag) {
+        if (MifareClassic.get(tag) == null) {
             txtResult.setText("此卡片不是 MIFARE Classic");
             return;
         }
+        final List<String> dict = KeyDictionary.builtin();
+        txtResult.setText("掃描中…（內建字典 " + dict.size() + " 把）");
+        new Thread(() -> {
+            final KeyTester.Result r = KeyTester.test(tag, dict,
+                    msg -> runOnUiThread(() -> txtResult.setText("掃描中：" + msg)));
+            runOnUiThread(() -> txtResult.setText(buildMap(r)));
+        }).start();
+    }
 
-        try {
-            mfc.connect();
-            int sectorCount = mfc.getSectorCount();
+    private static String buildMap(KeyTester.Result r) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("驗證地圖 · UID ").append(r.uid).append("\n");
+        sb.append("扇區 ").append(r.sectorCount).append(" · block ").append(r.blockCount)
+                .append(" · 找到 ").append(r.found.size()).append("/").append(r.sectorCount).append("\n");
+        sb.append("（內建字典 ").append(KeyDictionary.builtin().size()).append(" 把 · 試 ")
+                .append(r.triedKeys).append(" 次 · ").append(r.elapsedMs).append(" ms）\n\n");
 
-            StringBuilder sb = new StringBuilder();
-            sb.append("驗證地圖 (10 組常見金鑰)\n\n");
-            sb.append("圖例: ✓=可讀  ✗=鎖定  -=跳過\n\n");
-
-            sb.append("     ");
-            for (int k = 0; k < KEY_DICT.length; k++) {
-                sb.append(String.format("K%02d ", k));
+        String[] keyA = new String[r.sectorCount];
+        String[] keyB = new String[r.sectorCount];
+        for (KeyTester.Found f : r.found) {
+            if (f.sector >= 0 && f.sector < r.sectorCount) {
+                keyA[f.sector] = f.keyA;
+                keyB[f.sector] = f.keyB;
             }
-            sb.append("  Sector\n");
-
-            for (int sector = 0; sector < sectorCount; sector++) {
-                sb.append(String.format("S%02d: ", sector));
-                boolean anyOk = false;
-
-                for (int k = 0; k < KEY_DICT.length; k++) {
-                    if (sector == 0 && k > 0) {
-                        sb.append("  -");
-                        continue;
-                    }
-                    try {
-                        boolean ok = mfc.authenticateSectorWithKeyA(sector, KEY_DICT[k]);
-                        if (ok) {
-                            sb.append("  ✓");
-                            anyOk = true;
-                        } else {
-                            sb.append("  ✗");
-                        }
-                    } catch (Exception e) {
-                        sb.append("  E");
-                    }
-                }
-
-                sb.append(anyOk ? "  OK\n" : "  LOCKED\n");
-            }
-
-            mfc.close();
-
-            int okCount = 0;
-            for (int s = 0; s < sectorCount; s++) {
-                for (int k = 0; k < KEY_DICT.length; k++) {
-                    mfc.connect();
-                    try {
-                        if (mfc.authenticateSectorWithKeyA(s, KEY_DICT[k])) {
-                            okCount++;
-                            break;
-                        }
-                    } catch (Exception e) { }
-                }
-            }
-
-            sb.append("\n可存取 Sector: ").append(okCount).append(" / ").append(sectorCount);
-
-            txtResult.setText(sb.toString());
-
-        } catch (Exception e) {
-            txtResult.setText("掃描失敗: " + e.getMessage());
         }
+        for (int s = 0; s < r.sectorCount; s++) {
+            boolean ok = keyA[s] != null || keyB[s] != null;
+            sb.append(String.format(Locale.US, "S%02d  %s  ", s, ok ? "✓" : "✗"));
+            sb.append("A=").append(keyA[s] != null ? keyA[s] : "--------");
+            sb.append("  B=").append(keyB[s] != null ? keyB[s] : "--------");
+            if (!ok) sb.append("  （未找到）");
+            sb.append('\n');
+        }
+        return sb.toString();
     }
 }
