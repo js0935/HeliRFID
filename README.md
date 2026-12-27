@@ -34,7 +34,8 @@
 | Nested attack | 用已知金鑰推同卡其他扇區：`Crapto1`（Crypto1 LFSR / `lfsr_recovery32`）+ 分批 24 把驗證、可取消、進度回報、金鑰快取 |
 | Darkside attack | 沒有已知金鑰時：收集 nonce → chosen Nr / NACK → `lfsrCommonPrefix` → 候選 → 分批驗證（見「已知限制」） |
 | 離線樣本重播 | `DarksideSample` 文字格式（uid/sector/block/nt/nr/ar/ks/par/note/source）→ `attackOffline()` 走還原＋驗證 |
-| Hardnested 樣本（資料層） | `HardnestedSample`：`uid/sector/block` ＋多筆 `auth=nt:ntEnc:par`（可附 `\|note`）parse／serialize、欄位驗證（hex 長度、uid 4–8 bytes、上限 512 筆）、統計（樣本數／不同 nt／parity 分佈）；**尚未接演算法** |
+| Hardnested 樣本（資料層） | `HardnestedSample`：`uid/sector/block` ＋多筆 `auth=nt:ntEnc:par`（可附 `\|note`）parse／serialize、欄位驗證（hex 長度、uid 4–8 bytes、上限 512 筆）、統計（樣本數／不同 nt／parity 分佈） |
+| Hardnested 核心（`HardnestedCore`） | `ks = ntEnc ^ nt` → `Crapto1.lfsrRecovery32(ks, nt ^ uid4)` 取候選狀態 → parity 過濾（4 個 parity bits，約濾掉一半）→ `lfsrRollbackWord` + `getLfsr` 得 12 碼 key → 多筆樣本 key 交集（兩筆樣本即收斂到唯一 key）；**尚未接 UI** |
 | 金鑰庫 | `CardProfile` + `ProfileStore`：每張卡一個 profile（UID → 金鑰 → dump），`filesDir/profiles/<uid>.json`；掃到同 UID 自動載入、找到金鑰自動存檔 |
 | 金鑰庫 UI | 列表（UID/卡型/金鑰數/更新時間）、點擊載入、長按刪除（確認） |
 | 整庫匯出／匯入 | `ProfileArchive`：zip（`<uid>.json` + `<uid>.mfd`），同名覆蓋、壞檔略過、防 zip-slip |
@@ -178,6 +179,7 @@ keytool -genkeypair -v -keystore keystore/helirfid-release.jks -alias helirfid \
 | `WritePlanTest` | 寫卡計畫（trailer 排除／含 trailer、keyA/keyB 選擇、4K 版面）、驗證比對、備份／還原計畫 |
 | `WriteDiffTest` | 寫卡前差異預覽（相同／不同 block、trailer 比對、null／長度不足、空計畫） |
 | `HardnestedSampleTest` | hardnested 樣本 parse／serialize round-trip、壞輸入（長度／非 hex／缺欄位／上限）、統計（樣本數、不同 nt、parity 1/0 分佈） |
+| `HardnestedCoreTest` | hardnested 核心（C 版向量）：keystream、`lfsrRecovery32` 候選數、parity 過濾、候選→key、多筆樣本交集 |
 | `NdefDecodeTest` | NDEF 解碼（text 語言碼／UTF-16、URI 前綴還原、電話／簡訊、其他 TNF hex、壞資料不丟例外） |
 | `TagExtraTest` | Ultralight／NTAG／Ultralight C 卡型判斷、page 數預估、page 格式化 |
 
@@ -207,6 +209,7 @@ app/src/main/java/com/helirfid/
   DarksideCore.java        darkside 純運算
   DarksideSample.java      離線樣本格式
   HardnestedSample.java    hardnested 離線樣本（資料層）
+  HardnestedCore.java      hardnested 核心（keystream / 候選狀態 / parity 過濾 / key 交集）
   CardProfile.java         每卡 profile
   ProfileStore.java        profile 存取（filesDir/profiles）
   ProfileArchive.java      整庫 zip 匯出／匯入

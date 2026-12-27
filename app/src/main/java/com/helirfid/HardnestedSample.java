@@ -10,7 +10,7 @@ import java.util.Set;
  * Hardnested 離線樣本（方向 E 第一階段：資料層，不含演算法）。
  *
  * 每筆認證樣本：nt（卡片 nonce，4 bytes）、ntEnc（加密後的 nonce，4 bytes）、
- * par（1 byte = 8 個 parity bits；bit7 對應 byte 0，bit0 對應 byte 7），可選 note。
+ * par（1 byte：bit7..bit4 = nonce byte 0..3 的 parity bits（bit7 = byte 0），bit3..bit0 保留 0），可選 note。
  *
  * 純文字格式（KEY=VALUE 多行，每筆樣本一行）：
  * <pre>
@@ -71,6 +71,11 @@ public class HardnestedSample {
             StringBuilder sb = new StringBuilder(8);
             for (int i = 0; i < 8; i++) sb.append(parBit(i));
             return sb.toString();
+        }
+
+        /** 4 個 parity bits（bit7..bit4，對應 nonce byte 0..3） */
+        public int parNibble() {
+            return par & 0xF0;
         }
 
         public String key() {
@@ -237,6 +242,11 @@ public class HardnestedSample {
         }
         st.distinctNt = nts.size();
         return st;
+    }
+
+    /** UID 最後 4 bytes（big-endian，對應 mfoc 的 authuid）；不足 4 bytes 回 0 */
+    public int uidWord() {
+        return HardnestedCore.uidWord(uid);
     }
 
     /** 方便測試／UI 的一行摘要 */
