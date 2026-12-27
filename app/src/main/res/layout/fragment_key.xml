@@ -50,6 +50,13 @@
             android:orientation="horizontal">
 
             <Button
+                android:id="@+id/btnKeyLoadSample"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/key_load_sample" />
+
+            <Button
                 android:id="@+id/btnKeyExport"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"

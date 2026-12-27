@@ -32,6 +32,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class KeyFragment extends Fragment {
 
     private static final int REQ_PICK = 1001;
+    private static final int REQ_PICK_SAMPLE = 1002;
 
     private TextView txtResult, txtProgress;
     private ProgressBar pbProgress;
@@ -87,6 +88,7 @@ public class KeyFragment extends Fragment {
             }
             runDarkside(lastTag);
         });
+        v.findViewById(R.id.btnKeyLoadSample).setOnClickListener(x -> pickSample());
     }
 
     private void pickFile() {
@@ -96,12 +98,35 @@ public class KeyFragment extends Fragment {
         startActivityForResult(i, REQ_PICK);
     }
 
+    private void pickSample() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        startActivityForResult(i, REQ_PICK_SAMPLE);
+    }
+
     @Override
     public void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQ_PICK || resultCode != Activity.RESULT_OK || data == null) return;
+        if (resultCode != Activity.RESULT_OK || data == null) return;
         Uri uri = data.getData();
         if (uri == null) return;
+
+        if (requestCode == REQ_PICK_SAMPLE) {
+            try {
+                InputStream in = requireContext().getContentResolver().openInputStream(uri);
+                ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                in.close();
+                runOfflineSample(new String(bo.toByteArray(), "UTF-8"));
+            } catch (Exception e) {
+                txtResult.setText("讀取樣本失敗：" + e.getMessage());
+            }
+            return;
+        }
+        if (requestCode != REQ_PICK) return;
         try {
             InputStream in = requireContext().getContentResolver().openInputStream(uri);
             ByteArrayOutputStream bo = new ByteArrayOutputStream();
@@ -249,6 +274,69 @@ public class KeyFragment extends Fragment {
     }
 
     private int lastVerified = 0;
+
+    /** 離線 darkside 樣本：parse → common prefix 還原 → 分批驗證（有卡片時） */
+    private void runOfflineSample(String text) {
+        if (working) return;
+        final DarksideSample sample;
+        try {
+            sample = DarksideSample.parse(text);
+        } catch (Exception e) {
+            txtResult.setText("樣本格式錯誤：" + e.getMessage());
+            return;
+        }
+        cancel.set(false);
+        setBusy(true);
+        progress("離線樣本：sector " + (sample.sector + 1) + "，候選還原中…");
+        final Tag tag = lastTag;
+        new Thread(() -> {
+            DarksideAttack.Result dr = null;
+            for (boolean keyA : new boolean[]{true, false}) {
+                if (cancel.get()) break;
+                dr = DarksideAttack.attackOffline(sample, tag, keyA, cancel, msg -> progress("離線：" + msg));
+                if (dr.ok) {
+                    KeyTester.Result r = lastResult;
+                    if (r == null) {
+                        r = new KeyTester.Result();
+                        r.uid = sample.uid;
+                        r.isMifareClassic = true;
+                        android.nfc.tech.MifareClassic mfc = tag == null ? null : android.nfc.tech.MifareClassic.get(tag);
+                        r.sectorCount = mfc != null ? mfc.getSectorCount() : (sample.sector + 1);
+                        r.blockCount = mfc != null ? mfc.getBlockCount() : r.sectorCount * 4;
+                        r.dump = new byte[r.blockCount * 16];
+                        lastResult = r;
+                    }
+                    KeyTester.Found f = new KeyTester.Found();
+                    f.sector = sample.sector;
+                    if (keyA) f.keyA = dr.keyA; else f.keyB = dr.keyB;
+                    r.found.add(f);
+                    if (tag != null) {
+                        KeyTester.readSectorWithKey(tag, sample.sector,
+                                NfcUid.fromHex(keyA ? dr.keyA : dr.keyB), keyA, r.dump);
+                    }
+                    lastNestedMsg = "離線樣本 sector " + (sample.sector + 1) + " 找到金鑰（" + (keyA ? "A" : "B") + "）";
+                    final KeyTester.Result fr = r;
+                    ui.post(() -> {
+                        showResult(fr);
+                        txtProgress.setText(lastNestedMsg);
+                    });
+                    break;
+                }
+                if (!"NOT_FOUND".equals(dr.code)) break;
+            }
+            final DarksideAttack.Result fdr = dr;
+            setBusy(false);
+            ui.post(() -> {
+                if (fdr != null && !fdr.ok) {
+                    lastNestedMsg = fdr.message;
+                    showResult(lastResult);
+                    txtProgress.setText(fdr.message);
+                } else if (fdr == null) {
+                    txtProgress.setText("離線樣本：未執行");
+                }
+            });
+        }).start();
+    }
 
     /** Darkside 攻擊：沒有已知金鑰時用（分批、可取消、有進度） */
     private void runDarkside(Tag tag) {

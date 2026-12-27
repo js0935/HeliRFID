@@ -152,14 +152,14 @@ public class Crapto1Test {
     @Test
     public void lfsrCommonPrefixKnownVector() {
         int[] ks = {0x04, 0x08, 0x0f, 0x05, 0x07, 0x01, 0x07, 0x02};
-        int[] rows = {0x01, 0x02, 0x03, 0x0f, 0x14, 0x1a, 0x11, 0x13};
+        int[] rows = {0x01, 0x12, 0x13, 0x0f, 0x14, 0x0a, 0x01, 0x13};
         int[][] par = new int[8][8];
         for (int c = 0; c < 8; c++) {
             for (int j = 0; j < 8; j++) par[c][j] = (rows[c] >>> (7 - j)) & 1;
         }
-        int[] st = Crapto1.lfsrCommonPrefix(0x12345678, 0x87654321, ks, par);
+        int[] st = Crapto1.lfsrCommonPrefix(0x12345600, 0x87654321, ks, par);
         assertEquals(true, st.length >= 2);
-        assertEquals(0x0066c8a5, st[0]);
-        assertEquals(0x009ad904, st[1]);
+        assertEquals(0x00f19ca5, st[0]);
+        assertEquals(0x00670b04, st[1]);
     }
 }
