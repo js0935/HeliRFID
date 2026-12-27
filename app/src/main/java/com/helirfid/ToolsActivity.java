@@ -207,12 +207,11 @@ public class ToolsActivity extends AppCompatActivity {
     }
 
     private void showNfcToolDialog() {
-        String[] items = {"標籤資訊 (TagInfoActivity)", "記憶體 Dump", "NTAG 進階工具",
-                "EMV 信用卡讀取", "卡片指紋辨識", "NFC 流量監聽", "廠商區塊寫入",
-                "金鑰測試", "寫入 (WriteActivity)", "格式化 (TagFormat)"};
-        String[] activities = {"TagInfoActivity", "MemoryDumpActivity", "NtagActivity",
-                "EmvCardActivity", "CardFingerprintActivity", "NfcMonitorActivity", "WriteBlock0Activity",
-                "KeyManagementActivity", "WriteActivity", "TagFormatActivity"};
+        // 只留與工具箱保留 5 類一致的工具（標籤資訊 / 記憶體 Dump 為主頁既有入口）
+        String[] items = {"標籤資訊 (TagInfoActivity)", "記憶體 Dump", "卡片指紋辨識",
+                "NFC 流量監聽", "金鑰檔案管理"};
+        String[] activities = {"TagInfoActivity", "MemoryDumpActivity", "CardFingerprintActivity",
+                "NfcMonitorActivity", "KeyManagementActivity"};
 
         new AlertDialog.Builder(this)
                 .setTitle("偵測到 NFC 卡片 — 選擇工具")

@@ -213,7 +213,7 @@
             android:layout_height="wrap_content"/>
 
         <TextView
-            android:text="提示：貼卡時仍會跳出「偵測到 NFC 卡片」快速選單（標籤資訊／記憶體 Dump／NTAG 進階…）"
+            android:text="提示：貼卡時仍會跳出「偵測到 NFC 卡片」快速選單（標籤資訊／記憶體 Dump／卡片指紋／流量監聽／金鑰管理）"
             android:textSize="12sp"
             android:textColor="@color/text_secondary"
             android:layout_marginTop="16dp"

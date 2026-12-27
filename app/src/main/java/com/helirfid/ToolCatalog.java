@@ -10,8 +10,11 @@ import java.util.List;
 /**
  * 工具箱分類目錄（純資料，不依賴 Android）。
  *
- * 只收錄目前要顯示的工具（5 類、34 個）。原本 ToolsActivity 的 84 個按鈕中，
- * 已依指示移除 5 個舊分類（NDEF 與 QR 工具／標籤讀寫／金融卡與識別／任務自動化／NFC 生活工具）共 50 個入口；
+ * 只收錄目前要顯示的工具（5 類、29 個）。原本 ToolsActivity 的 84 個按鈕中：
+ * <ul>
+ *   <li>已依指示移除 5 個舊分類（NDEF 與 QR 工具／標籤讀寫／金融卡與識別／任務自動化／NFC 生活工具）共 50 個入口</li>
+ *   <li>再隱藏 5 個生活化／半成品工具（NFC 保險庫、應用程式封鎖器、PC Companion、記憶體地圖、背景 NFC 監控）</li>
+ * </ul>
  * 對應的 Activity 與 manifest 宣告都還在，只是不從工具箱進入。
  */
 public final class ToolCatalog {
@@ -72,9 +75,8 @@ public final class ToolCatalog {
         List<Category> list = new ArrayList<>();
 
         // ── 讀取／辨識 ──
-        Category read = new Category("read", "讀取／辨識", "卡片指紋、記憶體地圖、訊號強度、掃描模式、存取條件解碼");
+        Category read = new Category("read", "讀取／辨識", "卡片指紋、訊號強度、掃描模式、存取條件解碼");
         read.add("卡片指紋辨識", "CardFingerprintActivity");
-        read.add("記憶體地圖視覺化", "MemoryMapActivity");
         read.add("訊號強度偵測", "SignalStrengthActivity");
         read.add("NFC 輪詢模式", "NfcPollerActivity");
         read.add("Reader Mode 快速掃描", "ReaderModeActivity");
@@ -93,7 +95,7 @@ public final class ToolCatalog {
         list.add(dump);
 
         // ── 金鑰／認證 ──
-        Category key = new Category("key", "金鑰／認證", "金鑰管理、恢復、驗證地圖、魔術卡、NTAG 安全、保險庫");
+        Category key = new Category("key", "金鑰／認證", "金鑰管理、恢復、驗證地圖、魔術卡、NTAG 安全");
         key.add("金鑰檔案管理", "KeyManagementActivity");
         key.add("進階金鑰檔案", "AdvancedKeyManagerActivity");
         key.add("金鑰恢復工具", "KeyRecoveryActivity");
@@ -103,25 +105,21 @@ public final class ToolCatalog {
         key.add("NTAG 簽章驗證", "NtagSignatureActivity");
         key.add("NTAG 原廠檢查", "OriginalityCheckActivity");
         key.add("標籤安全檢查", "TamperCheckActivity");
-        key.add("NFC 保險庫", "NfcSafeActivity");
-        key.add("應用程式封鎖器", "NfcAppBlockerActivity");
         list.add(key);
 
         // ── 模擬／HCE ──
-        Category hce = new Category("hce", "模擬／HCE", "HCE 標籤模擬、NDEF 模擬、Relay 中繼、PC Companion");
+        Category hce = new Category("hce", "模擬／HCE", "HCE 標籤模擬、NDEF 模擬、Relay 中繼");
         hce.add("HCE 標籤模擬", "HceActivity");
         hce.add("NDEF HCE 模擬", "HceNdefEmulationActivity");
         hce.add("NFC Relay 中繼工具", "NfcRelayActivity");
-        hce.add("PC Companion LAN 遠端控制", "PcCompanionActivity");
         list.add(hce);
 
         // ── 除錯／進階 ──
-        Category debug = new Category("debug", "除錯／進階", "NFC 流量監聽、APDU 控制台、Proxmark3 trace、日誌、背景監控、ACR122U");
+        Category debug = new Category("debug", "除錯／進階", "NFC 流量監聽、APDU 控制台、Proxmark3 trace、日誌、ACR122U");
         debug.add("NFC 流量監聽", "NfcMonitorActivity");
         debug.add("APDU 命令控制台", "ApduConsoleActivity");
         debug.add("Proxmark3 Trace 檢視器", "TraceViewerActivity");
         debug.add("應用程式日誌", "LogViewerActivity");
-        debug.add("背景 NFC 監控", "NfcBackgroundMonitorActivity");
         debug.add("ACR122U 外接讀卡器", "Acr122uActivity");
         list.add(debug);
         return list;
