@@ -14,6 +14,19 @@
 
 ## 📅 版本歷史
 
+### [5.2.0] - 2026-12-28 - 寫回卡片與安全機制
+
+#### 新增
+
+- **寫回卡片**：`WritePlan`（寫卡計畫：哪些 block、trailer 排除、驗證比對）＋ `CardWriter`（NFC I/O：逐扇區認證 → `writeBlock` → 讀回驗證，每 block 進度、可取消）
+- **寫卡 UI**：`KeyFragment`「寫回卡片」按鈕：確認對話框（顯示 block 數）→ 寫前備份 → 寫入 → 驗證；錯誤碼 `NOT_CLASSIC`／`NO_UID`／`NO_OPS`／`AUTH_FAILED`／`WRITE_FAILED`／`VERIFY_MISMATCH`／`CANCELLED`
+- **寫前備份**：`CardWriter.backup()` 讀回可讀扇區（含 trailer）→ `ProfileStore.saveBackup()`（`<uid>.backup.json`、`backup=true`＋`backupAt`）；`loadBackup`／`hasBackup`／`deleteBackup`；`list()`／`count()`／整庫 zip 排除備份檔
+- **trailer 二次確認**：勾「含 sector trailer」後需再輸入卡片 UID 或 `WRITE TRAILER` 才能寫入
+- **失敗自動還原**：`VERIFY_MISMATCH`／`WRITE_FAILED` 且備份存在 → 詢問「要用備份還原嗎？」→ 用備份 dump 再寫一次（trailer 設定沿用原計畫）
+- **測試**：`WritePlanTest`（10）＋備份／還原計畫、`ProfileStoreTest` 備份槽 → 合計 68 tests
+
+---
+
 ### [5.1.0] - 2026-12-28 - 卡片模擬擴充（多筆 NDEF / HCE 寫入 / 自訂 APDU）
 
 #### 新增

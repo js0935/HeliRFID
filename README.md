@@ -6,7 +6,7 @@
 
 大改版：只留下三件事 —— **讀卡號**、**金鑰（字典 / nested / darkside / 離線樣本）**、**卡片模擬（HCE NDEF）**
 
-[![Version](https://img.shields.io/badge/version-v5.1.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
+[![Version](https://img.shields.io/badge/version-v5.2.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Android](https://img.shields.io/badge/android-6.0%2B-green.svg)](https://developer.android.com/)
 
@@ -37,7 +37,7 @@
 | 整庫匯出／匯入 | `ProfileArchive`：zip（`<uid>.json` + `<uid>.mfd`），同名覆蓋、壞檔略過、防 zip-slip |
 | Dump 檢視／編輯 | `DumpView`：block hex/ascii、value block 解碼、sector trailer（keyA / access bits C1C2C3 + 補數檢查 / GPB / keyB）、權限文字（MF1S50 Table 7/8）；可編輯 block 寫回 profile |
 | 匯出 | `.mfd` dump、`.keys` 金鑰檔（資料來自 profile） |
-| **寫回卡片** | `WritePlan` + `CardWriter`：用 profile 的金鑰逐扇區認證 → `writeBlock` → 讀回驗證；**預設跳過 sector trailer**，要勾「含 trailer（key/access bits）」才會寫（UI 會再確認一次）；每 block 進度＋可取消；驗證不一致會列出 block 編號（`NOT_CLASSIC`／`NO_UID`／`AUTH_FAILED`／`WRITE_FAILED`／`VERIFY_MISMATCH`／`CANCELLED`） |
+| **寫回卡片** | `WritePlan` + `CardWriter`：寫前備份（`ProfileStore` 備份槽）→ 逐扇區認證 → `writeBlock` → 讀回驗證；**預設跳過 sector trailer**，勾「含 trailer」要再輸入 UID／`WRITE TRAILER` 二次確認；失敗會問「要用備份還原嗎？」；詳見下方「寫回卡片」章節 |
 
 ### 3. 卡片模擬（`SimFragment` / `HceNdefService` / `HceApduService`）
 
@@ -65,6 +65,34 @@
 - 比對規則：**最長前綴優先**；沒命中回 `6D00`
 - 預設靜態 AID：`A0000002471001`（`apduservice_custom.xml`）
 - 在「自訂 AID」欄位輸入其他 AID（hex）按儲存 → 嘗試用 `CardEmulation.registerAidsForService()` 動態註冊（category `other`）；失敗會提示只能用預設 AID
+
+---
+
+## 寫回卡片（金鑰 → 卡片）
+
+在「金鑰」分頁，掃過卡（或從金鑰庫載入 profile）之後，按 **寫回卡片** 會把 profile 的 dump 寫回卡片。
+
+### 流程
+
+1. **確認對話框**：顯示要寫幾個 block，並警告「會覆蓋卡片內容，無法復原」
+2. **寫前備份**：先用已知金鑰把可讀的扇區整區讀回 → 存到備份槽 `filesDir/profiles/<uid>.backup.json`（單一槽，新備份覆蓋舊的）→ 狀態列顯示「已備份 N 個扇區（M block），跳過 K 個扇區」
+3. **寫入**：逐扇區認證 → `writeBlock`（每 block 回報進度、可取消）→ 全部寫完後**讀回驗證**
+4. **結果**：`寫入完成：已寫 N/N block，驗證全部一致`；或錯誤碼 `NOT_CLASSIC`／`NO_UID`／`NO_OPS`／`AUTH_FAILED`／`WRITE_FAILED`／`VERIFY_MISMATCH`／`CANCELLED`
+5. **失敗自動還原**：`VERIFY_MISMATCH`／`WRITE_FAILED` 且備份存在 → 跳對話框「要用備份還原嗎？」→ 按「還原」用備份 dump 再寫一次（trailer 設定沿用原計畫）
+
+### sector trailer 風險（預設不寫）
+
+- 預設**跳過** sector trailer（block 3／7／…／`sector*4+3`）
+- 只有勾「**含 sector trailer（key / access bits，風險高）**」才會寫；勾了之後**必須再輸入卡片 UID 或 `WRITE TRAILER`** 才能繼續
+- trailer 存的是 Key A / Access bits / Key B：寫錯會讓該扇區**永久無法讀取**（除非有備份且 key 還在）
+
+### 備份槽
+
+| 方法 | 說明 |
+|---|---|
+| `ProfileStore.saveBackup(p)` | 寫 `<uid>.backup.json`（`backup=true`、`backupAt` 時間戳） |
+| `ProfileStore.loadBackup(uid)`／`hasBackup(uid)`／`deleteBackup(uid)` | 讀／查／刪備份 |
+| 注意 | `list()`／`count()`／整庫 zip 都**不含**備份檔 |
 
 ---
 
