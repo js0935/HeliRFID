@@ -4,9 +4,9 @@
 
 **禾秝軟體開發團隊**
 
-大改版：只留下三件事 —— **讀卡號**、**金鑰（字典 / nested / darkside / 離線樣本 / 寫回卡片）**、**卡片模擬（HCE NDEF / 自訂 APDU）**
+大改版：只留下三件事 —— **讀卡號（UID / NDEF / Ultralight pages）**、**金鑰（字典 / nested / darkside / 離線樣本 / 寫回卡片）**、**卡片模擬（HCE NDEF / 自訂 APDU）**
 
-[![Version](https://img.shields.io/badge/version-v5.3.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
+[![Version](https://img.shields.io/badge/version-v5.4.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Android](https://img.shields.io/badge/android-6.0%2B-green.svg)](https://developer.android.com/)
 
@@ -34,6 +34,7 @@
 | Nested attack | 用已知金鑰推同卡其他扇區：`Crapto1`（Crypto1 LFSR / `lfsr_recovery32`）+ 分批 24 把驗證、可取消、進度回報、金鑰快取 |
 | Darkside attack | 沒有已知金鑰時：收集 nonce → chosen Nr / NACK → `lfsrCommonPrefix` → 候選 → 分批驗證（見「已知限制」） |
 | 離線樣本重播 | `DarksideSample` 文字格式（uid/sector/block/nt/nr/ar/ks/par/note/source）→ `attackOffline()` 走還原＋驗證 |
+| Hardnested 樣本（資料層） | `HardnestedSample`：`uid/sector/block` ＋多筆 `auth=nt:ntEnc:par`（可附 `\|note`）parse／serialize、欄位驗證（hex 長度、uid 4–8 bytes、上限 512 筆）、統計（樣本數／不同 nt／parity 分佈）；**尚未接演算法** |
 | 金鑰庫 | `CardProfile` + `ProfileStore`：每張卡一個 profile（UID → 金鑰 → dump），`filesDir/profiles/<uid>.json`；掃到同 UID 自動載入、找到金鑰自動存檔 |
 | 金鑰庫 UI | 列表（UID/卡型/金鑰數/更新時間）、點擊載入、長按刪除（確認） |
 | 整庫匯出／匯入 | `ProfileArchive`：zip（`<uid>.json` + `<uid>.mfd`），同名覆蓋、壞檔略過、防 zip-slip |

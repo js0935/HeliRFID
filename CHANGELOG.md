@@ -14,6 +14,18 @@
 
 ## 📅 版本歷史
 
+### [5.4.0] - 2026-12-28 - 讀卡號增強（NDEF / Ultralight）與 hardnested 樣本資料層
+
+#### 新增
+
+- **NDEF 解析（`NdefDecode`）**：掃到有 NDEF 的卡 → 讀出記錄並顯示：文字（語言碼＋內容，UTF-8／UTF-16）、網址（URI 前綴表還原）、電話／簡訊（`tel:`／`sms:`）、其他 TNF 顯示 hex；壞資料不丟例外
+- **Ultralight / NTAG（`TagExtra`）**：卡型判斷（ATQA／SAK／`MifareUltralight.getType()`）、預估 page 數、讀取前 16 pages（每 page 4 bytes hex，讀失敗自動停）
+- **讀卡號 UI**：`UidFragment` 結果區新增 NDEF 與 Ultralight 區塊；其他 tag（ISO-DEP 等）只顯示技術清單，不 crash；reader mode 移除 `SKIP_NDEF_CHECK` 讓 NDEF tech 可用
+- **hardnested 離線樣本資料層（`HardnestedSample`）**：`uid/sector/block` ＋多筆 `auth=nt:ntEnc:par`（可附 `|note`）parse／serialize、欄位驗證（hex 長度、uid 4–8 bytes、筆數上限 512）、統計（樣本數／不同 nt／parity 1-0 分佈）；本版僅資料層，演算法下一階段
+- **測試**：`NdefDecodeTest`（12）、`TagExtraTest`（7）、`HardnestedSampleTest`（14）→ 合計 109 tests
+
+---
+
 ### [5.3.0] - 2026-12-28 - 寫卡前差異預覽與真機驗收清單
 
 #### 新增
