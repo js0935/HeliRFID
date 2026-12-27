@@ -33,6 +33,7 @@ public class KeyFragment extends Fragment {
 
     private static final int REQ_PICK = 1001;
     private static final int REQ_PICK_SAMPLE = 1002;
+    private static final int REQ_PICK_LIB = 1003;
 
     private TextView txtResult, txtProgress;
     private ProgressBar pbProgress;
@@ -93,6 +94,9 @@ public class KeyFragment extends Fragment {
             runDarkside(lastTag);
         });
         v.findViewById(R.id.btnKeyLoadSample).setOnClickListener(x -> pickSample());
+        v.findViewById(R.id.btnKeyLibrary).setOnClickListener(x -> showLibraryDialog());
+        v.findViewById(R.id.btnKeyLibExport).setOnClickListener(x -> exportLibrary());
+        v.findViewById(R.id.btnKeyLibImport).setOnClickListener(x -> pickLibraryZip());
     }
 
     private void pickFile() {
@@ -109,6 +113,107 @@ public class KeyFragment extends Fragment {
         startActivityForResult(i, REQ_PICK_SAMPLE);
     }
 
+    private void pickLibraryZip() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        startActivityForResult(i, REQ_PICK_LIB);
+    }
+
+    // ── 金鑰庫 UI（方向 I）─────────────────────────────
+
+    private static String fmtTime(long t) {
+        if (t <= 0) return "-";
+        return new java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US).format(new java.util.Date(t));
+    }
+
+    private void showLibraryDialog() {
+        final java.util.List<CardProfile> list = profileStore.list();
+        if (list.isEmpty()) {
+            Toast.makeText(requireContext(), "金鑰庫是空的", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] items = new String[list.size()];
+        for (int i = 0; i < list.size(); i++) {
+            CardProfile p = list.get(i);
+            items[i] = p.uid + "  ·  " + p.cardType + "  ·  金鑰 " + p.keyCount() + " 把  ·  " + fmtTime(p.updatedAt);
+        }
+        final android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(requireContext())
+                .setTitle("金鑰庫（" + list.size() + " 張）")
+                .setItems(items, (d, which) -> loadProfileIntoResult(list.get(which)))
+                .setNegativeButton("關閉", null)
+                .create();
+        dialog.setOnShowListener(x -> {
+            android.widget.ListView lv = dialog.getListView();
+            if (lv != null) {
+                lv.setOnItemLongClickListener((parent, view, pos, id) -> {
+                    confirmDeleteProfile(list.get(pos));
+                    dialog.dismiss();
+                    return true;
+                });
+            }
+        });
+        dialog.show();
+    }
+
+    private void confirmDeleteProfile(CardProfile p) {
+        new android.app.AlertDialog.Builder(requireContext())
+                .setTitle("刪除 profile？")
+                .setMessage(p.uid + "（" + p.cardType + "，金鑰 " + p.keyCount() + " 把）")
+                .setPositiveButton("刪除", (d, w) -> {
+                    profileStore.delete(p.uid);
+                    Toast.makeText(requireContext(), "已刪除 " + p.uid, Toast.LENGTH_SHORT).show();
+                    showLibraryDialog();
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void loadProfileIntoResult(CardProfile p) {
+        KeyTester.Result r = lastResult;
+        if (r == null || r.uid == null || !r.uid.equalsIgnoreCase(p.uid)) {
+            r = new KeyTester.Result();
+            r.uid = p.uid;
+            r.isMifareClassic = true;
+            r.sectorCount = p.sectorCount;
+            r.blockCount = p.blockCount;
+            r.dump = new byte[Math.max(1, p.blockCount) * 16];
+            lastResult = r;
+        }
+        if (r.dump == null || r.dump.length < p.dump.length) r.dump = new byte[p.dump.length];
+        for (int s = 0; s < p.sectorCount; s++) {
+            String a = s < p.keyA.length ? p.keyA[s] : null;
+            String b = s < p.keyB.length ? p.keyB[s] : null;
+            if (a == null && b == null) continue;
+            KeyTester.Found f = foundSector(r, s);
+            if (f == null) {
+                f = new KeyTester.Found();
+                f.sector = s;
+                r.found.add(f);
+            }
+            if (a != null) f.keyA = a;
+            if (b != null) f.keyB = b;
+        }
+        if (p.dump != null) System.arraycopy(p.dump, 0, r.dump, 0, Math.min(p.dump.length, r.dump.length));
+        lastProfileMsg = "已從金鑰庫載入 " + p.uid + "（金鑰 " + p.keyCount() + " 把）";
+        showResult(r);
+        Toast.makeText(requireContext(), lastProfileMsg, Toast.LENGTH_SHORT).show();
+    }
+
+    private void exportLibrary() {
+        try {
+            java.io.File dir = profileStore.dir();
+            java.io.File outDir = requireContext().getExternalFilesDir(null);
+            if (outDir == null) outDir = requireContext().getFilesDir();
+            java.io.File zip = new java.io.File(outDir, "helirfid-keylibrary.zip");
+            ProfileArchive.exportToFile(dir, zip);
+            Toast.makeText(requireContext(), "已匯出 " + zip.getName() + "（" + profileStore.count() + " 張）", Toast.LENGTH_SHORT).show();
+            DumpWriter.share(requireContext(), zip, "application/zip");
+        } catch (Exception e) {
+            Toast.makeText(requireContext(), "匯出失敗：" + e.getMessage(), Toast.LENGTH_SHORT).show();
+        }
+    }
+
     @Override
     public void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
@@ -116,6 +221,23 @@ public class KeyFragment extends Fragment {
         Uri uri = data.getData();
         if (uri == null) return;
 
+        if (requestCode == REQ_PICK_LIB) {
+            try {
+                InputStream in = requireContext().getContentResolver().openInputStream(uri);
+                ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                in.close();
+                int cnt = ProfileArchive.importZip(profileStore.dir(), bo.toByteArray());
+                txtResult.setText("金鑰庫匯入：" + cnt + " 張（目前共 " + profileStore.count() + " 張）\n"
+                        + "（同名覆蓋，壞檔已略過）");
+                Toast.makeText(requireContext(), "匯入 " + cnt + " 張", Toast.LENGTH_SHORT).show();
+            } catch (Exception e) {
+                txtResult.setText("匯入失敗：" + e.getMessage());
+            }
+            return;
+        }
         if (requestCode == REQ_PICK_SAMPLE) {
             try {
                 InputStream in = requireContext().getContentResolver().openInputStream(uri);

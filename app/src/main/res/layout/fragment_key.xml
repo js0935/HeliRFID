@@ -71,6 +71,33 @@
                 android:text="@string/key_export_keys" />
         </LinearLayout>
 
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnKeyLibrary"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/key_library" />
+
+            <Button
+                android:id="@+id/btnKeyLibExport"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/key_lib_export" />
+
+            <Button
+                android:id="@+id/btnKeyLibImport"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/key_lib_import" />
+        </LinearLayout>
+
         <ProgressBar
             android:id="@+id/pbKeyProgress"
             style="?android:attr/progressBarStyleHorizontal"

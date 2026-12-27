@@ -22,6 +22,9 @@
     <string name="key_cancel">取消</string>
     <string name="key_darkside">Darkside</string>
     <string name="key_load_sample">載入樣本</string>
+    <string name="key_library">金鑰庫</string>
+    <string name="key_lib_export">匯出庫</string>
+    <string name="key_lib_import">匯入庫</string>
 
     <string name="sim_type_text">文字</string>
     <string name="sim_type_url">網址</string>
