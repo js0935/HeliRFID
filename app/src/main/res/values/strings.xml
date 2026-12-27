@@ -24,6 +24,8 @@
     <string name="key_cancel">取消</string>
     <string name="key_darkside">Darkside</string>
     <string name="key_load_sample">載入樣本</string>
+    <string name="key_hardnested">hardnested 樣本</string>
+    <string name="key_hardnested_hint">選 hardnested 樣本檔（KEY=VALUE：uid / sector / block / auth=nt:ntEnc:par）</string>
     <string name="key_library">金鑰庫</string>
     <string name="key_lib_export">匯出庫</string>
     <string name="key_lib_import">匯入庫</string>

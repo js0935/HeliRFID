@@ -230,6 +230,45 @@ public class HardnestedCoreTest {
     }
 
     @Test
+    public void solveWithProgressAndCancel() {
+        // 進度回報：每個樣本至少一則「還原候選」＋「候選 → parity」，最後有「交集」
+        final List<String> msgs = new ArrayList<>();
+        HardnestedCore.Result r = HardnestedCore.solve(UID, Arrays.asList(A1, A2),
+                new java.util.concurrent.atomic.AtomicBoolean(false), msgs::add);
+        assertEquals(1, r.keys.size());
+        assertEquals("A0A1A2A3A4A5", r.keys.get(0));
+        assertFalse(r.cancelled);
+        boolean hasRecover = false, hasFilter = false, hasInter = false;
+        for (String m : msgs) {
+            if (m.contains("還原候選狀態")) hasRecover = true;
+            if (m.contains("候選") && m.contains("parity 後")) hasFilter = true;
+            if (m.contains("交集")) hasInter = true;
+        }
+        assertTrue("應有還原候選進度：" + msgs, hasRecover);
+        assertTrue("應有 parity 過濾進度：" + msgs, hasFilter);
+        assertTrue("應有交集進度：" + msgs, hasInter);
+        assertTrue(msgs.size() >= 4);        // 2 筆樣本 × 2 + 2 次交集
+
+        // 事先取消 → 不跑任何樣本、沒有 key
+        final List<String> msgs2 = new ArrayList<>();
+        HardnestedCore.Result c = HardnestedCore.solve(UID, Arrays.asList(A1, A2),
+                new java.util.concurrent.atomic.AtomicBoolean(true), msgs2::add);
+        assertTrue(c.cancelled);
+        assertTrue(c.keys.isEmpty());
+        assertEquals(0, c.perSampleKeys.size());
+        assertTrue(msgs2.isEmpty());
+    }
+
+    @Test
+    public void solveWithNullCancelAndProgress() {
+        HardnestedCore.Result r = HardnestedCore.solve(sampleOf(A1, A2), null, null);
+        assertEquals(1, r.keys.size());
+        assertFalse(r.cancelled);
+        assertTrue(HardnestedCore.solve(sampleOf(), null, null).keys.isEmpty());
+        assertTrue(HardnestedCore.solve((HardnestedSample) null, null, null).keys.isEmpty());
+    }
+
+    @Test
     public void parityBitsForWrongStateIsHalfCorrect() {
         // 隨便挑一個候選狀態：parity 與樣本 par 只有約一半機率相符（真過濾）
         int in = A1.nt ^ 0xA0B1C2D3;

@@ -44,6 +44,8 @@ public final class HardnestedCore {
         public int parityFiltered = 0;
         /** 用了幾筆樣本 */
         public int sampleCount = 0;
+        /** 是否被使用者取消 */
+        public boolean cancelled = false;
         /** 每筆樣本過濾後的候選 key 數 */
         public final List<Integer> perSampleKeys = new ArrayList<>();
 
@@ -163,12 +165,27 @@ public final class HardnestedCore {
 
     // ── 多筆樣本交集 ─────────────────────────────────────
 
+    /** 進度回報（UI 用） */
+    public interface Progress {
+        void onProgress(String msg);
+    }
+
     public static Result solve(HardnestedSample sample) {
+        return solve(sample, null, null);
+    }
+
+    public static Result solve(HardnestedSample sample,
+                               java.util.concurrent.atomic.AtomicBoolean cancel, Progress p) {
         if (sample == null) return new Result();
-        return solve(sample.uid, sample.auths);
+        return solve(sample.uid, sample.auths, cancel, p);
     }
 
     public static Result solve(String uid, List<HardnestedSample.Auth> auths) {
+        return solve(uid, auths, null, null);
+    }
+
+    public static Result solve(String uid, List<HardnestedSample.Auth> auths,
+                               java.util.concurrent.atomic.AtomicBoolean cancel, Progress p) {
         Result r = new Result();
         if (auths == null || auths.isEmpty()) return r;
         int uid4 = uidWord(uid);
@@ -176,14 +193,27 @@ public final class HardnestedCore {
 
         Set<Long> common = null;
         for (int si = 0; si < auths.size(); si++) {
+            if (cancel != null && cancel.get()) {
+                r.cancelled = true;
+                break;
+            }
             HardnestedSample.Auth a = auths.get(si);
             if (a == null) continue;
+            if (p != null) p.onProgress("樣本 " + (si + 1) + "/" + auths.size() + "：還原候選狀態…");
             int[] stats = new int[2];
             long[] keys = keysForAuth(a, uid4, stats);
             r.perSampleKeys.add(keys.length);
-            if (si == 0) {
+            if (r.recovered == 0) {
                 r.recovered = stats[0];
                 r.parityFiltered = stats[1];
+            }
+            if (p != null) {
+                p.onProgress("樣本 " + (si + 1) + "/" + auths.size() + "：候選 " + stats[0]
+                        + " → parity 後 " + stats[1] + "（key " + keys.length + " 把）");
+            }
+            if (cancel != null && cancel.get()) {
+                r.cancelled = true;
+                break;
             }
             if (common == null) {
                 common = new HashSet<>();
@@ -195,9 +225,10 @@ public final class HardnestedCore {
                 for (long k : common) if (cur.contains(k)) next.add(k);
                 common = next;
             }
+            if (p != null) p.onProgress("交集：" + common.size() + " 把 key");
             if (common.isEmpty()) break;
         }
-        if (common != null) {
+        if (common != null && !r.cancelled) {
             for (long k : common) {
                 r.keyValues.add(k);
                 r.keys.add(keyHex(k));

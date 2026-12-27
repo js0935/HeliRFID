@@ -34,6 +34,7 @@ public class KeyFragment extends Fragment {
     private static final int REQ_PICK = 1001;
     private static final int REQ_PICK_SAMPLE = 1002;
     private static final int REQ_PICK_LIB = 1003;
+    private static final int REQ_PICK_HARDNESTED = 1004;
 
     private TextView txtResult, txtProgress;
     private ProgressBar pbProgress;
@@ -94,6 +95,7 @@ public class KeyFragment extends Fragment {
             runDarkside(lastTag);
         });
         v.findViewById(R.id.btnKeyLoadSample).setOnClickListener(x -> pickSample());
+        v.findViewById(R.id.btnKeyHardnested).setOnClickListener(x -> pickHardnestedSample());
         v.findViewById(R.id.btnKeyLibrary).setOnClickListener(x -> showLibraryDialog());
         v.findViewById(R.id.btnKeyLibExport).setOnClickListener(x -> exportLibrary());
         v.findViewById(R.id.btnKeyLibImport).setOnClickListener(x -> pickLibraryZip());
@@ -120,6 +122,13 @@ public class KeyFragment extends Fragment {
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("*/*");
         startActivityForResult(i, REQ_PICK_LIB);
+    }
+
+    private void pickHardnestedSample() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        startActivityForResult(i, REQ_PICK_HARDNESTED);
     }
 
     // ── 金鑰庫 UI（方向 I）─────────────────────────────
@@ -534,6 +543,20 @@ public class KeyFragment extends Fragment {
             }
             return;
         }
+        if (requestCode == REQ_PICK_HARDNESTED) {
+            try {
+                InputStream in = requireContext().getContentResolver().openInputStream(uri);
+                ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                in.close();
+                runHardnestedSample(new String(bo.toByteArray(), "UTF-8"));
+            } catch (Exception e) {
+                txtResult.setText("讀取 hardnested 樣本失敗：" + e.getMessage());
+            }
+            return;
+        }
         if (requestCode != REQ_PICK) return;
         try {
             InputStream in = requireContext().getContentResolver().openInputStream(uri);
@@ -750,9 +773,122 @@ public class KeyFragment extends Fragment {
         }).start();
     }
 
-    /** Darkside 攻擊：沒有已知金鑰時用（分批、可取消、有進度） */
-    private void runDarkside(Tag tag) {
+    // ── hardnested 樣本（方向 E 第三階段）───────────────
+
+    /** 選 hardnested 樣本 → parse → 統計 → HardnestedCore.solve → 顯示 key／驗證／存 profile */
+    private void runHardnestedSample(String text) {
         if (working) return;
+        final HardnestedSample sample;
+        try {
+            sample = HardnestedSample.parse(text);
+        } catch (Exception e) {
+            txtResult.setText("hardnested 樣本格式錯誤：" + e.getMessage());
+            return;
+        }
+        final HardnestedSample.Stats st = sample.stats();
+        final String head = "hardnested 樣本：uid " + sample.uid + " · sector " + sample.sector
+                + " · block " + sample.block + "\n"
+                + "樣本 " + st.count + " 筆（不同 nt " + st.distinctNt + " 個）\n"
+                + sample.summary() + "\n";
+        if (st.count == 0) {
+            txtResult.setText(head + "沒有樣本（至少需要 1 筆 auth=nt:ntEnc:par）");
+            return;
+        }
+        cancel.set(false);
+        setBusy(true);
+        txtResult.setText(head + "分析中…");
+        progress("hardnested：還原候選狀態…");
+        final Tag tag = lastTag;
+        new Thread(() -> {
+            HardnestedCore.Result r = HardnestedCore.solve(sample, cancel,
+                    m -> progress("hardnested：" + m));
+            StringBuilder sb = new StringBuilder(head);
+            sb.append("候選 ").append(r.recovered).append(" → parity 後 ").append(r.parityFiltered)
+                    .append(" → 交集 key ").append(r.keys.size()).append(" 把\n");
+            if (r.cancelled) {
+                sb.append("已取消（已算 ").append(r.perSampleKeys.size()).append(" 筆樣本）");
+                lastNestedMsg = "hardnested：已取消";
+            } else if (r.keys.isEmpty()) {
+                sb.append("找不到 key：樣本不足（建議 ≥ 2 筆、不同 nt）或資料不符（uid / 卡片不是這把 key）");
+                lastNestedMsg = "hardnested：找不到 key";
+            } else {
+                for (String k : r.keys) sb.append("key：").append(k).append('\n');
+                for (String k : r.keys) sb.append(applyHardnestedKey(sample, k, tag)).append('\n');
+                lastNestedMsg = "hardnested：找到 " + r.keys.size() + " 把 key";
+            }
+            final String out = sb.toString();
+            final boolean ok = !r.keys.isEmpty();
+            final int nKeys = r.keys.size();
+            setBusy(false);
+            ui.post(() -> {
+                txtResult.setText(out);
+                txtProgress.setText(lastNestedMsg);
+                if (ok) Toast.makeText(requireContext(), "hardnested 找到 " + nKeys + " 把 key", Toast.LENGTH_LONG).show();
+            });
+        }).start();
+    }
+
+    /**
+     * 把 hardnested 找到的 key 套進目前結果：有卡片就驗證（Key A → Key B）並讀該扇區進 dump，
+     * 然後存 profile。回傳一行結果文字。
+     */
+    private String applyHardnestedKey(HardnestedSample sample, String keyHex, Tag tag) {
+        KeyTester.Result r = lastResult;
+        if (r == null || r.uid == null || !r.uid.equalsIgnoreCase(sample.uid)) {
+            r = new KeyTester.Result();
+            r.uid = sample.uid;
+            r.isMifareClassic = true;
+            android.nfc.tech.MifareClassic mfc = tag == null ? null : android.nfc.tech.MifareClassic.get(tag);
+            r.sectorCount = mfc != null ? mfc.getSectorCount() : (sample.sector + 1);
+            r.blockCount = mfc != null ? mfc.getBlockCount() : r.sectorCount * 4;
+            r.dump = new byte[Math.max(1, r.blockCount) * 16];
+            lastResult = r;
+        }
+        if (r.dump == null || r.dump.length < r.blockCount * 16) {
+            r.dump = new byte[Math.max(1, r.blockCount) * 16];
+        }
+
+        boolean usedA = true;
+        boolean verified = false;
+        if (tag != null) {
+            byte[] kb = NfcUid.fromHex(keyHex);
+            verified = KeyTester.readSectorWithKey(tag, sample.sector, kb, true, r.dump);
+            if (!verified) {
+                usedA = false;
+                verified = KeyTester.readSectorWithKey(tag, sample.sector, kb, false, r.dump);
+            }
+        }
+
+        KeyTester.Found f = foundSector(r, sample.sector);
+        if (f == null) {
+            f = new KeyTester.Found();
+            f.sector = sample.sector;
+            r.found.add(f);
+        }
+        if (tag == null) {
+            if (f.keyA == null) f.keyA = keyHex;     // 沒卡就只記金鑰
+        } else if (verified) {
+            if (usedA) f.keyA = keyHex; else f.keyB = keyHex;
+        }
+        saveProfile(r);
+        final KeyTester.Result fr = r;
+        ui.post(() -> showResult(fr));
+
+        StringBuilder sb = new StringBuilder();
+        if (tag == null) {
+            sb.append("key ").append(keyHex).append("：沒有掃到卡片，只寫進金鑰庫（未驗證）");
+        } else if (verified) {
+            sb.append("key ").append(keyHex).append("：卡片驗證通過（Key ").append(usedA ? "A" : "B")
+                    .append("），已讀 sector ").append(sample.sector).append(" 進 dump");
+        } else {
+            sb.append("key ").append(keyHex).append("：卡片驗證失敗（Key A / Key B 都不過，可能不是這張卡）");
+        }
+        if (!lastProfileMsg.isEmpty()) sb.append(" · ").append(lastProfileMsg);
+        return sb.toString();
+    }
+
+    /** Darkside 攻擊：沒有已知金鑰時用（分批、可取消、有進度） */
+    private void runDarkside(Tag tag) {        if (working) return;
         cancel.set(false);
         setBusy(true);
         KeyTester.Result r = lastResult;

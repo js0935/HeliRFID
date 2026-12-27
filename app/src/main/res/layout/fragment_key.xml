@@ -71,6 +71,12 @@
                 android:text="@string/key_export_keys" />
         </LinearLayout>
 
+        <Button
+            android:id="@+id/btnKeyHardnested"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/key_hardnested" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
