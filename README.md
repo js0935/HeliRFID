@@ -4,9 +4,9 @@
 
 **禾秝軟體開發團隊**
 
-一款全功能 Android NFC 工具箱應用程式，整合門禁卡讀取、EMV 信用卡、HCE 模擬、任務自動化、標籤分析等 57 項功能
+一款全功能 Android NFC 工具箱應用程式，整合門禁卡讀取、金鑰管理、HCE 模擬、標籤分析等工具（工具箱改為 5 大分類收納）
 
-[![Version](https://img.shields.io/badge/version-v4.3.1-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
+[![Version](https://img.shields.io/badge/version-v4.4.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Android](https://img.shields.io/badge/android-6.0%2B-green.svg)](https://developer.android.com/)
 
@@ -28,8 +28,8 @@ HeliRFID 是一款專為 Android 設計的全功能 NFC 工具箱，提供從基
 - **ICODE SLIX**：ISO 15693 AFI 讀寫/DSFID/鎖定
 - **NTAG 進階**：密碼/簽章/計數器/格式化
 - **背景監控**：持續 NFC 監控 + CSV 日誌 + 桌面小工具
-- **NFC 生活工具**：鬧鐘/打卡工時/保險庫/手電筒/媒體控制/TTS
-- **工具箱**：9 大類 30+ 項專業工具
+- **NFC 生活工具**：鬧鐘/打卡工時/保險庫/手電筒/媒體控制/TTS（v4.4.0 起不從工具箱進入）
+- **工具箱**：**5 大類 28 項專業工具**（分類收納，貼卡快速選單 5 項）
 
 ---
 
@@ -45,9 +45,9 @@ HeliRFID 是一款專為 Android 設計的全功能 NFC 工具箱，提供從基
 
 ### 下載 APK
 
-**最新版本：v4.3.1 NFC 全功能工具箱版** (2026-06-21)
+**最新版本：v4.4.0** (2026-12-28)
 
-[📥 下載 HeliRFID-v4.3.1-release.apk](https://github.com/js0935/HeliRFID/releases/download/v4.3.1/HeliRFID-v4.3.1-release.apk) (3.5 MB)
+[📥 下載最新 Release APK](https://github.com/js0935/HeliRFID/releases/latest)（asset：`app-release.apk`）
 
 ### 安裝步驟
 
@@ -100,48 +100,43 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 
 ---
 
-## 工具箱功能分類
+## 工具箱功能分類（v4.4.0 起）
 
-### NDEF 與 QR 工具
-- NDEF 編輯器 / NDEF 驗證器 / QR 掃描器 / QR 顯示
-- NFC2QR / 批次寫入 (CSV 匯入)
+工具箱（`ToolsActivity`）改為「上方 4 張快速工具卡 + 下方分類按鈕」，分類目錄由 `ToolCatalog` 提供，
+點分類進 `ToolsCategoryActivity`（第二層）列出該分類的工具；**按鈕標籤與目標 Activity 與舊版相同**。
 
-### 標籤讀寫
-- 寫入標籤 / 標籤資訊 / 格式化 / 鎖定 / 克隆
-- 標籤盤點 / 標籤週期 / 標籤歷史
+**快速工具卡（留在工具箱最上方）**：Access Conditions 解碼 / Value Block 解編碼 / BCC 計算器 / Hex+ASCII
 
-### 安全與金鑰
-- 金鑰管理 / 進階金鑰模板 / 金鑰恢復 / 存取條件解碼
-- 金鑰測試 (5 種常見金鑰集)
+| 分類 | 數量 | 內容 |
+|---|---|---|
+| 讀取／辨識 | 6 | 卡片指紋辨識、訊號強度偵測、NFC 輪詢模式、Reader Mode 快速掃描、UID 掃描日誌、標籤歷史記錄 |
+| Dump／分析 | 5 | Dump 編輯器、ASCII 檢視器、色彩高亮、Dump 匯出、Dump 比對 |
+| 金鑰／認證 | 9 | 金鑰檔案管理、進階金鑰檔案、金鑰恢復、驗證地圖、魔術卡、NTAG 密碼、NTAG 簽章、原廠檢查、標籤安全檢查 |
+| 模擬／HCE | 3 | HCE 標籤模擬、NDEF HCE 模擬、NFC Relay |
+| 除錯／進階 | 5 | NFC 流量監聽、APDU 命令控制台、Proxmark3 Trace、應用程式日誌、ACR122U |
 
-### 金融卡與識別
-- EMV 信用卡讀取 / 卡片指紋辨識 / 原廠簽章檢查
-- 卡片分析 (SAK/ATQA/技術類型)
+**貼卡快速選單（`showNfcToolDialog`，5 項）**：標籤資訊 / 記憶體 Dump / 卡片指紋辨識 / NFC 流量監聽 / 金鑰檔案管理
 
-### 分析與 Dump 工具
-- Memory Dump / Dump 編輯器 / Dump 比對 / Dump ASCII
-- Dump 色彩高亮 / 數值區塊編解碼 / 驗證地圖 / APDU 控制台
+**主頁入口（`MainActivity`，不受影響）**：讀取、寫入（`WriteActivity`）、記憶體 Dump、標籤資訊、工具、說明
 
-### 任務自動化
-- 工作自動化 / 條件任務 / 檔案操作任務 / 任務變數
-- TaskExecutor (280 種動作) / PlaceholderEngine
+**v4.4.0 起不從工具箱進入（Activity 與 manifest 都保留，可從程式或其他入口開啟）**
 
-### 模擬與通訊
-- HCE NDEF 模擬 / HCE 標籤模擬 / NFC 中繼 / VAS Reader
-- ACR122U 外接讀卡器 / ISO 15693 / DESFire / FeliCa
-
-### 監控與日誌
-- NFC 背景監控 / NFC 監聽器 / NFC 輪詢 / 訊號強度
-- 掃描日誌 / 日誌檢視器 / 報告匯出 / 桌面小工具
-
-### NFC 生活工具
-- NFC 鬧鐘 / NFC 打卡工時 / NFC 保險庫 / NFC Webhook
-- TTS 語音朗讀 / 手電筒 / 媒體控制 / App 封鎖
-- 輔助使用切換 / 智慧設定檔 / 預設設定檔
+- 舊分類整批移除（50 個入口）：NDEF 與 QR 工具、標籤讀寫、金融卡與識別、任務自動化、NFC 生活工具
+- 再隱藏（6 個）：NFC 保險庫、應用程式封鎖器、PC Companion、記憶體地圖、背景 NFC 監控、存取條件解碼器（與快速工具卡重複）
 
 ---
 
 ## 版本資訊
+
+### v4.4.0 (2026-12-28) - 工具箱分類收納
+
+- **工具箱改為分類收納**：`ToolsActivity` 上方保留 4 張快速工具卡（Access Conditions／Value Block／BCC／Hex+ASCII），下方改為分類按鈕
+- 新增 `ToolCatalog`（分類目錄）與 `ToolsCategoryActivity`（第二層清單），**84 個原有按鈕的標籤與目標 Activity 不變**
+- 移除 5 個舊分類（50 個入口）：NDEF 與 QR 工具、標籤讀寫、金融卡與識別、任務自動化、NFC 生活工具
+- 再隱藏 6 個：NFC 保險庫、應用程式封鎖器、PC Companion、記憶體地圖、背景 NFC 監控、存取條件解碼器（與快速工具卡重複）
+- 貼卡快速選單由 10 項縮為 5 項（標籤資訊／記憶體 Dump／卡片指紋／NFC 流量監聽／金鑰管理）
+- 最終工具箱：**5 類 28 個工具**；所有 Activity 與 manifest 宣告都保留（未刪任何功能）
+- 建置：JDK 17（`JAVA_HOME=temurin17`）可同時跑 `assembleDebug` 與 `assembleRelease`；release 簽章讀 `keystore.properties`（不進版控）
 
 ### v4.3.1 (2026-06-21) - NFC 全功能工具箱版
 
@@ -169,10 +164,26 @@ EMV 信用卡、NTAG 進階工具、廠商區塊寫入、NFC 流量監聽
 
 ```bash
 git clone https://github.com/js0935/HeliRFID.git
-cd heli_rfid_nfc
-./gradlew assembleDebug
-# APK: app/build/outputs/apk/debug/app-debug.apk
+cd HeliRFID
+# 需要 JDK 17（JDK 21 與 Gradle 8.0 不相容）
+export JAVA_HOME=<JDK 17 路徑>
+./gradlew assembleDebug     # APK: app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleRelease   # APK: app/build/outputs/apk/release/app-release.apk（需 keystore.properties）
 ```
+
+### 簽章（Release）
+
+`app/build.gradle` 的 `signingConfigs.release` 會讀專案根目錄的 `keystore.properties`（**不進版本控制**）：
+
+```properties
+storeFile=keystore/helirfid-release.jks
+storePassword=***
+keyAlias=helirfid
+keyPassword=***
+```
+
+沒有 `keystore.properties` 時 release 會用 debug 簽章或編譯失敗，請自備 keystore。
+`app/proguard-rules.pro` 有 `-keep class com.helirfid.*Activity`（工具箱用 `Class.forName` 動態啟動 Activity）。
 
 詳細開發資訊請參閱 [DEVELOPMENT.md](DEVELOPMENT.md)
 
@@ -191,12 +202,12 @@ cd heli_rfid_nfc
 
 ### 專案規模
 
-- Java 檔案：90+ 個
-- Activities：57 個
-- Services：3 個
-- Receivers/Providers：5+ 個
-- 工具箱功能：30+ 項
-- 任務自動化動作：280 種
+- Java 檔案：130 個
+- Activities：96 個
+- Services：4 個
+- Receivers/Providers：2 個
+- 工具箱功能：28 項（5 大分類）
+- 任務自動化動作：280 種（v4.4.0 起不從工具箱進入）
 
 ---
 

@@ -14,6 +14,26 @@
 
 ## 📅 版本歷史
 
+### [4.4.0] - 2026-12-28 - 工具箱分類收納（5 類 28 個工具）
+
+#### 新增
+
+- **工具箱分類收納**：`ToolsActivity` 上方保留 4 張快速工具卡（Access Conditions 解碼 / Value Block 編解碼 / BCC 計算器 / Hex+ASCII），下方改為分類按鈕
+- `ToolCatalog`（純資料分類目錄：5 類 28 個工具）＋ `ToolsCategoryActivity`（第二層清單，依分類列出原本的按鈕）＋ `activity_tools_category.xml`；`AndroidManifest.xml` 註冊 `ToolsCategoryActivity`
+- `proguard-rules.pro` 加 `-keep class com.helirfid.*Activity`（工具箱用 `Class.forName` 動態啟動 Activity，避免 release 混淆後找不到）
+- `.gitignore` 補 `keystore/`、`*.jks`（避免 release keystore 被加入版控）
+
+#### 變更
+
+- 工具箱原本 84 個按鈕改由 `ToolCatalog` 產生，**按鈕標籤與目標 Activity／Intent 完全不變**，只是搬到分類裡
+- 移除 5 個舊分類（共 50 個入口）：NDEF 與 QR 工具、標籤讀寫、金融卡與識別、任務自動化、NFC 生活工具
+- 再隱藏 6 個：NFC 保險庫、應用程式封鎖器、PC Companion（有 TODO）、記憶體地圖、背景 NFC 監控、存取條件解碼器（與快速工具卡重複）
+- 貼卡快速選單（`showNfcToolDialog`）由 10 項縮為 5 項：標籤資訊 / 記憶體 Dump / 卡片指紋辨識 / NFC 流量監聽 / 金鑰檔案管理（`WriteActivity` 仍由主頁「寫入」進入）
+- **未刪除任何 Activity 或 manifest 宣告**（被移除／隱藏的工具仍存在，只是不從工具箱進入）
+- 版本 4.4.0（versionCode 13）
+
+---
+
 ### [4.3.1] - 2026-06-21 - HCE 標籤模擬修復版
 
 #### ✅ 新增
