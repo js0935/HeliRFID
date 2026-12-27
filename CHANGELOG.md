@@ -14,6 +14,38 @@
 
 ## 📅 版本歷史
 
+### [5.0.0] - 2026-12-28 - v5 大改版（只做三件事）
+
+#### 新增
+
+- **只留三個模組**：讀卡號 / 金鑰 / 卡片模擬（其餘 50+ 功能移除，舊版在 master）
+- **讀卡號**：UID hex／反轉／8 碼／10 碼十進位／Wiegand 26／Wiegand 34、ATQA／SAK、技術清單、記憶體大小
+- **金鑰**：80+ 內建字典（可載入 MCT `.keys` / M1T `.mfd`）、逐扇區 key A/B 測試、讀扇區進 dump
+- **Crapto1 移植**：Crypto1 LFSR（create / crypto1Word / getLfsr / prngSuccessor / rollback / `lfsrRecovery32` / `lfsrRecovery64` / `lfsrPrefixKs` / `lfsrCommonPrefix`）
+- **NestedAttack**：已知金鑰推其他扇區；候選分批 24 把驗證、可取消、進度回報、金鑰快取
+- **DarksideAttack**：mfcuk 風格（nonce 收集 → chosen Nr / NACK → common prefix → 候選驗證）；Android 拿不到 NACK 時回 `RAW_UNSUPPORTED`
+- **DarksideSample + attackOffline**：離線樣本（uid/sector/block/nt/nr/ar/ks/par/note/source）parse / serialize / 驗證，離線跑還原
+- **金鑰庫**：`CardProfile` + `ProfileStore`（`filesDir/profiles/<uid>.json`）、`MiniJson`、金鑰庫 UI（列表／載入／長按刪除）
+- **整庫匯出／匯入**：`ProfileArchive` zip（`<uid>.json` + `<uid>.mfd`），同名覆蓋、壞檔略過、防 zip-slip
+- **Dump 檢視／編輯**：`DumpView`（block hex/ascii、value block、sector trailer keyA/access bits C1C2C3/GPB/keyB、權限文字）
+- **卡片模擬**：HCE NDEF Type 4（AID `D2760000850101`）文字／網址／電話／簡訊
+- **單元測試**：Crapto1Test / DarksideAttackTest / ProfileStoreTest / ProfileArchiveTest / DumpViewTest（38 tests）
+
+#### 變更
+
+- Gradle 8.9 / AGP 8.7.3 / compileSdk 35 / minSdk 23 / Java 17
+- Release 簽章讀 `keystore.properties`（不進版本控制），沒有就 fallback debug 簽章
+- `.gradle/` 從版本控制移除
+
+#### 已知限制
+
+- Android NFC 無法控制 parity/CRC → nested 的加密 auth 指令只有約 1/16 成功率（失敗回 `RAW_UNSUPPORTED`）
+- Android 無法送 chosen Nr / 讀 4-bit NACK → darkside 通常無法在機上完成（改用離線樣本重播）
+- Android HCE 無法模擬 MIFARE Classic UID（需 PN532 / ACR122U）
+- EV1 卡（PRNG 已修正）不適用 nested / darkside（需 hardnested）
+
+---
+
 ### [4.3.1] - 2026-06-21 - HCE 標籤模擬修復版
 
 #### ✅ 新增

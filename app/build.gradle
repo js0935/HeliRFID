@@ -2,6 +2,15 @@ plugins {
     id 'com.android.application'
 }
 
+// Release 簽章：讀 keystore.properties（不進版本控制）；沒有就用 debug 簽章
+def keystorePropsFile = rootProject.file('keystore.properties')
+def keystoreProps = new Properties()
+def hasReleaseKeystore = false
+if (keystorePropsFile.exists()) {
+    keystoreProps.load(new FileInputStream(keystorePropsFile))
+    hasReleaseKeystore = keystoreProps['storeFile'] != null && rootProject.file(keystoreProps['storeFile']).exists()
+}
+
 android {
     namespace 'com.helirfid'
     compileSdk 35
@@ -10,14 +19,29 @@ android {
         applicationId "com.helirfid"
         minSdk 23
         targetSdk 35
-        versionCode 100
-        versionName "5.0.0-alpha1"
+        versionCode 500
+        versionName "5.0.0"
+    }
+
+    signingConfigs {
+        release {
+            if (hasReleaseKeystore) {
+                storeFile rootProject.file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig hasReleaseKeystore ? signingConfigs.release : signingConfigs.debug
+        }
+        debug {
+            applicationIdSuffix ""
         }
     }
 
