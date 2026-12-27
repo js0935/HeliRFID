@@ -43,6 +43,8 @@ public class KeyFragment extends Fragment {
     private final List<String> keys = new ArrayList<>();
     private KeyTester.Result lastResult;
     private Tag lastTag;
+    private ProfileStore profileStore;
+    private String lastProfileMsg = "";
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final AtomicBoolean cancel = new AtomicBoolean(false);
     private volatile boolean working = false;
@@ -65,7 +67,9 @@ public class KeyFragment extends Fragment {
 
         keys.clear();
         keys.addAll(KeyDictionary.builtin());
-        txtResult.setText("字典：" + keys.size() + " 把金鑰\n" + getString(R.string.key_hint));
+        profileStore = ProfileStore.forContext(requireContext());
+        txtResult.setText("字典：" + keys.size() + " 把金鑰 · 已存 profile：" + profileStore.count() + " 張\n"
+                + getString(R.string.key_hint));
 
         btnTest.setOnClickListener(x -> {
             scanning = !scanning;
@@ -206,12 +210,14 @@ public class KeyFragment extends Fragment {
         new Thread(() -> {
             KeyTester.Result r = KeyTester.test(tag, new ArrayList<>(keys),
                     msg -> progress("字典測試：" + msg));
+            mergeProfile(r);
             lastResult = r;
             ui.post(() -> showResult(r));
 
             if (r.isMifareClassic && !r.found.isEmpty() && r.found.size() < r.sectorCount) {
                 try { runNested(tag, r); } catch (Exception ignored) {}
             }
+            saveProfile(r);
             setBusy(false);
             ui.post(() -> {
                 showResult(r);
@@ -253,6 +259,7 @@ public class KeyFragment extends Fragment {
                     r.found.add(f);
                     byte[] k = NfcUid.fromHex(targetA ? nr.keyA : nr.keyB);
                     KeyTester.readSectorWithKey(tag, s, k, targetA, r.dump);
+                    saveProfile(r);
                     lastNestedMsg = "sector " + (s + 1) + " 找到金鑰（" + (targetA ? "A" : "B") + "）";
                     ui.post(() -> {
                         showResult(r);
@@ -314,6 +321,7 @@ public class KeyFragment extends Fragment {
                         KeyTester.readSectorWithKey(tag, sample.sector,
                                 NfcUid.fromHex(keyA ? dr.keyA : dr.keyB), keyA, r.dump);
                     }
+                    saveProfile(r);
                     lastNestedMsg = "離線樣本 sector " + (sample.sector + 1) + " 找到金鑰（" + (keyA ? "A" : "B") + "）";
                     final KeyTester.Result fr = r;
                     ui.post(() -> {
@@ -375,6 +383,7 @@ public class KeyFragment extends Fragment {
                         rr.found.add(f);
                         byte[] k = NfcUid.fromHex(keyA ? dr.keyA : dr.keyB);
                         KeyTester.readSectorWithKey(tag, s, k, keyA, rr.dump);
+                        saveProfile(rr);
                         lastNestedMsg = "darkside sector " + (s + 1) + " 找到金鑰";
                         ui.post(() -> {
                             showResult(rr);
@@ -408,6 +417,51 @@ public class KeyFragment extends Fragment {
         }
     }
 
+    /** 掃到卡時把金鑰庫裡同 UID 的金鑰／dump 補進結果 */
+    private void mergeProfile(KeyTester.Result r) {
+        if (profileStore == null || r == null || r.uid == null || !r.isMifareClassic) return;
+        try {
+            CardProfile p = profileStore.load(r.uid);
+            if (p == null) return;
+            for (int s = 0; s < r.sectorCount; s++) {
+                String a = s < p.keyA.length ? p.keyA[s] : null;
+                String b = s < p.keyB.length ? p.keyB[s] : null;
+                if (a == null && b == null) continue;
+                KeyTester.Found f = foundSector(r, s);
+                if (f == null) {
+                    f = new KeyTester.Found();
+                    f.sector = s;
+                    r.found.add(f);
+                }
+                if (f.keyA == null && a != null) f.keyA = a;
+                if (f.keyB == null && b != null) f.keyB = b;
+            }
+            if (p.dump != null && p.dump.length > 0 && r.dump != null) {
+                int n = Math.min(p.dump.length, r.dump.length);
+                for (int i = 0; i < n; i++) if (r.dump[i] == 0) r.dump[i] = p.dump[i];
+            }
+            lastProfileMsg = "已載入 profile：金鑰 " + p.keyCount() + " 把";
+        } catch (Exception ignored) {}
+    }
+
+    /** 把目前結果寫回金鑰庫（新建或更新） */
+    private void saveProfile(KeyTester.Result r) {
+        if (profileStore == null || r == null || r.uid == null || !r.isMifareClassic) return;
+        if (r.sectorCount <= 0) return;
+        try {
+            CardProfile p = profileStore.load(r.uid);
+            if (p == null || p.sectorCount != r.sectorCount || p.blockCount != r.blockCount) {
+                p = new CardProfile(r.uid, r.sectorCount, r.blockCount);
+            }
+            p.ensureSize();
+            for (KeyTester.Found f : r.found) p.putKey(f.sector, f.keyA, f.keyB);
+            if (r.dump != null) p.putDump(r.dump);
+            if (profileStore.save(p)) {
+                lastProfileMsg = "已存 profile（金鑰 " + p.keyCount() + " 把）";
+            }
+        } catch (Exception ignored) {}
+    }
+
     private void showResult(KeyTester.Result r) {
         if (r == null) return;
         StringBuilder sb = new StringBuilder();
@@ -427,17 +481,24 @@ public class KeyFragment extends Fragment {
             sb.append('\n');
         }
         if (r.found.isEmpty()) sb.append("（字典沒中；可載入自訂 .keys 或改用 nested attack）\n");
+        if (!lastProfileMsg.isEmpty()) sb.append("\n").append(lastProfileMsg).append('\n');
         if (!lastNestedMsg.isEmpty()) sb.append("\nNested attack：").append(lastNestedMsg).append('\n');
         txtResult.setText(sb.toString());
     }
 
     private void exportDump() {
-        if (lastResult == null || lastResult.dump == null) {
+        CardProfile p = (profileStore != null && lastResult != null && lastResult.uid != null)
+                ? profileStore.load(lastResult.uid) : null;
+        byte[] dump = (p != null && p.dump != null && p.dump.length > 0) ? p.dump
+                : (lastResult != null ? lastResult.dump : null);
+        String uid = (p != null && p.uid != null && !p.uid.isEmpty()) ? p.uid
+                : (lastResult != null ? lastResult.uid : "card");
+        if (dump == null || dump.length == 0) {
             Toast.makeText(requireContext(), "先測一張卡", Toast.LENGTH_SHORT).show();
             return;
         }
         try {
-            File f = DumpWriter.writeDump(requireContext(), lastResult.uid, lastResult.dump);
+            File f = DumpWriter.writeDump(requireContext(), uid, dump);
             Toast.makeText(requireContext(), "已寫出 " + f.getName(), Toast.LENGTH_SHORT).show();
             DumpWriter.share(requireContext(), f, "application/octet-stream");
         } catch (Exception e) {
@@ -446,17 +507,24 @@ public class KeyFragment extends Fragment {
     }
 
     private void exportKeys() {
-        if (lastResult == null) {
+        CardProfile p = (profileStore != null && lastResult != null && lastResult.uid != null)
+                ? profileStore.load(lastResult.uid) : null;
+        List<String> out = new ArrayList<>();
+        if (p != null) out.addAll(p.allKeys());
+        if (out.isEmpty() && lastResult != null) {
+            for (KeyTester.Found f : lastResult.found) {
+                if (f.keyA != null) out.add(f.keyA);
+                if (f.keyB != null) out.add(f.keyB);
+            }
+        }
+        if (out.isEmpty()) {
             Toast.makeText(requireContext(), "先測一張卡", Toast.LENGTH_SHORT).show();
             return;
         }
-        List<String> out = new ArrayList<>();
-        for (KeyTester.Found f : lastResult.found) {
-            if (f.keyA != null) out.add(f.keyA);
-            if (f.keyB != null) out.add(f.keyB);
-        }
+        String uid = (p != null && p.uid != null && !p.uid.isEmpty()) ? p.uid
+                : (lastResult != null ? lastResult.uid : "card");
         try {
-            File f = DumpWriter.writeKeys(requireContext(), lastResult.uid, out);
+            File f = DumpWriter.writeKeys(requireContext(), uid, out);
             Toast.makeText(requireContext(), "已寫出 " + f.getName(), Toast.LENGTH_SHORT).show();
             DumpWriter.share(requireContext(), f, "text/plain");
         } catch (Exception e) {
