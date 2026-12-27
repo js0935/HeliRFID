@@ -1,29 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  HeliRFID - 智慧門禁管理系統
-  禾秝軟體開發團隊 / 代碼：洪俊士 / 版本：4.3.1
--->
 <resources>
-    <string name="app_name">HeliRFID</string>
-    <string name="hce_sim_desc">HeliRFID 標籤模擬服務</string>
-    <string name="hce_relay_desc">HeliRFID NFC 中繼服務</string>
-    <string-array name="ndef_types">
-        <item>文字 (Text)</item>
-        <item>網址 (URL)</item>
-        <item>電子郵件 (Email)</item>
-        <item>電話 (Phone)</item>
-        <item>簡訊 (SMS)</item>
-        <item>地理位置 (Geo)</item>
-        <item>WiFi 設定</item>
-        <item>聯絡人 (vCard)</item>
-        <item>藍牙 (Bluetooth)</item>
-        <item>Smart Poster</item>
-        <item>AAR</item>
-        <item>ICE 急難聯絡人</item>
-        <item>自訂資料 (Custom Data)</item>
-        <item>WiFi WSC (Simple Config)</item>
-        <item>比特幣/加密貨幣 (Bitcoin)</item>
-        <item>社群網路 (Social)</item>
-        <item>即時通訊 (LINE/WhatsApp)</item>
-    </string-array>
+    <string name="app_name">HeliRFID v5</string>
+    <string name="hce_service_desc">HeliRFID NDEF 模擬</string>
+    <string name="hce_aid_desc">NDEF Type 4 Tag (D2760000850101)</string>
+
+    <string name="tab_uid">讀卡號</string>
+    <string name="tab_key">金鑰</string>
+    <string name="tab_sim">卡片模擬</string>
+
+    <string name="uid_hint">按「開始掃描」後把卡片靠近手機</string>
+    <string name="uid_scan">開始掃描</string>
+    <string name="uid_stop">停止掃描</string>
+    <string name="uid_copy">複製 UID</string>
+
+    <string name="key_hint">按「開始測試」後把卡片靠近手機（字典會逐把測試每個扇區）</string>
+    <string name="key_test">開始測試</string>
+    <string name="key_stop">停止</string>
+    <string name="key_load">載入金鑰檔</string>
+    <string name="key_export">匯出 dump</string>
+    <string name="key_export_keys">匯出金鑰</string>
+
+    <string name="sim_type_text">文字</string>
+    <string name="sim_type_url">網址</string>
+    <string name="sim_type_phone">電話</string>
+    <string name="sim_type_sms">簡訊</string>
+    <string name="sim_apply">套用模擬內容</string>
+    <string name="sim_clear">清除模擬</string>
+    <string name="sim_note">HCE 只能模擬 NDEF Type 4 Tag / ISO 7816-4 APDU；無法模擬 MIFARE Classic 的 UID（需外接 PN532 / ACR122U）。</string>
 </resources>
