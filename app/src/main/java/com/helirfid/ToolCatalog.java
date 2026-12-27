@@ -10,10 +10,11 @@ import java.util.List;
 /**
  * 工具箱分類目錄（純資料，不依賴 Android）。
  *
- * 只收錄目前要顯示的工具（5 類、29 個）。原本 ToolsActivity 的 84 個按鈕中：
+ * 只收錄目前要顯示的工具（5 類、28 個）。原本 ToolsActivity 的 84 個按鈕中：
  * <ul>
  *   <li>已依指示移除 5 個舊分類（NDEF 與 QR 工具／標籤讀寫／金融卡與識別／任務自動化／NFC 生活工具）共 50 個入口</li>
  *   <li>再隱藏 5 個生活化／半成品工具（NFC 保險庫、應用程式封鎖器、PC Companion、記憶體地圖、背景 NFC 監控）</li>
+ *   <li>再隱藏 1 個與 Tools 頁上方「Access Conditions 解碼」快速工具重複的「存取條件解碼器」</li>
  * </ul>
  * 對應的 Activity 與 manifest 宣告都還在，只是不從工具箱進入。
  */
@@ -75,14 +76,13 @@ public final class ToolCatalog {
         List<Category> list = new ArrayList<>();
 
         // ── 讀取／辨識 ──
-        Category read = new Category("read", "讀取／辨識", "卡片指紋、訊號強度、掃描模式、存取條件解碼");
+        Category read = new Category("read", "讀取／辨識", "卡片指紋、訊號強度、掃描模式、掃描日誌、標籤歷史");
         read.add("卡片指紋辨識", "CardFingerprintActivity");
         read.add("訊號強度偵測", "SignalStrengthActivity");
         read.add("NFC 輪詢模式", "NfcPollerActivity");
         read.add("Reader Mode 快速掃描", "ReaderModeActivity");
         read.add("UID 掃描日誌", "ScanLogActivity");
         read.add("標籤歷史記錄", "TagHistoryActivity");
-        read.add("存取條件解碼器", "AccessDecoderActivity");
         list.add(read);
 
         // ── Dump／分析 ──
