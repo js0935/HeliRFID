@@ -148,9 +148,14 @@ public class ToolsActivity extends AppCompatActivity {
         };
     }
 
-    /** 由 ToolCatalog 產生 8 個分類按鈕（點擊開 ToolsCategoryActivity） */
+    /** 由 ToolCatalog 產生分類按鈕（點擊開 ToolsCategoryActivity） */
     private void buildCategoryButtons() {
         categoryContainer.removeAllViews();
+        TextView summary = findViewById(R.id.txtToolsSummary);
+        if (summary != null) {
+            summary.setText("共 " + ToolCatalog.categories().size() + " 類 · "
+                    + ToolCatalog.totalEntries() + " 個工具（原按鈕功能不變）");
+        }
         for (ToolCatalog.Category cat : ToolCatalog.categories()) {
             MaterialButton btn = new MaterialButton(this);
             btn.setText(cat.name + "（" + cat.entries.size() + "）\n" + cat.desc);

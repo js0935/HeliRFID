@@ -199,7 +199,7 @@
             android:layout_height="wrap_content"/>
 
         <TextView
-            android:text="共 8 類 · 84 個工具（原本的按鈕只是搬到分類裡，功能不變）"
+            android:id="@+id/txtToolsSummary"
             android:textSize="12sp"
             android:textColor="@color/text_secondary"
             android:layout_marginBottom="8dp"
