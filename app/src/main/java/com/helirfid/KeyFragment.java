@@ -267,11 +267,41 @@ public class KeyFragment extends Fragment {
             return;
         }
 
+        // 方向 S：先讀一次目前卡片內容，算差異預覽（同一次讀取也當作寫前備份）
+        final Tag tag = lastTag;
+        cancel.set(false);
+        setBusy(true);
+        progress("讀取卡片內容以計算差異…");
+        new Thread(() -> {
+            CardWriter.Backup bk = CardWriter.backup(tag, sectors, blocks, ka, kb, cancel,
+                    m -> progress("讀取：" + m));
+            preWriteBackup = bk;
+            WriteDiff.Diff diff = WriteDiff.compute(bk.blocksRead > 0 ? bk.dump : null, noTrailer);
+            StringBuilder dt = new StringBuilder(WriteDiff.describe(diff, 20));
+            if (bk.blocksRead > 0 && bk.sectorsSkipped > 0) {
+                dt.append("\n（有 ").append(bk.sectorsSkipped).append(" 個扇區讀不到，其 block 差異可能不準）");
+            }
+            final String diffText = dt.toString();
+            setBusy(false);
+            ui.post(() -> showWriteConfirmDialog(dump, sectors, blocks, ka, kb, noTrailer,
+                    extra, diffText));
+        }).start();
+    }
+
+    /** 寫前備份讀到的內容（差異預覽那次讀取），確認後直接沿用，不重讀 */
+    private volatile CardWriter.Backup preWriteBackup;
+
+    private void showWriteConfirmDialog(final byte[] dump, final int sectors, final int blocks,
+                                        final String[] ka, final String[] kb,
+                                        final WritePlan.Plan noTrailer, final int extra,
+                                        final String diffText) {
+        if (!isAdded()) return;
         final android.widget.CheckBox cbTrailer = new android.widget.CheckBox(requireContext());
         cbTrailer.setText(R.string.key_write_include_trailer);
 
         String msg = getString(R.string.key_write_confirm_msg, noTrailer.ops.size())
-                + (extra > 0 ? "\n（含 trailer 會再加 " + extra + " 個 block）" : "");
+                + (extra > 0 ? "\n（含 trailer 會再加 " + extra + " 個 block）" : "")
+                + "\n\n差異預覽：\n" + diffText;
 
         new android.app.AlertDialog.Builder(requireContext())
                 .setTitle(R.string.key_write_confirm_title)
@@ -284,7 +314,7 @@ public class KeyFragment extends Fragment {
                         runWrite(dump, sectors, blocks, ka, kb, false);
                     }
                 })
-                .setNegativeButton("取消", null)
+                .setNegativeButton("取消", (d, w) -> preWriteBackup = null)
                 .show();
     }
 
@@ -322,8 +352,11 @@ public class KeyFragment extends Fragment {
         progress("寫卡前備份中…" + (includeTrailer ? "（含 trailer）" : "（不含 trailer）"));
         final Tag tag = lastTag;
         new Thread(() -> {
-            // 1) 寫前備份（用已知金鑰讀回可讀扇區）
-            CardWriter.Backup bk = CardWriter.backup(tag, sectors, blocks, ka, kb, cancel,
+            // 1) 寫前備份（沿用確認前那次讀取；沒有才重讀）
+            CardWriter.Backup cached = preWriteBackup;
+            preWriteBackup = null;
+            CardWriter.Backup bk = cached != null ? cached
+                    : CardWriter.backup(tag, sectors, blocks, ka, kb, cancel,
                     m -> progress("備份：" + m));
             if (bk.dump != null && bk.blocksRead > 0 && profileStore != null) {
                 String uid = (lastResult != null && lastResult.uid != null && !lastResult.uid.isEmpty())

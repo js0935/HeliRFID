@@ -74,7 +74,7 @@
 
 ### 流程
 
-1. **確認對話框**：顯示要寫幾個 block，並警告「會覆蓋卡片內容，無法復原」
+1. **確認對話框**：顯示要寫幾個 block，並警告「會覆蓋卡片內容，無法復原」；同時先讀一次卡片內容做**差異預覽**（「會變動 N 個 block（不變 M 個）」，列出前 20 筆 `Bxx 舊hex → 新hex`；讀不到就顯示「無法比較（讀不到卡片內容）」）
 2. **寫前備份**：先用已知金鑰把可讀的扇區整區讀回 → 存到備份槽 `filesDir/profiles/<uid>.backup.json`（單一槽，新備份覆蓋舊的）→ 狀態列顯示「已備份 N 個扇區（M block），跳過 K 個扇區」
 3. **寫入**：逐扇區認證 → `writeBlock`（每 block 回報進度、可取消）→ 全部寫完後**讀回驗證**
 4. **結果**：`寫入完成：已寫 N/N block，驗證全部一致`；或錯誤碼 `NOT_CLASSIC`／`NO_UID`／`NO_OPS`／`AUTH_FAILED`／`WRITE_FAILED`／`VERIFY_MISMATCH`／`CANCELLED`
@@ -163,7 +163,8 @@ keytool -genkeypair -v -keystore keystore/helirfid-release.jks -alias helirfid \
 | `DumpViewTest` | block hex/ascii、value block、access bits（FF 07 80 / 7F 07 88 / 補數異常）、權限表、sector 版面 |
 | `NdefCodecTest` | NDEF 多筆記錄編碼／解碼（TNF、語言碼、URI 前綴表）、prefs 字串 round-trip |
 | `ApduScriptTest` | APDU 腳本解析、最長前綴比對、未命中 null、hex 工具 |
-| `WritePlanTest` | 寫卡計畫（trailer 排除／含 trailer、keyA/keyB 選擇、4K 版面）、驗證比對 |
+| `WritePlanTest` | 寫卡計畫（trailer 排除／含 trailer、keyA/keyB 選擇、4K 版面）、驗證比對、備份／還原計畫 |
+| `WriteDiffTest` | 寫卡前差異預覽（相同／不同 block、trailer 比對、null／長度不足、空計畫） |
 
 ---
 
@@ -181,6 +182,7 @@ app/src/main/java/com/helirfid/
   DumpWriter.java          匯出 .mfd / .keys + 分享
   DumpView.java            dump 檢視／解碼／編輯
   WritePlan.java           寫卡計畫（哪些 block、驗證比對）
+  WriteDiff.java           寫卡前差異預覽（目前卡 vs 計畫）
   CardWriter.java          寫回卡片（NFC I/O）
   Crapto1.java             Crypto1（crapto1 移植）
   NestedAttack.java        nested attack（已知金鑰）
