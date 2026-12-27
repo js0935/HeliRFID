@@ -174,6 +174,7 @@ keytool -genkeypair -v -keystore keystore/helirfid-release.jks -alias helirfid \
 | `ApduScriptTest` | APDU 腳本解析、最長前綴比對、未命中 null、hex 工具 |
 | `WritePlanTest` | 寫卡計畫（trailer 排除／含 trailer、keyA/keyB 選擇、4K 版面）、驗證比對、備份／還原計畫 |
 | `WriteDiffTest` | 寫卡前差異預覽（相同／不同 block、trailer 比對、null／長度不足、空計畫） |
+| `HardnestedSampleTest` | hardnested 樣本 parse／serialize round-trip、壞輸入（長度／非 hex／缺欄位／上限）、統計（樣本數、不同 nt、parity 1/0 分佈） |
 
 ---
 
@@ -198,6 +199,7 @@ app/src/main/java/com/helirfid/
   DarksideAttack.java      darkside attack（online / offline）
   DarksideCore.java        darkside 純運算
   DarksideSample.java      離線樣本格式
+  HardnestedSample.java    hardnested 離線樣本（資料層）
   CardProfile.java         每卡 profile
   ProfileStore.java        profile 存取（filesDir/profiles）
   ProfileArchive.java      整庫 zip 匯出／匯入
