@@ -82,4 +82,31 @@ public class KeyTester {
         r.elapsedMs = System.currentTimeMillis() - t0;
         return r;
     }
+
+    /** 用指定金鑰讀一個扇區並寫進 dump（nested attack 成功後用） */
+    public static boolean readSectorWithKey(Tag tag, int sector, byte[] key, boolean keyA, byte[] dump) {
+        MifareClassic mfc = MifareClassic.get(tag);
+        if (mfc == null || dump == null) return false;
+        try {
+            mfc.connect();
+            boolean ok = keyA
+                    ? mfc.authenticateSectorWithKeyA(sector, key)
+                    : mfc.authenticateSectorWithKeyB(sector, key);
+            if (!ok) return false;
+            int first = mfc.sectorToBlock(sector);
+            int blocks = mfc.getBlockCountInSector(sector);
+            for (int i = 0; i < blocks; i++) {
+                int b = first + i;
+                byte[] d = mfc.readBlock(b);
+                if (d != null && d.length == 16 && (b + 1) * 16 <= dump.length) {
+                    System.arraycopy(d, 0, dump, b * 16, 16);
+                }
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
+        } finally {
+            try { mfc.close(); } catch (Exception ignored) {}
+        }
+    }
 }

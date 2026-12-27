@@ -136,13 +136,55 @@ public class KeyFragment extends Fragment {
     }
 
     private void onTag(Tag tag) {
+        lastNestedMsg = "";
         ui.post(() -> txtResult.setText("測試中…（" + keys.size() + " 把金鑰）"));
         new Thread(() -> {
             KeyTester.Result r = KeyTester.test(tag, new ArrayList<>(keys),
                     msg -> ui.post(() -> txtResult.setText("測試中… " + msg)));
+            if (r.isMifareClassic && !r.found.isEmpty() && r.found.size() < r.sectorCount) {
+                try { runNested(tag, r); } catch (Exception ignored) {}
+            }
             lastResult = r;
             ui.post(() -> showResult(r));
         }).start();
+    }
+
+    private String lastNestedMsg = "";
+
+    private static KeyTester.Found foundSector(KeyTester.Result r, int s) {
+        for (KeyTester.Found f : r.found) if (f.sector == s) return f;
+        return null;
+    }
+
+    /** 字典沒全中 → 用已知金鑰對剩下的扇區跑 nested attack */
+    private void runNested(Tag tag, KeyTester.Result r) {
+        KeyTester.Found ex = r.found.get(0);
+        byte[] exKey = NfcUid.fromHex(ex.keyA != null ? ex.keyA : ex.keyB);
+        boolean exA = ex.keyA != null;
+        boolean stop = false;
+        for (int s = 0; s < r.sectorCount && !stop; s++) {
+            if (foundSector(r, s) != null) continue;
+            for (boolean targetA : new boolean[]{true, false}) {
+                final int fs = s;
+                ui.post(() -> txtResult.setText("Nested attack：sector " + (fs + 1) + " …"));
+                NestedAttack.Result nr = NestedAttack.attack(tag, ex.sector, exKey, exA, s, targetA,
+                        msg -> ui.post(() -> txtResult.setText("Nested：" + msg)));
+                if (nr.ok) {
+                    KeyTester.Found f = new KeyTester.Found();
+                    f.sector = s;
+                    if (targetA) f.keyA = nr.keyA; else f.keyB = nr.keyB;
+                    r.found.add(f);
+                    byte[] k = NfcUid.fromHex(targetA ? nr.keyA : nr.keyB);
+                    KeyTester.readSectorWithKey(tag, s, k, targetA, r.dump);
+                    break;
+                }
+                if ("RAW_UNSUPPORTED".equals(nr.code) || "NOT_VULNERABLE".equals(nr.code)) {
+                    lastNestedMsg = nr.message;
+                    stop = true;
+                    break;
+                }
+            }
+        }
     }
 
     private void showResult(KeyTester.Result r) {
@@ -163,6 +205,7 @@ public class KeyFragment extends Fragment {
             sb.append('\n');
         }
         if (r.found.isEmpty()) sb.append("（字典沒中；可載入自訂 .keys 或改用 nested attack）\n");
+        if (!lastNestedMsg.isEmpty()) sb.append("\nNested attack：").append(lastNestedMsg).append('\n');
         txtResult.setText(sb.toString());
     }
 

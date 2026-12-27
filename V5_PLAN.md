@@ -28,7 +28,8 @@ app/src/main/java/com/helirfid/
   KeyTester.java         字典測試 + 讀扇區 → dump
   DumpWriter.java        匯出 .mfd/.keys + 分享
   HceNdefService.java    HCE NDEF Type 4
-  NestedAttack.java      nested attack（nonce 已實作，PRNG 還原 TODO）
+  NestedAttack.java      nested attack（nonce／距離量測／lfsrRecovery32／候選金鑰驗證）
+  Crapto1.java           Crypto1 LFSR（crapto1 移植：create/word/rollback/recovery32/prng）
 ```
 
 ## 建置
