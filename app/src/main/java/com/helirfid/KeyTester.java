@@ -165,7 +165,7 @@ public class KeyTester {
         {"secret 字串",                    "736563726574"},
         {"univer 字串",                    "756E69766572"},
         {"ledyor 字串",                    "6C6564796F72"},
-        {"cardpass 字串",                  "63617264706173"},
+        {"cardpass 字串",                  "636172647061"},
         {"nokia 字串",                     "6E6F6B696120"},
         {"icopy 字串",                     "69636F707961"},
         {"FFFF-0000",                      "FFFFFF000000"},
@@ -331,6 +331,7 @@ public class KeyTester {
 
     public static class Result {
         public boolean isMifareClassic;
+        public boolean cancelled;
         public String uid;
         public int sectorCount;
         public int blockCount;
@@ -344,6 +345,12 @@ public class KeyTester {
 
     /** 逐扇區試字典（key A / key B），找到就讀該扇區進 dump */
     public static Result test(Tag tag, List<String> keys, Progress p) {
+        return test(tag, keys, p, null);
+    }
+
+    /** 同上，額外支援取消（AtomicBoolean cancel） */
+    public static Result test(Tag tag, List<String> keys, Progress p,
+                              java.util.concurrent.atomic.AtomicBoolean cancel) {
         Result r = new Result();
         r.uid = NfcUid.hex(tag.getId());
         MifareClassic mfc = MifareClassic.get(tag);
@@ -357,9 +364,11 @@ public class KeyTester {
             r.dump = new byte[r.blockCount * 16];
 
             for (int s = 0; s < r.sectorCount; s++) {
+                if (cancel != null && cancel.get()) { r.cancelled = true; break; }
                 Found f = new Found();
                 f.sector = s;
                 for (String kHex : keys) {
+                    if (cancel != null && cancel.get()) { r.cancelled = true; break; }
                     byte[] k = NfcUid.fromHex(kHex);
                     if (k.length != 6) continue;
                     r.triedKeys++;
@@ -374,6 +383,7 @@ public class KeyTester {
                     }
                     if (f.keyA != null || f.keyB != null) break;
                 }
+                if (r.cancelled) break;
                 if (f.keyA != null || f.keyB != null) {
                     r.found.add(f);
                     try {
@@ -388,7 +398,9 @@ public class KeyTester {
                         }
                     } catch (Exception ignored) {}
                 }
-                if (p != null) p.onProgress("sector " + (s + 1) + "/" + r.sectorCount);
+                if (p != null) {
+                    p.onProgress(progressLine(s + 1, r.sectorCount, r.triedKeys, r.found.size()));
+                }
             }
         } catch (Exception ignored) {
         } finally {
@@ -398,8 +410,13 @@ public class KeyTester {
         return r;
     }
 
-    /** 用指定金鑰讀一個扇區並寫進 dump（nested / darkside / hardnested 成功後用） */
-    public static boolean readSectorWithKey(Tag tag, int sector, byte[] key, boolean keyA, byte[] dump) {
+    /** 字典測試的進度文字（純邏輯，方便單元測試與 UI 重用） */
+    public static String progressLine(int sector, int totalSectors, int triedKeys, int foundSectors) {
+        return "sector " + sector + "/" + totalSectors
+                + " · 已試 " + triedKeys + " 把金鑰 · 找到 " + foundSectors;
+    }
+
+    /** 用指定金鑰讀一個扇區並寫進 dump（nested / darkside / hardnested 成功後用） */    public static boolean readSectorWithKey(Tag tag, int sector, byte[] key, boolean keyA, byte[] dump) {
         MifareClassic mfc = MifareClassic.get(tag);
         if (mfc == null || dump == null) return false;
         try {

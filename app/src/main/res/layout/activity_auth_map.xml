@@ -21,7 +21,7 @@
             android:layout_height="wrap_content"/>
 
         <TextView
-            android:text="以 10 組常見金鑰測試所有 Sector，顯示驗證狀態網格"
+            android:text="以內建＋常見金鑰字典（約 690 把）測試所有 Sector，逐扇區顯示 Key A / B"
             android:textSize="13sp"
             android:textColor="@color/text_secondary"
             android:layout_marginBottom="16dp"
@@ -33,16 +33,44 @@
             android:text="掃描驗證 (靠近卡片)"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
+            android:layout_marginBottom="8dp"
             android:backgroundTint="@color/btn_blue"/>
 
-        <Button
-            android:id="@+id/btnAuthMapClear"
-            android:text="清除"
+        <ProgressBar
+            android:id="@+id/pbAuthMap"
+            style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            android:backgroundTint="@color/btn_red"/>
+            android:max="100"
+            android:progress="0"
+            android:visibility="gone"
+            android:layout_marginBottom="6dp"/>
+
+        <LinearLayout
+            android:orientation="horizontal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp">
+
+            <Button
+                android:id="@+id/btnAuthMapClear"
+                android:text="清除"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:layout_height="wrap_content"
+                android:backgroundTint="@color/btn_red"/>
+
+            <Button
+                android:id="@+id/btnAuthMapCancel"
+                android:text="取消"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_marginStart="4dp"
+                android:layout_height="wrap_content"
+                android:visibility="gone"
+                android:backgroundTint="@color/btn_orange"/>
+        </LinearLayout>
 
         <TextView
             android:id="@+id/txtAuthMapResult"

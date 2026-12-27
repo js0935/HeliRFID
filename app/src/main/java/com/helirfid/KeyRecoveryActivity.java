@@ -42,6 +42,32 @@ public class KeyRecoveryActivity extends AppCompatActivity {
     final Map<Integer, Boolean> authIsKeyA = new LinkedHashMap<>();    // 該金鑰是 Key A 還是 Key B
     private int lastSectorCount = 0;
 
+    // ── 方向 E：進度條 / 取消鈕 ──────────────────────────
+    android.widget.ProgressBar pbRecovery;
+    TextView txtRecoveryProgress;
+    Button btnRecoveryCancel;
+    private volatile boolean working = false;
+
+    private void setBusy(boolean busy) {
+        working = busy;
+        runOnUiThread(() -> {
+            pbRecovery.setVisibility(busy ? android.view.View.VISIBLE : android.view.View.GONE);
+            btnRecoveryCancel.setVisibility(busy ? android.view.View.VISIBLE : android.view.View.GONE);
+            btnNested.setEnabled(!busy);
+            btnDarkside.setEnabled(!busy);
+            btnHardnested.setEnabled(!busy);
+            btnSave.setEnabled(!busy && !recoveredKeys.isEmpty());
+            if (!busy) pbRecovery.setProgress(0);
+        });
+    }
+
+    private void progressText(String msg, int percent) {
+        runOnUiThread(() -> {
+            if (txtRecoveryProgress != null) txtRecoveryProgress.setText(msg);
+            if (percent >= 0 && percent <= 100) pbRecovery.setProgress(percent);
+        });
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -54,10 +80,17 @@ public class KeyRecoveryActivity extends AppCompatActivity {
         btnNested = findViewById(R.id.btnNestedAttack);
         btnDarkside = findViewById(R.id.btnDarksideAttack);
         btnHardnested = findViewById(R.id.btnHardnestedSample);
+        pbRecovery = findViewById(R.id.pbKeyRecovery);
+        txtRecoveryProgress = findViewById(R.id.txtKeyRecoveryProgress);
+        btnRecoveryCancel = findViewById(R.id.btnKeyRecoveryCancel);
 
         btnNested.setOnClickListener(v -> runNested());
         btnDarkside.setOnClickListener(v -> runDarkside());
         btnHardnested.setOnClickListener(v -> pickHardnested());
+        btnRecoveryCancel.setOnClickListener(v -> {
+            cancel.set(true);
+            txtRecoveryProgress.setText("取消中…（等目前這一批驗證完）");
+        });
 
         nfcAdapter = NfcAdapter.getDefaultAdapter(this);
         Intent intent = new Intent(this, getClass());
@@ -217,12 +250,17 @@ public class KeyRecoveryActivity extends AppCompatActivity {
 
     private void recoverKeys() {
         if (currentTag == null) return;
+        if (working) return;
+        cancel.set(false);
+        setBusy(true);
 
         new Thread(() -> {
+            int totalTried = 0;
             try {
                 final MifareClassic mfc = MifareClassic.get(currentTag);
                 if (mfc == null) {
                     runOnUiThread(() -> txtStatus.setText("不支援 MIFARE Classic"));
+                    setBusy(false);
                     return;
                 }
 
@@ -238,6 +276,8 @@ public class KeyRecoveryActivity extends AppCompatActivity {
 
                 recoveredKeys.clear();
                 recoveryDetails.clear();
+                authKeyHex.clear();
+                authIsKeyA.clear();
 
                 List<byte[]> tryKeys = new ArrayList<>(knownKeys);
                 List<String> trySources = new ArrayList<>(knownKeySources);
@@ -258,13 +298,16 @@ public class KeyRecoveryActivity extends AppCompatActivity {
                 final int totalToTry = tryKeys.size();
 
                 for (int sector = 0; sector < sectorCount; sector++) {
+                    if (cancel.get()) break;
                     int blocksPerSector = mfc.getBlockCountInSector(sector);
                     int trailerBlock = mfc.sectorToBlock(sector) + blocksPerSector - 1;
                     boolean found = false;
 
                     for (int ki = 0; ki < totalToTry; ki++) {
+                        if (cancel.get()) break;
                         byte[] key = tryKeys.get(ki);
                         if (key.length != 6) continue;
+                        totalTried++;
 
                         if (mfc.authenticateSectorWithKeyA(sector, key)) {
                             byte[] trailer = mfc.readBlock(trailerBlock);
@@ -303,21 +346,31 @@ public class KeyRecoveryActivity extends AppCompatActivity {
                     }
 
                     final int p = sector + 1;
+                    final int tried = totalTried;
                     runOnUiThread(() -> txtStatus.setText(uidSb.toString()
-                            + "\n進度: " + p + "/" + sectorCount + " sectors"));
+                            + "\n進度: " + p + "/" + sectorCount + " sectors · 已試 " + tried + " 把金鑰"));
+                    progressText(KeyTester.progressLine(p, sectorCount, tried, recoveredKeys.size()),
+                            sectorCount > 0 ? p * 100 / sectorCount : 0);
                 }
 
                 mfc.close();
                 buildResultText(sectorCount);
+                final boolean wasCancelled = cancel.get();
+                final int found = recoveredKeys.size();
                 runOnUiThread(() -> {
-                    btnSave.setEnabled(!recoveredKeys.isEmpty());
-                    txtStatus.setText(uidSb.toString()
-                            + "\n完成! " + totalToTry + " 組金鑰嘗試，恢復 "
-                            + recoveredKeys.size() + "/" + sectorCount + " 個金鑰");
+                    setBusy(false);
+                    if (wasCancelled) {
+                        txtStatus.setText(uidSb.toString() + "\n已取消（已驗證 " + found + "）");
+                    } else {
+                        txtStatus.setText(uidSb.toString()
+                                + "\n完成! " + totalToTry + " 組金鑰嘗試，恢復 "
+                                + found + "/" + sectorCount + " 個金鑰");
+                    }
                 });
 
             } catch (Exception e) {
                 runOnUiThread(() -> {
+                    setBusy(false);
                     txtStatus.setText("錯誤: " + e.getMessage());
                     Toast.makeText(this, "錯誤: " + e.getMessage(), Toast.LENGTH_LONG).show();
                 });
@@ -425,6 +478,7 @@ public class KeyRecoveryActivity extends AppCompatActivity {
 
     /** Nested 攻擊：用已找到的扇區金鑰推其他扇區（可取消） */
     private void runNested() {
+        if (working) return;
         if (currentTag == null) {
             Toast.makeText(this, "先貼卡掃描（需要至少一個已知金鑰扇區）", Toast.LENGTH_SHORT).show();
             return;
@@ -438,6 +492,7 @@ public class KeyRecoveryActivity extends AppCompatActivity {
         final boolean exIsA = Boolean.TRUE.equals(authIsKeyA.get(exSector));
         final int sectorCount = lastSectorCount > 0 ? lastSectorCount : 16;
         cancel.set(false);
+        setBusy(true);
         txtStatus.setText("Nested 攻擊中…（已知金鑰 S" + exSector + "，剩餘扇區逐一嘗試）");
         new Thread(() -> {
             int found = 0;
@@ -449,6 +504,8 @@ public class KeyRecoveryActivity extends AppCompatActivity {
                     final int fs = s;
                     final boolean fa = targetA;
                     runOnUiThread(() -> txtStatus.setText("Nested：sector " + (fs + 1) + (fa ? " (key A)" : " (key B)")));
+                    progressText("Nested sector " + (fs + 1) + "/" + sectorCount
+                            + (fa ? " key A" : " key B") + " · 已找到 " + found, fs * 100 / Math.max(1, sectorCount));
                     NestedAttack.Result nr = NestedAttack.attack(currentTag, exSector, exKey, exIsA,
                             s, targetA, cancel,
                             msg -> runOnUiThread(() -> txtStatus.setText("Nested：" + msg)));
@@ -467,8 +524,16 @@ public class KeyRecoveryActivity extends AppCompatActivity {
                 }
             }
             final int n = found;
-            runOnUiThread(() -> txtStatus.setText("Nested 完成：新找到 " + n + " 個扇區（共 "
-                    + recoveredKeys.size() + "/" + sectorCount + "）"));
+            final boolean wasCancelled = cancel.get();
+            runOnUiThread(() -> {
+                setBusy(false);
+                if (wasCancelled) {
+                    txtStatus.setText("已取消（已驗證 " + n + "）");
+                } else {
+                    txtStatus.setText("Nested 完成：新找到 " + n + " 個扇區（共 "
+                            + recoveredKeys.size() + "/" + sectorCount + "）");
+                }
+            });
         }).start();
     }
 
@@ -479,7 +544,9 @@ public class KeyRecoveryActivity extends AppCompatActivity {
             return;
         }
         final int sectorCount = lastSectorCount > 0 ? lastSectorCount : 16;
+        if (working) return;
         cancel.set(false);
+        setBusy(true);
         txtStatus.setText("Darkside 攻擊中…");
         new Thread(() -> {
             int found = 0;
@@ -491,6 +558,8 @@ public class KeyRecoveryActivity extends AppCompatActivity {
                     final int fs = s;
                     final boolean fa = targetA;
                     runOnUiThread(() -> txtStatus.setText("Darkside：sector " + (fs + 1) + (fa ? " (key A)" : " (key B)")));
+                    progressText("Darkside sector " + (fs + 1) + "/" + sectorCount
+                            + (fa ? " key A" : " key B") + " · 已找到 " + found, fs * 100 / Math.max(1, sectorCount));
                     DarksideAttack.Result dr = DarksideAttack.attack(currentTag, s, targetA, cancel,
                             msg -> runOnUiThread(() -> txtStatus.setText("Darkside：" + msg)));
                     if (dr.ok) {
@@ -508,8 +577,16 @@ public class KeyRecoveryActivity extends AppCompatActivity {
                 }
             }
             final int n = found;
-            runOnUiThread(() -> txtStatus.setText("Darkside 完成：新找到 " + n + " 個扇區（共 "
-                    + recoveredKeys.size() + "/" + sectorCount + "）"));
+            final boolean wasCancelled = cancel.get();
+            runOnUiThread(() -> {
+                setBusy(false);
+                if (wasCancelled) {
+                    txtStatus.setText("已取消（已驗證 " + n + "）");
+                } else {
+                    txtStatus.setText("Darkside 完成：新找到 " + n + " 個扇區（共 "
+                            + recoveredKeys.size() + "/" + sectorCount + "）");
+                }
+            });
         }).start();
     }
 
@@ -555,14 +632,19 @@ public class KeyRecoveryActivity extends AppCompatActivity {
             return;
         }
         cancel.set(false);
+        setBusy(true);
         txtStatus.setText("hardnested：還原候選狀態…");
         final Tag tag = currentTag;
         new Thread(() -> {
             HardnestedCore.Result r = HardnestedCore.solve(sample, cancel,
-                    m -> runOnUiThread(() -> txtStatus.setText("hardnested：" + m)));
+                    m -> {
+                        runOnUiThread(() -> txtStatus.setText("hardnested：" + m));
+                        progressText(m, -1);
+                    });
             StringBuilder sb = new StringBuilder(head);
             sb.append("候選 ").append(r.recovered).append(" → parity 後 ").append(r.parityFiltered)
                     .append(" → 交集 key ").append(r.keys.size()).append(" 把\n");
+            int verified = 0;
             if (r.cancelled) {
                 sb.append("已取消");
             } else if (r.keys.isEmpty()) {
@@ -578,6 +660,7 @@ public class KeyRecoveryActivity extends AppCompatActivity {
                         if (okA || okB) {
                             sb.append("  ✓ 卡片驗證通過（").append(okA ? "Key A" : "Key B").append("）");
                             recordKey(sample.sector, k, okA);
+                            verified++;
                         } else {
                             sb.append("  ✗ 卡片驗證失敗（可能不是這張卡）");
                         }
@@ -585,15 +668,23 @@ public class KeyRecoveryActivity extends AppCompatActivity {
                         sb.append("  （未貼卡，僅顯示結果）");
                         authKeyHex.put(sample.sector, k);
                         authIsKeyA.put(sample.sector, true);
+                        verified++;
                     }
                     sb.append('\n');
                 }
             }
             final String out = sb.toString();
+            final int nVerified = verified;
+            final boolean wasCancelled = r.cancelled;
             runOnUiThread(() -> {
+                setBusy(false);
                 txtResult.setText(out);
-                txtStatus.setText(r.keys.isEmpty() ? "hardnested：找不到 key" : "hardnested：找到 " + r.keys.size() + " 把");
-                btnSave.setEnabled(!recoveredKeys.isEmpty());
+                if (wasCancelled) {
+                    txtStatus.setText("已取消（已驗證 " + nVerified + "）");
+                } else {
+                    txtStatus.setText(r.keys.isEmpty() ? "hardnested：找不到 key"
+                            : "hardnested：找到 " + r.keys.size() + " 把");
+                }
             });
         }).start();
     }

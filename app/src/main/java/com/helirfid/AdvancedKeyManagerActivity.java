@@ -5,6 +5,7 @@
 package com.helirfid;
 
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.os.Bundle;
 import android.widget.Button;
 import android.widget.EditText;
@@ -23,8 +24,11 @@ public class AdvancedKeyManagerActivity extends BaseNfcActivity {
 
     EditText editFileName;
     RadioGroup rgKeyType;
-    Button btnCreate, btnLoad;
+    Button btnCreate, btnLoad, btnLoadFile, btnExport;
     TextView txtPreview;
+
+    private static final int REQ_OPEN_DICT = 400;
+    private final List<String> loadedKeys = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -35,10 +39,77 @@ public class AdvancedKeyManagerActivity extends BaseNfcActivity {
         rgKeyType = findViewById(R.id.rgKeyType);
         btnCreate = findViewById(R.id.btnCreateAdvKey);
         btnLoad = findViewById(R.id.btnLoadAdvKey);
+        btnLoadFile = findViewById(R.id.btnAdvLoadFile);
+        btnExport = findViewById(R.id.btnAdvExport);
         txtPreview = findViewById(R.id.txtAdvKeyPreview);
 
         btnCreate.setOnClickListener(v -> createKeyFile());
         btnLoad.setOnClickListener(v -> loadKeyFile());
+        btnLoadFile.setOnClickListener(v -> pickDictFile());
+        btnExport.setOnClickListener(v -> exportKeys());
+    }
+
+    // ── 方向 E：從檔案載入 .mfd / .keys ＋ 匯出 ─────────────
+
+    private void pickDictFile() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        startActivityForResult(i, REQ_OPEN_DICT);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_OPEN_DICT || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        try {
+            java.io.InputStream in = getContentResolver().openInputStream(data.getData());
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+            in.close();
+            byte[] raw = bo.toByteArray();
+
+            List<String> keys;
+            String kind;
+            if (raw.length >= 1024) {
+                keys = KeyDictionary.parseMfd(raw);
+                kind = ".mfd（" + raw.length + " bytes）";
+            } else {
+                keys = KeyDictionary.parseKeysText(new String(raw, "UTF-8"));
+                kind = ".keys";
+            }
+            loadedKeys.clear();
+            loadedKeys.addAll(keys);
+
+            StringBuilder sb = new StringBuilder();
+            sb.append("已載入 ").append(kind).append("：").append(keys.size()).append(" 把金鑰\n");
+            int show = Math.min(keys.size(), 60);
+            for (int i = 0; i < show; i++) {
+                sb.append(String.format("%3d. %s\n", i + 1, keys.get(i)));
+            }
+            if (keys.size() > show) sb.append("… 其餘 ").append(keys.size() - show).append(" 把（可按「匯出」存成 .keys）\n");
+            txtPreview.setText(sb.toString());
+        } catch (Exception e) {
+            txtPreview.setText("載入失敗：" + e.getMessage());
+        }
+    }
+
+    private void exportKeys() {
+        if (loadedKeys.isEmpty()) {
+            Toast.makeText(this, "沒有已載入的金鑰（先按「從檔案載入 .mfd / .keys」）", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String name = editFileName.getText().toString().trim();
+        if (name.isEmpty()) name = "exported.keys";
+        if (!name.endsWith(".keys")) name += ".keys";
+        if (KeyManager.saveKeys(this, name, new ArrayList<>(loadedKeys))) {
+            Toast.makeText(this, "已匯出 " + loadedKeys.size() + " 把金鑰到 " + name, Toast.LENGTH_LONG).show();
+            txtPreview.append("\n已匯出 " + name + "（" + loadedKeys.size() + " 把）");
+        } else {
+            Toast.makeText(this, "匯出失敗", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void createKeyFile() {

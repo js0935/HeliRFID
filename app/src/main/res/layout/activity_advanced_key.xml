@@ -98,6 +98,22 @@
             android:layout_height="wrap_content"
             android:backgroundTint="@color/btn_green"/>
 
+        <Button
+            android:id="@+id/btnAdvLoadFile"
+            android:text="從檔案載入 .mfd / .keys"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:backgroundTint="@color/btn_orange"/>
+
+        <Button
+            android:id="@+id/btnAdvExport"
+            android:text="匯出目前金鑰（.keys）"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:backgroundTint="@color/btn_green"/>
+
     </LinearLayout>
 
     <TextView
