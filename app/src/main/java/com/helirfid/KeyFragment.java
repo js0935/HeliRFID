@@ -98,6 +98,7 @@ public class KeyFragment extends Fragment {
         v.findViewById(R.id.btnKeyLibExport).setOnClickListener(x -> exportLibrary());
         v.findViewById(R.id.btnKeyLibImport).setOnClickListener(x -> pickLibraryZip());
         v.findViewById(R.id.btnKeyDumpView).setOnClickListener(x -> showDumpDialog());
+        v.findViewById(R.id.btnKeyWrite).setOnClickListener(x -> confirmWriteDialog());
     }
 
     private void pickFile() {
@@ -224,6 +225,79 @@ public class KeyFragment extends Fragment {
             lastResult.dump = dump;
             saveProfile(lastResult);
         }
+    }
+
+    // ── 寫回卡片（方向 P）───────────────────────────────
+
+    private void confirmWriteDialog() {
+        if (working) return;
+        if (lastTag == null) {
+            Toast.makeText(requireContext(), "先掃描一張卡（按開始測試）", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final byte[] dump = currentDump();
+        final int sectors = currentSectorCount();
+        if (dump == null || sectors <= 0) {
+            Toast.makeText(requireContext(), "先掃描一張卡或載入 profile", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final int blocks = dump.length / 16;
+
+        final String[] ka = new String[sectors];
+        final String[] kb = new String[sectors];
+        CardProfile p = (profileStore != null && lastResult != null && lastResult.uid != null)
+                ? profileStore.load(lastResult.uid) : null;
+        if (p != null) {
+            for (int s = 0; s < sectors && s < p.keyA.length; s++) ka[s] = p.keyA[s];
+            for (int s = 0; s < sectors && s < p.keyB.length; s++) kb[s] = p.keyB[s];
+        } else if (lastResult != null) {
+            for (KeyTester.Found f : lastResult.found) {
+                if (f.sector < sectors) {
+                    ka[f.sector] = f.keyA;
+                    kb[f.sector] = f.keyB;
+                }
+            }
+        }
+
+        final WritePlan.Plan noTrailer = WritePlan.build(dump, sectors, blocks, ka, kb, false);
+        final WritePlan.Plan withTrailer = WritePlan.build(dump, sectors, blocks, ka, kb, true);
+        final int extra = withTrailer.ops.size() - noTrailer.ops.size();
+        if (noTrailer.ops.isEmpty()) {
+            Toast.makeText(requireContext(), "沒有可寫的 block（缺金鑰）", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        final android.widget.CheckBox cbTrailer = new android.widget.CheckBox(requireContext());
+        cbTrailer.setText(R.string.key_write_include_trailer);
+
+        String msg = getString(R.string.key_write_confirm_msg, noTrailer.ops.size())
+                + (extra > 0 ? "\n（含 trailer 會再加 " + extra + " 個 block）" : "");
+
+        new android.app.AlertDialog.Builder(requireContext())
+                .setTitle(R.string.key_write_confirm_title)
+                .setMessage(msg)
+                .setView(cbTrailer)
+                .setPositiveButton("寫入", (d, w) -> runWrite(dump, sectors, blocks, ka, kb, cbTrailer.isChecked()))
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void runWrite(final byte[] dump, final int sectors, final int blocks,
+                          final String[] ka, final String[] kb, final boolean includeTrailer) {
+        cancel.set(false);
+        setBusy(true);
+        progress("寫回卡片中…" + (includeTrailer ? "（含 trailer）" : "（不含 trailer）"));
+        final Tag tag = lastTag;
+        new Thread(() -> {
+            CardWriter.Result r = CardWriter.write(tag, dump, sectors, blocks, ka, kb, includeTrailer,
+                    cancel, m -> progress("寫入：" + m));
+            setBusy(false);
+            lastNestedMsg = r.ok ? r.message : ("寫入失敗（" + r.code + "）：" + r.message);
+            ui.post(() -> {
+                txtProgress.setText(lastNestedMsg);
+                Toast.makeText(requireContext(), r.ok ? "寫入完成" : "寫入有問題：" + r.code, Toast.LENGTH_LONG).show();
+            });
+        }).start();
     }
 
     private void showDumpDialog() {

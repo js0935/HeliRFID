@@ -28,6 +28,10 @@
     <string name="key_lib_export">匯出庫</string>
     <string name="key_lib_import">匯入庫</string>
     <string name="key_dump_view">檢視 dump</string>
+    <string name="key_write">寫回卡片</string>
+    <string name="key_write_confirm_title">寫回卡片？</string>
+    <string name="key_write_confirm_msg">會覆蓋卡片內容（共 %1$d 個 block），無法復原。\n確定要寫入嗎？</string>
+    <string name="key_write_include_trailer">含 sector trailer（key / access bits，風險高）</string>
 
     <string name="sim_type_text">文字</string>
     <string name="sim_type_url">網址</string>

@@ -37,6 +37,7 @@
 | 整庫匯出／匯入 | `ProfileArchive`：zip（`<uid>.json` + `<uid>.mfd`），同名覆蓋、壞檔略過、防 zip-slip |
 | Dump 檢視／編輯 | `DumpView`：block hex/ascii、value block 解碼、sector trailer（keyA / access bits C1C2C3 + 補數檢查 / GPB / keyB）、權限文字（MF1S50 Table 7/8）；可編輯 block 寫回 profile |
 | 匯出 | `.mfd` dump、`.keys` 金鑰檔（資料來自 profile） |
+| **寫回卡片** | `WritePlan` + `CardWriter`：用 profile 的金鑰逐扇區認證 → `writeBlock` → 讀回驗證；**預設跳過 sector trailer**，要勾「含 trailer（key/access bits）」才會寫（UI 會再確認一次）；每 block 進度＋可取消；驗證不一致會列出 block 編號（`NOT_CLASSIC`／`NO_UID`／`AUTH_FAILED`／`WRITE_FAILED`／`VERIFY_MISMATCH`／`CANCELLED`） |
 
 ### 3. 卡片模擬（`SimFragment` / `HceNdefService` / `HceApduService`）
 
@@ -134,6 +135,7 @@ keytool -genkeypair -v -keystore keystore/helirfid-release.jks -alias helirfid \
 | `DumpViewTest` | block hex/ascii、value block、access bits（FF 07 80 / 7F 07 88 / 補數異常）、權限表、sector 版面 |
 | `NdefCodecTest` | NDEF 多筆記錄編碼／解碼（TNF、語言碼、URI 前綴表）、prefs 字串 round-trip |
 | `ApduScriptTest` | APDU 腳本解析、最長前綴比對、未命中 null、hex 工具 |
+| `WritePlanTest` | 寫卡計畫（trailer 排除／含 trailer、keyA/keyB 選擇、4K 版面）、驗證比對 |
 
 ---
 
@@ -150,6 +152,8 @@ app/src/main/java/com/helirfid/
   KeyTester.java           字典測試 + 讀扇區 → dump
   DumpWriter.java          匯出 .mfd / .keys + 分享
   DumpView.java            dump 檢視／解碼／編輯
+  WritePlan.java           寫卡計畫（哪些 block、驗證比對）
+  CardWriter.java          寫回卡片（NFC I/O）
   Crapto1.java             Crypto1（crapto1 移植）
   NestedAttack.java        nested attack（已知金鑰）
   DarksideAttack.java      darkside attack（online / offline）
