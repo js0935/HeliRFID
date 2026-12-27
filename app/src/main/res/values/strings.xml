@@ -25,6 +25,7 @@
     <string name="key_library">金鑰庫</string>
     <string name="key_lib_export">匯出庫</string>
     <string name="key_lib_import">匯入庫</string>
+    <string name="key_dump_view">檢視 dump</string>
 
     <string name="sim_type_text">文字</string>
     <string name="sim_type_url">網址</string>

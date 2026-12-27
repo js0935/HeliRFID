@@ -97,6 +97,7 @@ public class KeyFragment extends Fragment {
         v.findViewById(R.id.btnKeyLibrary).setOnClickListener(x -> showLibraryDialog());
         v.findViewById(R.id.btnKeyLibExport).setOnClickListener(x -> exportLibrary());
         v.findViewById(R.id.btnKeyLibImport).setOnClickListener(x -> pickLibraryZip());
+        v.findViewById(R.id.btnKeyDumpView).setOnClickListener(x -> showDumpDialog());
     }
 
     private void pickFile() {
@@ -198,6 +199,99 @@ public class KeyFragment extends Fragment {
         lastProfileMsg = "已從金鑰庫載入 " + p.uid + "（金鑰 " + p.keyCount() + " 把）";
         showResult(r);
         Toast.makeText(requireContext(), lastProfileMsg, Toast.LENGTH_SHORT).show();
+    }
+
+    // ── Dump 檢視／編輯（方向 J）─────────────────────────
+
+    private byte[] currentDump() {
+        CardProfile p = (profileStore != null && lastResult != null && lastResult.uid != null)
+                ? profileStore.load(lastResult.uid) : null;
+        if (p != null && p.dump != null && p.dump.length > 0) return p.dump;
+        if (lastResult != null && lastResult.dump != null && lastResult.dump.length > 0) return lastResult.dump;
+        return null;
+    }
+
+    private int currentSectorCount() {
+        CardProfile p = (profileStore != null && lastResult != null && lastResult.uid != null)
+                ? profileStore.load(lastResult.uid) : null;
+        if (p != null && p.sectorCount > 0) return p.sectorCount;
+        if (lastResult != null && lastResult.sectorCount > 0) return lastResult.sectorCount;
+        return 0;
+    }
+
+    private void persistDump(byte[] dump) {
+        if (lastResult != null && dump != null) {
+            lastResult.dump = dump;
+            saveProfile(lastResult);
+        }
+    }
+
+    private void showDumpDialog() {
+        final byte[] dump = currentDump();
+        final int sectors = currentSectorCount();
+        if (dump == null || sectors <= 0) {
+            Toast.makeText(requireContext(), "先掃描一張卡或載入 profile", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] items = new String[sectors];
+        for (int s = 0; s < sectors; s++) {
+            DumpView.Trailer t = DumpView.decodeTrailer(dump, s);
+            items[s] = String.format(java.util.Locale.US, "S%02d  A=%s  B=%s%s", s, t.keyA, t.keyB,
+                    t.bitsValid ? "" : "  (access 異常)");
+        }
+        new android.app.AlertDialog.Builder(requireContext())
+                .setTitle("Dump 檢視（" + sectors + " 扇區）")
+                .setItems(items, (d, which) -> showSectorDialog(dump, which))
+                .setNegativeButton("關閉", null)
+                .show();
+    }
+
+    private void showSectorDialog(final byte[] dump, final int sector) {
+        android.widget.TextView tv = new android.widget.TextView(requireContext());
+        tv.setTypeface(android.graphics.Typeface.MONOSPACE);
+        tv.setTextSize(11);
+        tv.setText(DumpView.describeSector(dump, sector));
+        tv.setTextIsSelectable(true);
+
+        final int firstBlock = DumpView.sectorFirstBlock(sector);
+        final android.widget.EditText edBlock = new android.widget.EditText(requireContext());
+        edBlock.setHint("block 編號");
+        edBlock.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        edBlock.setText(String.valueOf(firstBlock));
+        final android.widget.EditText edHex = new android.widget.EditText(requireContext());
+        edHex.setHint("32 個 hex（16 bytes）");
+        edHex.setTypeface(android.graphics.Typeface.MONOSPACE);
+        edHex.setText(DumpView.blockHex(dump, firstBlock));
+
+        android.widget.LinearLayout box = new android.widget.LinearLayout(requireContext());
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int pad = (int) (12 * getResources().getDisplayMetrics().density);
+        box.setPadding(pad, pad, pad, pad);
+        box.addView(tv);
+        box.addView(edBlock);
+        box.addView(edHex);
+
+        new android.app.AlertDialog.Builder(requireContext())
+                .setTitle("扇區 " + sector)
+                .setView(box)
+                .setPositiveButton("寫入 block", (d, w) -> {
+                    int blk;
+                    try {
+                        blk = Integer.parseInt(edBlock.getText().toString().trim());
+                    } catch (Exception e) {
+                        Toast.makeText(requireContext(), "block 編號錯誤", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    if (!DumpView.setBlockHex(dump, blk, edHex.getText().toString())) {
+                        Toast.makeText(requireContext(), "hex 需 32 個字元（16 bytes）", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    persistDump(dump);
+                    Toast.makeText(requireContext(), "已寫入 block " + blk + " 並存檔", Toast.LENGTH_SHORT).show();
+                    ui.post(() -> showSectorDialog(dump, sector));
+                })
+                .setNegativeButton("關閉", null)
+                .show();
     }
 
     private void exportLibrary() {
