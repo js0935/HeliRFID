@@ -6,7 +6,7 @@
 
 一款全功能 Android NFC 工具箱應用程式，整合門禁卡讀取、金鑰恢復（nested / darkside / hardnested）、HCE 模擬、標籤分析等工具
 
-[![Version](https://img.shields.io/badge/version-v4.5.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
+[![Version](https://img.shields.io/badge/version-v4.6.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Android](https://img.shields.io/badge/android-6.0%2B-green.svg)](https://developer.android.com/)
 
@@ -46,7 +46,7 @@ HeliRFID 是一款專為 Android 設計的全功能 NFC 工具箱，提供從基
 
 ### 下載 APK
 
-**最新版本：v4.5.0** (2026-12-28)
+**最新版本：v4.6.0** (2026-12-28)
 
 [📥 下載最新 Release APK](https://github.com/js0935/HeliRFID/releases/latest)（asset：`app-release.apk`）
 
@@ -116,14 +116,16 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 
 ---
 
-## 金鑰模組（v4.5.0）
+## 金鑰模組（v4.6.0）
 
 | 工具 | 說明 |
 |---|---|
-| 字典測試（`KeyManagementActivity`） | 常見金鑰 **605 把**（`res/raw/keys_known.txt`）＋內建 83 把＋M1T `auto_keys/<uid>.key.mfd`＋自訂 MCT `.keys`／M1T `.mfd`；結果匯出 `.mfd`、`.keys` |
-| 驗證地圖（`AuthMapActivity`） | 逐扇區顯示 `S00 ✓ A=… B=…`（`KeyTester.test`） |
-| 金鑰恢復（`KeyRecoveryActivity`） | 字典掃描 → **Nested 攻擊**（已知金鑰推其他扇區）／**Darkside 攻擊**／**hardnested 樣本**（選檔 → `HardnestedCore.solve` → 顯示 key，貼卡時驗證） |
-| 核心 | `Crapto1`（Crypto1 / LFSR recovery 32·64 / rollback）、`NestedAttack`、`DarksideAttack`+`DarksideCore`+`DarksideSample`、`HardnestedSample`+`HardnestedCore`、`KeyDictionary`、`NfcUid` |
+| 字典測試（`KeyManagementActivity`） | 常見金鑰 **605 把**（`res/raw/keys_known.txt`）＋內建 83 把＋M1T `auto_keys/<uid>.key.mfd`＋自訂 MCT `.keys`／M1T `.mfd`；**測完自動存金鑰庫**、掃到同 UID 卡自動載入金鑰庫金鑰；結果匯出 `.mfd`、`.keys` |
+| 金鑰庫（`CardProfile`／`ProfileStore`／`ProfileArchive`） | `filesDir/profiles/<uid>.json`（UID・卡型・扇區數・keyA/keyB・dump・時間戳）；「金鑰庫」列表（點載入／長按刪除）、「匯出庫」「匯入庫」整庫 zip（FileProvider 分享；同名覆蓋、壞檔略過、防 zip-slip） |
+| 驗證地圖（`AuthMapActivity`） | 逐扇區顯示 `S00 ✓ A=… B=…`（`KeyTester.test`）；**進度條＋取消鈕**，掃描中鎖按鈕 |
+| 金鑰恢復（`KeyRecoveryActivity`） | 字典掃描（進度：`sector x/y · 已試 N 把金鑰 · 找到 M`）→ **Nested 攻擊**／**Darkside 攻擊**／**hardnested 樣本**（選檔 → `HardnestedCore.solve` → 顯示 key，貼卡時驗證）；**進度條＋取消鈕**（取消顯示「已取消（已驗證 N）」）；找到的 key 自動寫入金鑰庫 |
+| 進階金鑰檔案（`AdvancedKeyManagerActivity`） | 建立 Std/Extended/Hotel 模板 `.keys`；**從檔案載入 `.mfd`/`.keys`**（顯示金鑰數）並匯出 `.keys` |
+| 核心 | `Crapto1`（Crypto1 / LFSR recovery 32·64 / rollback）、`NestedAttack`、`DarksideAttack`+`DarksideCore`+`DarksideSample`、`HardnestedSample`+`HardnestedCore`、`KeyDictionary`、`KeyTester`（含 cancel 重載）、`NfcUid` |
 
 **字典來源優先序**：常見金鑰（raw）→ `KeyDictionary.builtin()` → `auto_keys/<uid>.key.mfd`（`Downloads/HeliRFID/auto_keys` 或 `Downloads/auto_keys`）→ 使用者自訂（`.keys` 一行一把 / `.mfd` 讀 sector trailer 的 keyA・keyB）→ `Downloads/HeliRFID/keys/*.keys`
 
@@ -158,6 +160,15 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 ---
 
 ## 版本資訊
+
+### v4.6.0 (2026-12-28) - 金鑰庫與操作體驗收尾
+
+- **金鑰庫**：`CardProfile`／`ProfileStore`／`MiniJson`／`ProfileArchive`（`filesDir/profiles/<uid>.json`、整庫 zip 匯出／匯入、備份槽）；`KeyManagementActivity` 字典測試自動存、同 UID 自動載入、「金鑰庫」列表（點載入／長按刪除）、「匯出庫」「匯入庫」；`KeyRecoveryActivity` nested／darkside／hardnested 成功也寫入
+- **操作體驗**：`KeyRecoveryActivity`／`AuthMapActivity` 進度條＋取消鈕（「已取消（已驗證 N）」）＋執行中 disable 按鈕；字典掃描進度（`sector x/y · 已試 N 把金鑰 · 找到 M`）；`KeyTester.test()` 加 `AtomicBoolean cancel` 重載與 `progressLine()`
+- **`AdvancedKeyManagerActivity`**：可從檔案載入 `.mfd`／`.keys`（顯示金鑰數）並匯出 `.keys`
+- **文件**：新增 `docs/TESTING.md` 真機驗收清單（主頁／工具箱 5 類 28 個／金鑰／HCE／已知限制）
+- **測試**：新增 `KeyTesterTest`(3)、`ProfileStoreTest`(6)、`ProfileArchiveTest`(6) → 合計 **87 tests**
+- 修正 `KEY_ENTRIES` 一筆長度錯誤（14 碼）的舊金鑰
 
 ### v4.5.0 (2026-12-28) - 金鑰核心 + 卡片模擬專精
 
@@ -241,7 +252,7 @@ keyPassword=***
 
 ### 專案規模
 
-- Java 檔案：143 個
+- Java 檔案：147 個（另 10 個單元測試檔）
 - Activities：96 個
 - Services：4 個
 - Receivers/Providers：2 個

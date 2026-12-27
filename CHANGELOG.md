@@ -14,6 +14,26 @@
 
 ## 📅 版本歷史
 
+### [4.6.0] - 2026-12-28 - 金鑰庫與操作體驗收尾
+
+#### 新增
+
+- **金鑰庫（profile）**：`CardProfile`（uid / cardType / sectorCount / keyA·keyB / dump / 時間戳 / JSON）、`ProfileStore`（`filesDir/profiles/<uid>.json`、`list`／`load`／`save`／`delete`、備份槽）、`MiniJson`、`ProfileArchive`（整庫 zip 匯出／匯入、同名覆蓋、壞檔略過、防 zip-slip）
+- **`KeyManagementActivity` 金鑰庫 UI**：「金鑰庫」列表（`UID · 1K/4K · 金鑰 N 把 · 時間`，點載入／長按刪除）、「匯出庫」（`FileProvider` 分享 zip）、「匯入庫」；字典測試完自動存 profile、掃到同 UID 卡自動載入金鑰庫金鑰
+- **`KeyRecoveryActivity`**：nested／darkside／hardnested 找到金鑰後自動寫入金鑰庫（字典掃描結果也會寫）
+- **`AdvancedKeyManagerActivity`**：從檔案載入 `.mfd`／`.keys`（`KeyDictionary.parseMfd`／`parseKeysText`，顯示金鑰數與預覽）並匯出 `.keys`
+- **進度條與取消鈕**：`KeyRecoveryActivity`（字典掃描／nested／darkside／hardnested）與 `AuthMapActivity` 加 `ProgressBar`＋「取消」；取消顯示「已取消（已驗證 N）」；執行中 disable 按鈕避免重入；字典掃描進度 `sector x/y · 已試 N 把金鑰 · 找到 M`
+- **`KeyTester`**：`test()` 加 `AtomicBoolean cancel` 重載與 `Result.cancelled`，新增純邏輯 `progressLine()`
+- **文件**：`docs/TESTING.md` 真機驗收清單（主機／工具箱 5 類 28 個／金鑰／HCE／已知限制）；README 加「測試」章節與連結
+- **測試**：`KeyTesterTest`(3)、`ProfileStoreTest`(6)、`ProfileArchiveTest`(6) → 合計 **87 tests**
+
+#### 修正
+
+- `KeyTester.KEY_ENTRIES` 的「cardpass 字串」是 14 碼（非合法 6-byte key）→ 修正為 12 碼 `636172647061`
+- 版本 4.6.0（versionCode 15）
+
+---
+
 ### [4.5.0] - 2026-12-28 - 金鑰核心與卡片模擬專精
 
 #### 新增
