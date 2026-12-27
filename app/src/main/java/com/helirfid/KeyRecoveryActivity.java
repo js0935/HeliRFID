@@ -41,6 +41,7 @@ public class KeyRecoveryActivity extends AppCompatActivity {
     final Map<Integer, String> authKeyHex = new LinkedHashMap<>();     // 扇區 → 已知金鑰 hex
     final Map<Integer, Boolean> authIsKeyA = new LinkedHashMap<>();    // 該金鑰是 Key A 還是 Key B
     private int lastSectorCount = 0;
+    private ProfileStore profileStore;
 
     // ── 方向 E：進度條 / 取消鈕 ──────────────────────────
     android.widget.ProgressBar pbRecovery;
@@ -102,6 +103,7 @@ public class KeyRecoveryActivity extends AppCompatActivity {
 
         loadBuiltinKeys();
         loadFileKeys();
+        profileStore = ProfileStore.forContext(this);
 
         btnSave.setOnClickListener(v -> saveRecoveredKeys());
     }
@@ -355,6 +357,13 @@ public class KeyRecoveryActivity extends AppCompatActivity {
 
                 mfc.close();
                 buildResultText(sectorCount);
+                // 字典掃描結果也寫進金鑰庫
+                if (currentTag != null && !authKeyHex.isEmpty()) {
+                    String uid = NfcUid.hex(currentTag.getId());
+                    for (Map.Entry<Integer, String> e : authKeyHex.entrySet()) {
+                        saveProfileKey(uid, e.getKey(), e.getValue(), Boolean.TRUE.equals(authIsKeyA.get(e.getKey())));
+                    }
+                }
                 final boolean wasCancelled = cancel.get();
                 final int found = recoveredKeys.size();
                 runOnUiThread(() -> {
@@ -466,6 +475,8 @@ public class KeyRecoveryActivity extends AppCompatActivity {
         authKeyHex.put(sector, keyHex);
         authIsKeyA.put(sector, isKeyA);
         recoveredKeys.put(sector, hexToBytes(keyHex));
+        String uid = currentTag != null ? NfcUid.hex(currentTag.getId()) : "";
+        saveProfileKey(uid, sector, keyHex, isKeyA);
         StringBuilder sb = new StringBuilder();
         sb.append("Sector ").append(sector).append("  找到金鑰（").append(isKeyA ? "Key A" : "Key B").append("）：")
                 .append(keyHex).append('\n');
@@ -474,6 +485,22 @@ public class KeyRecoveryActivity extends AppCompatActivity {
             btnSave.setEnabled(!recoveredKeys.isEmpty());
             txtResult.append("\n" + sb.toString());
         });
+    }
+
+    /** 寫進金鑰庫（profile）：nested / darkside / hardnested 找到金鑰時呼叫 */
+    private void saveProfileKey(String uid, int sector, String keyHex, boolean isKeyA) {
+        if (profileStore == null || uid == null || uid.isEmpty()) return;
+        try {
+            CardProfile p = profileStore.load(uid);
+            if (p == null || p.sectorCount <= sector) {
+                int sectors = Math.max(lastSectorCount > 0 ? lastSectorCount : 16, sector + 1);
+                p = new CardProfile(uid, sectors, sectors * 4);
+            }
+            p.ensureSize();
+            p.putKey(sector, isKeyA ? keyHex : null, isKeyA ? null : keyHex);
+            profileStore.save(p);
+        } catch (Exception ignored) {
+        }
     }
 
     /** Nested 攻擊：用已找到的扇區金鑰推其他扇區（可取消） */
@@ -668,6 +695,7 @@ public class KeyRecoveryActivity extends AppCompatActivity {
                         sb.append("  （未貼卡，僅顯示結果）");
                         authKeyHex.put(sample.sector, k);
                         authIsKeyA.put(sample.sector, true);
+                        saveProfileKey(sample.uid, sample.sector, k, true);
                         verified++;
                     }
                     sb.append('\n');

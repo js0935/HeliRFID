@@ -77,6 +77,39 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"/>
 
+    <LinearLayout
+        android:orientation="horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp">
+
+        <Button
+            android:id="@+id/btnKeyLibrary"
+            android:text="金鑰庫"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginEnd="4dp"
+            android:backgroundTint="@color/btn_purple"/>
+
+        <Button
+            android:id="@+id/btnLibExport"
+            android:text="匯出庫"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginEnd="4dp"
+            android:backgroundTint="@color/btn_blue"/>
+
+        <Button
+            android:id="@+id/btnLibImport"
+            android:text="匯入庫"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:backgroundTint="@color/btn_blue"/>
+    </LinearLayout>
+
     <!-- ====== 金鑰檔案管理（原本功能） ====== -->
     <LinearLayout
         android:orientation="horizontal"

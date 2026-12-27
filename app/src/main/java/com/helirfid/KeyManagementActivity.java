@@ -38,12 +38,17 @@ public class KeyManagementActivity extends BaseNfcActivity {
 
     private static final int REQUEST_IMPORT_KEYS = 200;
     private static final int REQUEST_LOAD_DICT = 201;
+    private static final int REQUEST_IMPORT_LIB = 202;
 
     EditText editFileName;
     Button btnCreate, btnImport;
     ListView listView;
     List<String> fileNames;
     ArrayAdapter<String> adapter;
+
+    // ── 金鑰庫（方向：金鑰庫）──────────────────────────
+    Button btnKeyLibrary, btnLibExport, btnLibImport;
+    ProfileStore profileStore;
 
     // ── 字典測試（方向 A）──────────────────────────────
     Button btnScanDictTest, btnLoadDictFile, btnExportMfd, btnExportKeys;
@@ -68,6 +73,15 @@ public class KeyManagementActivity extends BaseNfcActivity {
         btnExportMfd = findViewById(R.id.btnExportMfd);
         btnExportKeys = findViewById(R.id.btnExportKeys);
         txtDictTestResult = findViewById(R.id.txtDictTestResult);
+
+        profileStore = ProfileStore.forContext(this);
+        btnKeyLibrary = findViewById(R.id.btnKeyLibrary);
+        btnLibExport = findViewById(R.id.btnLibExport);
+        btnLibImport = findViewById(R.id.btnLibImport);
+        btnKeyLibrary.setOnClickListener(v -> showLibraryDialog());
+        btnLibExport.setOnClickListener(v -> exportLibrary());
+        btnLibImport.setOnClickListener(v -> pickLibraryZip());
+        txtDictTestResult.setText("按「掃描卡片 · 字典測試」後把卡片靠近手機（金鑰庫 " + profileStore.count() + " 張）");
 
         refreshList();
 
@@ -156,6 +170,161 @@ public class KeyManagementActivity extends BaseNfcActivity {
         if (requestCode == REQUEST_LOAD_DICT && resultCode == RESULT_OK && data != null && data.getData() != null) {
             loadDictFile(data.getData());
         }
+        if (requestCode == REQUEST_IMPORT_LIB && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            importLibrary(data.getData());
+        }
+    }
+
+    // ── 金鑰庫（profile）────────────────────────────────
+
+    /** 把金鑰庫裡同 UID 的金鑰加進自訂字典（回傳新增數量） */
+    private int mergeProfileKeys(String uid) {
+        if (profileStore == null || uid == null) return 0;
+        try {
+            CardProfile p = profileStore.load(uid);
+            if (p == null) return 0;
+            LinkedHashSet<String> set = new LinkedHashSet<>(extraKeys);
+            int before = set.size();
+            for (String k : p.allKeys()) if (k != null && k.length() == 12) set.add(k);
+            extraKeys.clear();
+            extraKeys.addAll(set);
+            return extraKeys.size() - before;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /** 字典測試完 → 寫進金鑰庫（新卡或更新） */
+    private void saveProfileFromResult(KeyTester.Result r) {
+        if (profileStore == null || r == null || !r.isMifareClassic || r.uid == null || r.sectorCount <= 0) return;
+        try {
+            CardProfile p = profileStore.load(r.uid);
+            if (p == null || p.sectorCount != r.sectorCount || p.blockCount != r.blockCount) {
+                p = new CardProfile(r.uid, r.sectorCount, r.blockCount);
+            }
+            p.ensureSize();
+            for (KeyTester.Found f : r.found) p.putKey(f.sector, f.keyA, f.keyB);
+            if (r.dump != null) p.putDump(r.dump);
+            if (profileStore.save(p)) {
+                lastProfileSaved = "已存金鑰庫（" + p.uid + "，金鑰 " + p.keyCount() + " 把）";
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private String lastProfileSaved = "";
+
+    private static String fmtTime(long t) {
+        if (t <= 0) return "-";
+        return new java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US).format(new java.util.Date(t));
+    }
+
+    private void showLibraryDialog() {
+        final List<CardProfile> list = profileStore.list();
+        if (list.isEmpty()) {
+            Toast.makeText(this, "金鑰庫是空的（先做字典測試或匯入庫）", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] items = new String[list.size()];
+        for (int i = 0; i < list.size(); i++) {
+            CardProfile p = list.get(i);
+            items[i] = p.uid + " · " + p.cardType + " · 金鑰 " + p.keyCount() + " 把 · " + fmtTime(p.updatedAt);
+        }
+        final android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
+                .setTitle("金鑰庫（" + list.size() + " 張）")
+                .setItems(items, (d, which) -> loadProfile(list.get(which)))
+                .setNegativeButton("關閉", null)
+                .create();
+        dialog.setOnShowListener(x -> {
+            ListView lv = dialog.getListView();
+            if (lv != null) {
+                lv.setOnItemLongClickListener((parent, view, pos, id) -> {
+                    confirmDeleteProfile(list.get(pos));
+                    dialog.dismiss();
+                    return true;
+                });
+            }
+        });
+        dialog.show();
+    }
+
+    private void loadProfile(CardProfile p) {
+        LinkedHashSet<String> set = new LinkedHashSet<>(extraKeys);
+        int before = set.size();
+        for (String k : p.allKeys()) if (k != null && k.length() == 12) set.add(k);
+        extraKeys.clear();
+        extraKeys.addAll(set);
+        StringBuilder sb = new StringBuilder();
+        sb.append("已載入金鑰庫：").append(p.uid).append("（").append(p.cardType).append("，金鑰 ")
+                .append(p.keyCount()).append(" 把）\n");
+        sb.append("自訂字典：").append(extraKeys.size()).append(" 把（新增 ").append(extraKeys.size() - before).append("）\n");
+        for (int s = 0; s < p.sectorCount; s++) {
+            String a = s < p.keyA.length ? p.keyA[s] : null;
+            String b = s < p.keyB.length ? p.keyB[s] : null;
+            if (a == null && b == null) continue;
+            sb.append(String.format(Locale.US, "S%02d ", s));
+            if (a != null) sb.append("A=").append(a).append(' ');
+            if (b != null) sb.append("B=").append(b);
+            sb.append('\n');
+        }
+        txtDictTestResult.setText(sb.toString());
+        Toast.makeText(this, "已載入 " + p.uid, Toast.LENGTH_SHORT).show();
+    }
+
+    private void confirmDeleteProfile(CardProfile p) {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("刪除金鑰庫項目？")
+                .setMessage(p.uid + "（" + p.cardType + "，金鑰 " + p.keyCount() + " 把）")
+                .setPositiveButton("刪除", (d, w) -> {
+                    profileStore.delete(p.uid);
+                    Toast.makeText(this, "已刪除 " + p.uid, Toast.LENGTH_SHORT).show();
+                    showLibraryDialog();
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void exportLibrary() {
+        try {
+            java.io.File dir = profileStore.dir();
+            java.io.File outDir = new java.io.File(getCacheDir(), "share");
+            if (!outDir.exists()) outDir.mkdirs();
+            java.io.File zip = new java.io.File(outDir, "helirfid-keylibrary.zip");
+            ProfileArchive.exportToFile(dir, zip);
+            txtDictTestResult.setText("已匯出 " + zip.getName() + "（" + profileStore.count() + " 張）");
+            android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(this,
+                    getPackageName() + ".fileprovider", zip);
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("application/zip");
+            send.putExtra(Intent.EXTRA_STREAM, uri);
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(send, "分享金鑰庫 zip"));
+        } catch (Exception e) {
+            txtDictTestResult.setText("匯出庫失敗：" + e.getMessage());
+        }
+    }
+
+    private void pickLibraryZip() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        startActivityForResult(i, REQUEST_IMPORT_LIB);
+    }
+
+    private void importLibrary(Uri uri) {
+        try {
+            InputStream in = getContentResolver().openInputStream(uri);
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+            in.close();
+            int cnt = ProfileArchive.importZip(profileStore.dir(), bo.toByteArray());
+            txtDictTestResult.setText("金鑰庫匯入：" + cnt + " 張（目前共 " + profileStore.count() + " 張）\n（同名覆蓋，壞檔已略過）");
+            Toast.makeText(this, "匯入 " + cnt + " 張", Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            txtDictTestResult.setText("匯入庫失敗：" + e.getMessage());
+        }
     }
 
     // ── 字典測試（方向 A）──────────────────────────────
@@ -169,6 +338,12 @@ public class KeyManagementActivity extends BaseNfcActivity {
             Tag tag = intent.getParcelableExtra(NfcAdapter.EXTRA_TAG);
             if (tag == null) return;
             currentTag = tag;
+            // 掃到同 UID 卡 → 自動載入金鑰庫的金鑰
+            int loaded = mergeProfileKeys(NfcUid.hex(tag.getId()));
+            if (loaded > 0) {
+                txtDictTestResult.setText("已從金鑰庫載入 " + loaded + " 把金鑰（UID "
+                        + NfcUid.hex(tag.getId()) + "）");
+            }
             if (waitingTag) {
                 waitingTag = false;
                 runDictTest(tag);
@@ -190,6 +365,8 @@ public class KeyManagementActivity extends BaseNfcActivity {
             final KeyTester.Result r = KeyTester.test(tag, dict,
                     msg -> runOnUiThread(() -> txtDictTestResult.setText("字典測試：" + msg)));
             lastTestResult = r;
+            saveProfileFromResult(r);
+            final String saved = lastProfileSaved;
             runOnUiThread(() -> {
                 if (!r.isMifareClassic) {
                     txtDictTestResult.setText("這張卡不是 MIFARE Classic");
@@ -207,6 +384,7 @@ public class KeyManagementActivity extends BaseNfcActivity {
                     sb.append('\n');
                 }
                 if (r.found.isEmpty()) sb.append("（字典沒中；可載入自訂 .keys / .mfd）\n");
+                if (!saved.isEmpty()) sb.append(saved).append('\n');
                 txtDictTestResult.setText(sb.toString());
             });
         }).start();
