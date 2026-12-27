@@ -149,4 +149,19 @@ public class KeyManager {
         }
         return out;
     }
+
+    /** 讀內建 known keys 清單（res/raw/keys_known.txt，約 600 把常見 MIFARE Classic 金鑰） */
+    public static List<String> loadKnownKeys(Context context) {
+        List<String> out = new ArrayList<>();
+        if (context == null) return out;
+        try (java.io.InputStream in = context.getResources().openRawResource(R.raw.keys_known)) {
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+            out.addAll(KeyDictionary.parseKeysText(new String(bo.toByteArray(), "UTF-8")));
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
 }

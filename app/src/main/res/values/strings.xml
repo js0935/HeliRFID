@@ -7,6 +7,8 @@
     <string name="app_name">HeliRFID</string>
     <string name="hce_sim_desc">HeliRFID 標籤模擬服務</string>
     <string name="hce_relay_desc">HeliRFID NFC 中繼服務</string>
+    <string name="hce_apdu_desc">HeliRFID 自訂 APDU 模擬</string>
+    <string name="hce_apdu_aid_desc">自訂 AID (A0000002471001)</string>
     <string-array name="ndef_types">
         <item>文字 (Text)</item>
         <item>網址 (URL)</item>

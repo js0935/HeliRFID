@@ -196,6 +196,11 @@ public class KeyRecoveryActivity extends AppCompatActivity {
             knownKeys.add(hexToBytes(entry[1]));
             knownKeySources.add("(內建-"+entry[0]+")");
         }
+        // 常見金鑰清單（res/raw/keys_known.txt，約 600 把）
+        for (String k : KeyManager.loadKnownKeys(this)) {
+            knownKeys.add(hexToBytes(k));
+            knownKeySources.add("(常見金鑰)");
+        }
         txtStatus.setText("內建 " + knownKeys.size() + " 組字典金鑰 + 檔案金鑰，請掃描 MIFARE Classic 卡片");
     }
 

@@ -148,6 +148,59 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            app:cardBackgroundColor="#16213e"
+            app:strokeWidth="1dp"
+            app:strokeColor="#0f3460">
+
+            <LinearLayout android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="多筆 NDEF 記錄"
+                    android:textColor="#e94560"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:layout_marginBottom="4dp"/>
+
+                <TextView android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="先用上方類型＋內容填好，再按「新增記錄」；可調順序／刪除"
+                    android:textColor="#a0a0a0"
+                    android:textSize="12sp"
+                    android:layout_marginBottom="6dp"/>
+
+                <LinearLayout
+                    android:id="@+id/hceNdefRecords"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:layout_marginBottom="6dp"/>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnHceNdefAddRecord"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="新增記錄"
+                    app:backgroundTint="#4CAF50"/>
+
+                <TextView
+                    android:id="@+id/txtHceNdefWritten"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="外部寫入：尚未偵測到"
+                    android:textColor="#a0a0a0"
+                    android:textSize="12sp"
+                    android:layout_marginTop="8dp"/>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <CheckBox android:id="@+id/chkHceNdefEnabled"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

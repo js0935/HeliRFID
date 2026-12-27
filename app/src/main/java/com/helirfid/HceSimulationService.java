@@ -9,6 +9,7 @@ import android.nfc.cardemulation.HostApduService;
 import android.os.Bundle;
 
 import java.util.Arrays;
+import java.util.List;
 
 public class HceSimulationService extends HostApduService {
 
@@ -22,6 +23,14 @@ public class HceSimulationService extends HostApduService {
     public static final int NDEF_TYPE_URL = 2;
     public static final int NDEF_TYPE_PHONE = 3;
     public static final int NDEF_TYPE_SMS = 4;
+
+    // ── 方向 B：多筆 NDEF 記錄 / 外部寫入 / 自訂 APDU 腳本 ──
+    /** SharedPreferences 名稱（多筆 NDEF 記錄、外部寫入時間、自訂 AID / APDU 腳本） */
+    public static final String PREF = "hce_v5";
+    public static final String KEY_ITEMS = "sim_items";
+    public static final String KEY_WRITTEN_AT = "sim_written_at";
+    public static final String KEY_AID = "sim_aid";
+    public static final String KEY_APDU_SCRIPT = "sim_apdu_script";
 
     private static final byte[] NDEF_AID = Converter.hexToBytes("D2760000850101");
     private static final byte[] SELECT_AID_HEAD_00 = {0x00, (byte)0xA4, 0x04, 0x00};
@@ -72,11 +81,15 @@ public class HceSimulationService extends HostApduService {
         super.onCreate();
         loadNdefMessage();
         loadActiveProfile();
+        reloadItemsFromPrefs();
     }
 
     @Override
     public int onStartCommand(android.content.Intent intent, int flags, int startId) {
         if (intent == null) return START_STICKY;
+        if (intent.hasExtra("reload_items")) {
+            reloadItemsFromPrefs();
+        }
         if (intent.hasExtra("profile_data")) {
             updateNdefMessage(
                     intent.getStringExtra("profile_uid"),
@@ -197,6 +210,14 @@ public class HceSimulationService extends HostApduService {
             if (dataLen >= 2 + msgLen) {
                 ndefMessage = Arrays.copyOfRange(cmd, 7, 7 + msgLen);
                 saveNdefMessage();
+                // 方向 B：外部寫入的 NDEF → 解析回記錄清單，存 sim_items 並記時間
+                java.util.List<NdefItem> items = NdefCodec.decodeMessage(ndefMessage);
+                if (!items.isEmpty()) {
+                    getSharedPreferences(PREF, MODE_PRIVATE).edit()
+                            .putString(KEY_ITEMS, NdefCodec.itemsToPref(items))
+                            .putLong(KEY_WRITTEN_AT, System.currentTimeMillis())
+                            .apply();
+                }
             }
         }
         return getStatusWord(SW_SUCCESS);
@@ -353,5 +374,84 @@ public class HceSimulationService extends HostApduService {
         String s = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
                 .getString(KEY_ACTIVE, "");
         return s.isEmpty() ? null : HceCardProfile.fromStorageString(s);
+    }
+
+    // ── 方向 B：多筆 NDEF 記錄 / 外部寫入 / 自訂 AID・APDU 腳本 ──────────
+
+    /** 套用多筆 NDEF 記錄（存 sim_items + cached_ndef，並通知 service reload） */
+    public static void applyItems(Context context, List<NdefItem> items) {
+        String pref = NdefCodec.itemsToPref(items);
+        byte[] msg = (items == null || items.isEmpty()) ? null : NdefCodec.encodeMessage(items);
+        context.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
+                .putString(KEY_ITEMS, pref)
+                .apply();
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit()
+                .putString("cached_ndef", msg == null ? "" : Converter.bytesToHex(msg))
+                .apply();
+        Intent intent = new Intent(context, HceSimulationService.class);
+        intent.putExtra("reload_items", true);
+        context.startService(intent);
+    }
+
+    public static void clearItems(Context context) {
+        context.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
+                .putString(KEY_ITEMS, "")
+                .remove(KEY_WRITTEN_AT)
+                .apply();
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit()
+                .putString("cached_ndef", "")
+                .apply();
+        Intent intent = new Intent(context, HceSimulationService.class);
+        intent.putExtra("reload_items", true);
+        context.startService(intent);
+    }
+
+    public static List<NdefItem> getItems(Context context) {
+        return NdefCodec.prefToItems(
+                context.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(KEY_ITEMS, ""));
+    }
+
+    public static long getWrittenAt(Context context) {
+        return context.getSharedPreferences(PREF, Context.MODE_PRIVATE).getLong(KEY_WRITTEN_AT, 0);
+    }
+
+    public static byte[] buildNdefBytes(List<NdefItem> items) {
+        return (items == null || items.isEmpty()) ? new byte[0] : NdefCodec.encodeMessage(items);
+    }
+
+    public static String getApduScript(Context context) {
+        return context.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(KEY_APDU_SCRIPT, "");
+    }
+
+    public static void setApduScript(Context context, String script) {
+        context.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
+                .putString(KEY_APDU_SCRIPT, script == null ? "" : script)
+                .apply();
+        Intent intent = new Intent(context, HceApduService.class);
+        context.startService(intent);
+    }
+
+    public static String getCustomAid(Context context) {
+        return context.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(KEY_AID, "");
+    }
+
+    public static void setCustomAid(Context context, String aidHex) {
+        context.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
+                .putString(KEY_AID, aidHex == null ? "" : aidHex)
+                .apply();
+    }
+
+    /** 把 sim_items 的記錄組成 NDEF 檔（沒有的話保留原本 cached/profile 的內容） */
+    private void reloadItemsFromPrefs() {
+        String items = getSharedPreferences(PREF, MODE_PRIVATE).getString(KEY_ITEMS, "");
+        if (items != null && !items.isEmpty()) {
+            List<NdefItem> list = NdefCodec.prefToItems(items);
+            if (!list.isEmpty()) {
+                ndefMessage = NdefCodec.encodeMessage(list);
+                return;
+            }
+        }
+        loadNdefMessage();
+        loadActiveProfile();
     }
 }

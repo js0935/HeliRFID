@@ -73,8 +73,9 @@ public class AuthMapActivity extends AppCompatActivity {
             txtResult.setText("此卡片不是 MIFARE Classic");
             return;
         }
-        final List<String> dict = KeyDictionary.builtin();
-        txtResult.setText("掃描中…（內建字典 " + dict.size() + " 把）");
+        final List<String> dict = new java.util.ArrayList<>(KeyManager.loadKnownKeys(this));
+        dict.addAll(KeyDictionary.builtin());
+        txtResult.setText("掃描中…（字典 " + dict.size() + " 把）");
         new Thread(() -> {
             final KeyTester.Result r = KeyTester.test(tag, dict,
                     msg -> runOnUiThread(() -> txtResult.setText("掃描中：" + msg)));
@@ -87,7 +88,7 @@ public class AuthMapActivity extends AppCompatActivity {
         sb.append("驗證地圖 · UID ").append(r.uid).append("\n");
         sb.append("扇區 ").append(r.sectorCount).append(" · block ").append(r.blockCount)
                 .append(" · 找到 ").append(r.found.size()).append("/").append(r.sectorCount).append("\n");
-        sb.append("（內建字典 ").append(KeyDictionary.builtin().size()).append(" 把 · 試 ")
+        sb.append("（內建＋常見金鑰字典 · 試 ")
                 .append(r.triedKeys).append(" 次 · ").append(r.elapsedMs).append(" ms）\n\n");
 
         String[] keyA = new String[r.sectorCount];

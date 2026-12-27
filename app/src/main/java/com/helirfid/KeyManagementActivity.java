@@ -177,7 +177,8 @@ public class KeyManagementActivity extends BaseNfcActivity {
     }
 
     private void runDictTest(final Tag tag) {
-        final List<String> dict = new ArrayList<>(KeyDictionary.builtin());
+        final List<String> dict = new ArrayList<>(KeyManager.loadKnownKeys(this));
+        dict.addAll(KeyDictionary.builtin());
         // M1T auto_keys：<uid小寫>.key.mfd
         List<String> auto = KeyManager.loadAutoKeys(this, NfcUid.hex(tag.getId()));
         dict.addAll(auto);

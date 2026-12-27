@@ -30,6 +30,11 @@ public class HceActivity extends BaseNfcActivity {
     private Button btnSave, btnStartSim, btnStopSim, btnDelete;
     private ListView listSavedCards;
 
+    // ── 方向 B：自訂 AID / APDU 腳本 ────────────────────
+    private EditText editHceAid, editHceApduScript;
+    private Button btnHceApduSave;
+    private TextView txtHceApduStatus;
+
     private String lastScannedUid = "";
     private String lastScannedAtqa = "";
     private String lastScannedSak = "";
@@ -80,6 +85,56 @@ public class HceActivity extends BaseNfcActivity {
         });
 
         loadActiveSimState();
+
+        // ── 自訂 AID / APDU 腳本（方向 B）──
+        editHceAid = findViewById(R.id.editHceAid);
+        editHceApduScript = findViewById(R.id.editHceApduScript);
+        btnHceApduSave = findViewById(R.id.btnHceApduSave);
+        txtHceApduStatus = findViewById(R.id.txtHceApduStatus);
+        editHceAid.setText(HceSimulationService.getCustomAid(this));
+        editHceApduScript.setText(HceSimulationService.getApduScript(this));
+        ApduScript parsed = ApduScript.parse(HceSimulationService.getApduScript(this));
+        txtHceApduStatus.setText(parsed.size() == 0 ? "尚未儲存 APDU 腳本（預設 AID " + HceApduService.DEFAULT_AID + "）"
+                : "已儲存 " + parsed.size() + " 條規則");
+        btnHceApduSave.setOnClickListener(v -> saveApduScript());
+    }
+
+    /** 儲存 APDU 腳本 + 自訂 AID；AID 有改就嘗試動態註冊（失敗提示只能用預設 AID） */
+    private void saveApduScript() {
+        String aid = editHceAid.getText().toString().replaceAll("[^0-9A-Fa-f]", "").toUpperCase(java.util.Locale.US);
+        String script = editHceApduScript.getText().toString();
+        ApduScript parsed = ApduScript.parse(script);
+        HceSimulationService.setCustomAid(this, aid);
+        HceSimulationService.setApduScript(this, script);
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("APDU 腳本已儲存：").append(parsed.size()).append(" 條規則");
+        if (!aid.isEmpty() && aid.length() % 2 == 0) {
+            boolean reg = registerAid(aid);
+            sb.append(" · AID ").append(aid)
+                    .append(reg ? " 已註冊" : "（動態註冊失敗，只能用預設 AID " + HceApduService.DEFAULT_AID + "）");
+        } else if (aid.isEmpty()) {
+            sb.append(" · 使用預設 AID ").append(HceApduService.DEFAULT_AID);
+        } else {
+            sb.append(" · AID 格式錯誤（需偶數個 hex）");
+        }
+        txtHceApduStatus.setText(sb.toString());
+        Toast.makeText(this, "已儲存 APDU 腳本", Toast.LENGTH_SHORT).show();
+    }
+
+    /** 動態註冊自訂 AID（API 21+，category=other） */
+    private boolean registerAid(String aidHex) {
+        try {
+            NfcAdapter adapter = NfcAdapter.getDefaultAdapter(this);
+            if (adapter == null) return false;
+            android.nfc.cardemulation.CardEmulation ce = android.nfc.cardemulation.CardEmulation.getInstance(adapter);
+            android.content.ComponentName cn = new android.content.ComponentName(this, HceApduService.class);
+            java.util.List<String> aids = new java.util.ArrayList<>();
+            aids.add(aidHex);
+            return ce.registerAidsForService(cn, "other", aids);
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private void deleteSelectedCard() {

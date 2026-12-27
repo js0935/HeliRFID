@@ -20,10 +20,10 @@ public class KeyDictionaryTest {
         assertTrue(keys.contains("D3F7D3F7D3F7"));
         // 去重
         assertEquals(keys.size(), new java.util.HashSet<>(keys).size());
-        // 大多數是 12 碼 hex（內建表有一筆 8 碼的 48454C49 舊資料，允許存在但不應超過 1 筆）
+        // 全部必須是 12 碼 hex（舊資料的 8 碼 "48454C49" 已移除）
         int bad = 0;
         for (String k : keys) if (k.length() != 12) bad++;
-        assertTrue("非 12 碼的 key 應 <= 1，實際 " + bad, bad <= 1);
+        assertEquals("非 12 碼的 key 應為 0，實際 " + bad, 0, bad);
     }
 
     @Test
@@ -101,6 +101,19 @@ public class KeyDictionaryTest {
         assertFalse(KeyDictionary.matchesAutoKeyName("a0b1c2d3.key.mfd", null));
         assertFalse(KeyDictionary.matchesAutoKeyName(null, "A0B1C2D3"));
         assertFalse(KeyDictionary.matchesAutoKeyName("a0b1c2d3.key.mfd", ""));
+    }
+
+    @Test
+    public void knownKeysResource() throws Exception {
+        java.io.File f = new java.io.File("src/main/res/raw/keys_known.txt");
+        assertTrue("找不到 keys_known.txt", f.isFile());
+        String text = new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8");
+        List<String> keys = KeyDictionary.parseKeysText(text);
+        assertTrue("常見金鑰應 >= 500 把，實際 " + keys.size(), keys.size() >= 500);
+        assertEquals(keys.size(), new java.util.HashSet<>(keys).size());
+        for (String k : keys) assertEquals("key 需為 12 碼 hex：" + k, 12, k.length());
+        assertTrue(keys.contains("FFFFFFFFFFFF"));
+        assertTrue(keys.contains("A0A1A2A3A4A5"));
     }
 
     private static void put(byte[] dst, int off, String hex) {

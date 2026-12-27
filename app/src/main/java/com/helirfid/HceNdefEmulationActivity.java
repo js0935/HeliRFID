@@ -7,20 +7,37 @@ import android.nfc.NfcAdapter;
 import android.nfc.Tag;
 import android.nfc.tech.Ndef;
 import android.os.Bundle;
+import android.view.Gravity;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.RadioGroup;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * NDEF HCE 模擬（方向 B）：
+ * - 多筆 NDEF 記錄（文字／網址／電話／簡訊），可新增／刪除／上下調整順序
+ * - 套用 → HceSimulationService.applyItems()（HCE NDEF Type 4，AID D2760000850101）
+ * - 外部寫入（0xD6 UPDATE BINARY）→ service 解析回記錄清單並記時間，回到此頁會顯示「已被外部寫入」
+ */
 public class HceNdefEmulationActivity extends BaseNfcActivity {
 
     EditText editText, editUrl, editPhone, editSmsNumber, editSmsText;
     RadioGroup radioType;
     CheckBox chkEnabled;
-    Button btnStart, btnStop, btnClear, btnReadTag;
-    TextView txtStatus;
+    Button btnStart, btnStop, btnClear, btnReadTag, btnAddRecord;
+    TextView txtStatus, txtWritten;
+    LinearLayout recordsBox;
+
+    private final List<NdefItem> items = new ArrayList<>();
+    private long lastWrittenSeen = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -38,12 +55,24 @@ public class HceNdefEmulationActivity extends BaseNfcActivity {
         btnStop = findViewById(R.id.btnHceNdefStop);
         btnClear = findViewById(R.id.btnHceNdefClear);
         btnReadTag = findViewById(R.id.btnHceNdefReadTag);
+        btnAddRecord = findViewById(R.id.btnHceNdefAddRecord);
         txtStatus = findViewById(R.id.txtHceNdefStatus);
+        txtWritten = findViewById(R.id.txtHceNdefWritten);
+        recordsBox = findViewById(R.id.hceNdefRecords);
 
-        boolean isActive = HceSimulationService.isCustomNdefActive(this);
+        boolean isActive = HceSimulationService.isCustomNdefActive(this)
+                || !HceSimulationService.getItems(this).isEmpty();
         chkEnabled.setChecked(isActive);
         updateStatus(isActive);
         restoreSavedNdefData();
+
+        items.clear();
+        items.addAll(HceSimulationService.getItems(this));
+        lastWrittenSeen = HceSimulationService.getWrittenAt(this);
+        renderRecords();
+        refreshWritten();
+
+        btnAddRecord.setOnClickListener(v -> addRecord());
 
         btnStart.setOnClickListener(v -> startEmulation());
         btnStop.setOnClickListener(v -> stopEmulation());
@@ -53,12 +82,133 @@ public class HceNdefEmulationActivity extends BaseNfcActivity {
             editPhone.setText("");
             editSmsNumber.setText("");
             editSmsText.setText("");
-            txtStatus.setText("已清除");
+            items.clear();
+            HceSimulationService.clearItems(this);
+            renderRecords();
+            txtStatus.setText("已清除模擬內容");
         });
 
         btnReadTag.setOnClickListener(v ->
                 txtStatus.setText("請將 NDEF 標籤靠近手機以讀取內容"));
     }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        long w = HceSimulationService.getWrittenAt(this);
+        if (w > lastWrittenSeen) {
+            lastWrittenSeen = w;
+            items.clear();
+            items.addAll(HceSimulationService.getItems(this));
+            renderRecords();
+            txtStatus.setText("已被外部寫入（" + fmtTime(w) + "）→ 已更新記錄清單");
+        }
+        refreshWritten();
+    }
+
+    private static String fmtTime(long t) {
+        if (t <= 0) return "-";
+        return new java.text.SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(new java.util.Date(t));
+    }
+
+    private void refreshWritten() {
+        long w = HceSimulationService.getWrittenAt(this);
+        byte[] ndef = HceSimulationService.buildNdefBytes(items);
+        txtWritten.setText("目前 " + items.size() + " 筆（NDEF " + ndef.length + " bytes）"
+                + (w > 0 ? " · 外部寫入：" + fmtTime(w) : " · 外部寫入：尚未偵測到"));
+    }
+
+    // ── 多筆記錄 ────────────────────────────────────────
+
+    /** 依上方類型＋欄位組出一筆 NdefItem（失敗回 null 並 Toast） */
+    private NdefItem readInput() {
+        int selected = radioType.getCheckedRadioButtonId();
+        if (selected == R.id.radioHceNdefText) {
+            String text = editText.getText().toString().trim();
+            if (text.isEmpty()) { Toast.makeText(this, "請輸入文字", Toast.LENGTH_SHORT).show(); return null; }
+            return new NdefItem(NdefItem.TYPE_TEXT, text);
+        } else if (selected == R.id.radioHceNdefUrl) {
+            String url = editUrl.getText().toString().trim();
+            if (url.isEmpty()) { Toast.makeText(this, "請輸入網址", Toast.LENGTH_SHORT).show(); return null; }
+            if (!url.startsWith("http") && !url.contains("://")) url = "https://" + url;
+            return new NdefItem(NdefItem.TYPE_URL, url);
+        } else if (selected == R.id.radioHceNdefPhone) {
+            String phone = editPhone.getText().toString().trim();
+            if (phone.isEmpty()) { Toast.makeText(this, "請輸入電話號碼", Toast.LENGTH_SHORT).show(); return null; }
+            return new NdefItem(NdefItem.TYPE_PHONE, phone);
+        } else if (selected == R.id.radioHceNdefSms) {
+            String number = editSmsNumber.getText().toString().trim();
+            String body = editSmsText.getText().toString().trim();
+            if (number.isEmpty()) { Toast.makeText(this, "請輸入號碼", Toast.LENGTH_SHORT).show(); return null; }
+            return new NdefItem(NdefItem.TYPE_SMS, number + "|" + body);
+        }
+        return null;
+    }
+
+    private void addRecord() {
+        NdefItem it = readInput();
+        if (it == null) return;
+        items.add(it);
+        renderRecords();
+        refreshWritten();
+    }
+
+    private void renderRecords() {
+        recordsBox.removeAllViews();
+        if (items.isEmpty()) {
+            TextView tv = new TextView(this);
+            tv.setText("（尚無記錄，按「啟動模擬」會直接用上方欄位建立 1 筆）");
+            tv.setTextColor(0xFFA0A0A0);
+            tv.setTextSize(12);
+            recordsBox.addView(tv);
+            return;
+        }
+        for (int i = 0; i < items.size(); i++) {
+            final int idx = i;
+            NdefItem it = items.get(i);
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+
+            TextView tv = new TextView(this);
+            tv.setText((i + 1) + ". " + it.typeName() + "：" + it.value);
+            tv.setTextColor(0xFFFFFFFF);
+            tv.setTextSize(13);
+            tv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            row.addView(tv);
+
+            row.addView(smallBtn("↑", v -> move(idx, -1)));
+            row.addView(smallBtn("↓", v -> move(idx, 1)));
+            row.addView(smallBtn("✕", v -> {
+                items.remove(idx);
+                renderRecords();
+                refreshWritten();
+            }));
+            recordsBox.addView(row);
+        }
+    }
+
+    private Button smallBtn(String label, android.view.View.OnClickListener l) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setMinimumWidth(0);
+        b.setPadding(8, 0, 8, 0);
+        b.setTextColor(0xFFFFFFFF);
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    private void move(int idx, int delta) {
+        int to = idx + delta;
+        if (to < 0 || to >= items.size()) return;
+        NdefItem tmp = items.get(idx);
+        items.set(idx, items.get(to));
+        items.set(to, tmp);
+        renderRecords();
+        refreshWritten();
+    }
+
+    // ── 讀標籤 ──────────────────────────────────────────
 
     @Override
     protected void onNewIntent(Intent intent) {
@@ -83,28 +233,33 @@ public class HceNdefEmulationActivity extends BaseNfcActivity {
             }
 
             StringBuilder sb = new StringBuilder("=== 標籤 NDEF 內容 ===\n");
-            for (NdefRecord record : msg.getRecords()) {
-                byte[] payload = record.getPayload();
-                String type = new String(record.getType(), java.nio.charset.StandardCharsets.US_ASCII);
-                if (record.getTnf() == NdefRecord.TNF_WELL_KNOWN && "T".equals(type)) {
-                    String text = new String(payload, java.nio.charset.StandardCharsets.UTF_8);
-                    if (payload.length > 3) text = new String(payload, 3, payload.length - 3, java.nio.charset.StandardCharsets.UTF_8);
-                    sb.append("文字: ").append(text).append("\n");
-                    editText.setText(text);
-                    radioType.check(R.id.radioHceNdefText);
-                } else if (record.getTnf() == NdefRecord.TNF_WELL_KNOWN && "U".equals(type)) {
-                    String url = new String(payload, java.nio.charset.StandardCharsets.UTF_8);
-                    sb.append("網址: ").append(url).append("\n");
-                    editUrl.setText(url);
+            List<NdefItem> read = NdefCodec.decodeMessage(msg.toByteArray());
+            for (NdefItem it : read) {
+                sb.append(it.typeName()).append(": ").append(it.value).append("\n");
+                items.add(it);
+            }
+            // 仍保留舊行為：把第一筆填進編輯欄位
+            if (!read.isEmpty()) {
+                NdefItem first = read.get(0);
+                if (first.type == NdefItem.TYPE_URL) {
+                    editUrl.setText(first.value);
                     radioType.check(R.id.radioHceNdefUrl);
+                } else if (first.type == NdefItem.TYPE_PHONE) {
+                    editPhone.setText(first.value);
+                    radioType.check(R.id.radioHceNdefPhone);
+                } else if (first.type == NdefItem.TYPE_SMS) {
+                    String[] p = first.value.split("\\|", 2);
+                    editSmsNumber.setText(p.length > 0 ? p[0] : "");
+                    editSmsText.setText(p.length > 1 ? p[1] : "");
+                    radioType.check(R.id.radioHceNdefSms);
                 } else {
-                    String content = new String(payload, java.nio.charset.StandardCharsets.UTF_8);
-                    sb.append(type).append(": ").append(content).append("\n");
-                    editText.setText(content);
+                    editText.setText(first.value);
                     radioType.check(R.id.radioHceNdefText);
                 }
             }
-            sb.append("\n已自動填入編輯欄位，可按「啟動模擬」儲存");
+            renderRecords();
+            refreshWritten();
+            sb.append("\n已加入記錄清單（共 ").append(items.size()).append(" 筆），可按「啟動模擬」套用");
             txtStatus.setText(sb.toString());
             vibrate();
         } catch (Exception e) {
@@ -146,47 +301,39 @@ public class HceNdefEmulationActivity extends BaseNfcActivity {
     }
 
     private void startEmulation() {
-        int selected = radioType.getCheckedRadioButtonId();
-        int ndefType;
-        String ndefData;
-
         try {
-            if (selected == R.id.radioHceNdefText) {
-                String text = editText.getText().toString().trim();
-                if (text.isEmpty()) { Toast.makeText(this, "請輸入文字", Toast.LENGTH_SHORT).show(); return; }
-                ndefType = HceSimulationService.NDEF_TYPE_TEXT;
-                ndefData = text;
-            } else if (selected == R.id.radioHceNdefUrl) {
-                String url = editUrl.getText().toString().trim();
-                if (url.isEmpty()) { Toast.makeText(this, "請輸入網址", Toast.LENGTH_SHORT).show(); return; }
-                if (!url.startsWith("http")) url = "https://" + url;
-                ndefType = HceSimulationService.NDEF_TYPE_URL;
-                ndefData = url;
-            } else if (selected == R.id.radioHceNdefPhone) {
-                String phone = editPhone.getText().toString().trim();
-                if (phone.isEmpty()) { Toast.makeText(this, "請輸入電話號碼", Toast.LENGTH_SHORT).show(); return; }
-                ndefType = HceSimulationService.NDEF_TYPE_PHONE;
-                ndefData = phone;
-            } else if (selected == R.id.radioHceNdefSms) {
-                String number = editSmsNumber.getText().toString().trim();
-                String smsBody = editSmsText.getText().toString().trim();
-                if (number.isEmpty()) { Toast.makeText(this, "請輸入號碼", Toast.LENGTH_SHORT).show(); return; }
-                ndefType = HceSimulationService.NDEF_TYPE_SMS;
-                ndefData = number + "|" + smsBody;
-            } else {
-                return;
+            if (items.isEmpty()) {
+                // 沒有記錄清單 → 直接用上方欄位建 1 筆
+                NdefItem it = readInput();
+                if (it == null) return;
+                items.add(it);
             }
+            HceSimulationService.applyItems(this, items);
+            // 相容舊版單筆設定（舊欄位仍會存一份）
+            NdefItem first = items.get(0);
+            HceSimulationService.setCustomNdefData(this, toLegacyType(first.type), first.value);
 
-            HceSimulationService.setCustomNdefData(this, ndefType, ndefData);
             chkEnabled.setChecked(true);
+            renderRecords();
+            refreshWritten();
             updateStatus(true);
-            Toast.makeText(this, "NDEF HCE 模擬已啟動", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "NDEF HCE 模擬已啟動（" + items.size() + " 筆）", Toast.LENGTH_SHORT).show();
         } catch (Exception e) {
             Toast.makeText(this, "啟動失敗: " + e.getMessage(), Toast.LENGTH_SHORT).show();
         }
     }
 
+    private static int toLegacyType(int itemType) {
+        switch (itemType) {
+            case NdefItem.TYPE_URL: return HceSimulationService.NDEF_TYPE_URL;
+            case NdefItem.TYPE_PHONE: return HceSimulationService.NDEF_TYPE_PHONE;
+            case NdefItem.TYPE_SMS: return HceSimulationService.NDEF_TYPE_SMS;
+            default: return HceSimulationService.NDEF_TYPE_TEXT;
+        }
+    }
+
     private void stopEmulation() {
+        HceSimulationService.clearItems(this);
         HceSimulationService.clearCustomNdef(this);
         chkEnabled.setChecked(false);
         updateStatus(false);
@@ -194,6 +341,7 @@ public class HceNdefEmulationActivity extends BaseNfcActivity {
     }
 
     private void updateStatus(boolean enabled) {
-        txtStatus.setText(enabled ? "NDEF HCE 模擬中\n請用其他手機靠近本機背面讀取" : "模擬已停止");
+        txtStatus.setText(enabled ? "NDEF HCE 模擬中（" + items.size() + " 筆）\n請用其他手機靠近本機背面讀取"
+                : "模擬已停止");
     }
 }
