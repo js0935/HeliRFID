@@ -14,6 +14,24 @@
 
 ## 📅 版本歷史
 
+### [5.1.0] - 2026-12-28 - 卡片模擬擴充（多筆 NDEF / HCE 寫入 / 自訂 APDU）
+
+#### 新增
+
+- **多筆 NDEF 記錄**：`NdefItem` + `NdefCodec`（文字 TNF_WELL_KNOWN + RTD_TEXT 含語言碼、網址／電話／簡訊用 RTD_URI 前綴表）；`SimFragment` 可新增／刪除／上下調整順序，存 SharedPreferences（`sim_items`）
+- **HCE 外部寫入**：`HceNdefService` 處理 `0xD6` UPDATE BINARY，把寫入的 NDEF 解析回記錄清單並存回（`sim_written_at` 記錄時間，SimFragment 顯示「已被外部寫入」）
+- **自訂 AID / APDU 腳本**：`ApduScript`（每行 `前綴hex=回應hex`，最長前綴優先、未命中回 `6D00`）＋ `HceApduService`（`apduservice_custom.xml`，預設 AID `A0000002471001`）；SimFragment 可儲存 AID 與腳本，並嘗試 `CardEmulation.registerAidsForService()` 動態註冊
+- **測試**：`NdefCodecTest`（10）、`ApduScriptTest`（7）→ 合計 55 tests
+
+#### 修正
+
+- 文字 NDEF payload 多寫了一個語言長度 byte（status byte 已含語言長度）
+- `NdefCodec.decodeMessage` 把第二筆記錄誤判為結束（移除錯誤的 MB 檢查）
+- `prefToItems` 未略過空值行（`123\t` 會被當成記錄）
+- `ApduScript` 無法解析空回應（`00A4=`）
+
+---
+
 ### [5.0.0] - 2026-12-28 - v5 大改版（只做三件事）
 
 #### 新增

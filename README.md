@@ -6,7 +6,7 @@
 
 大改版：只留下三件事 —— **讀卡號**、**金鑰（字典 / nested / darkside / 離線樣本）**、**卡片模擬（HCE NDEF）**
 
-[![Version](https://img.shields.io/badge/version-v5.0.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
+[![Version](https://img.shields.io/badge/version-v5.1.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Android](https://img.shields.io/badge/android-6.0%2B-green.svg)](https://developer.android.com/)
 
@@ -38,10 +38,32 @@
 | Dump 檢視／編輯 | `DumpView`：block hex/ascii、value block 解碼、sector trailer（keyA / access bits C1C2C3 + 補數檢查 / GPB / keyB）、權限文字（MF1S50 Table 7/8）；可編輯 block 寫回 profile |
 | 匯出 | `.mfd` dump、`.keys` 金鑰檔（資料來自 profile） |
 
-### 3. 卡片模擬（`SimFragment` / `HceNdefService`）
+### 3. 卡片模擬（`SimFragment` / `HceNdefService` / `HceApduService`）
 
-- HCE NDEF Type 4 Tag（AID `D2760000850101`）：文字／網址／電話／簡訊
-- 可套用／清除模擬內容（寫入 SharedPreferences + 通知 service reload）
+**NDEF（多筆記錄）**
+- 可新增／編輯／刪除多筆記錄，類型：文字 / 網址 / 電話 / 簡訊；列表可調順序（↑ ↓）
+- 打包成單一 `NdefMessage`：文字用 `TNF_WELL_KNOWN + RTD_TEXT`（含語言碼 `zh`）、網址／電話／簡訊用 `RTD_URI`（前綴表：`https://`=0x04、`tel:`=0x05，簡訊用 0x00 + `sms:`）
+- 存進 SharedPreferences（`sim_items`），重開 App 保留
+- HCE AID：`D2760000850101`（NDEF Type 4 Tag）
+
+**HCE 寫入（0xD6 UPDATE BINARY）**
+- 外部讀卡機寫入的 NDEF → `NdefCodec.decodeMessage()` 解析回記錄清單 → 存回 `sim_items`
+- 記錄 `sim_written_at`；`SimFragment` 回到前景時偵測到就更新清單並顯示「已被外部寫入（HH:mm:ss）」
+- 維持 Type 4 Tag 結構：CC 檔 `E103`（14 bytes）、NDEF 檔 `E104`（2 bytes 長度 + NDEF）
+
+**自訂 AID / APDU 腳本**
+- 腳本格式（每行一條，`#` 開頭為註解）：
+
+```
+# 指令前綴hex=回應hex
+00A4040007A0000002471001=6F0A9000
+00A40400=9000
+00CA9F7F=9F7F029000
+```
+
+- 比對規則：**最長前綴優先**；沒命中回 `6D00`
+- 預設靜態 AID：`A0000002471001`（`apduservice_custom.xml`）
+- 在「自訂 AID」欄位輸入其他 AID（hex）按儲存 → 嘗試用 `CardEmulation.registerAidsForService()` 動態註冊（category `other`）；失敗會提示只能用預設 AID
 
 ---
 
@@ -53,6 +75,8 @@
 | **Darkside 的 chosen Nr / NACK** | 需要送 chosen Nr 並讀 4-bit NACK；Android 無法控制 → 通常回 `RAW_UNSUPPORTED`。已提供 `DarksideSample` 離線樣本重播（外部工具抓樣本 → App 還原） |
 | **無法模擬 MIFARE Classic UID** | Android HCE 只支援 NDEF Type 4 / ISO 7816-4 APDU；要模擬 Classic UID 需外接 PN532（`nfc-emulate-uid`）或改機 |
 | **EV1 卡片** | PRNG 已修正（`validatePrngNonce` 為 false）→ nested / darkside 皆不適用（需 hardnested） |
+| **HCE 自訂 AID** | 只能回應「已註冊的 AID」；動態註冊（`registerAidsForService`）在部分裝置／ROM 可能失敗，此時只能用預設 AID `A0000002471001` |
+| **HCE 寫入** | 需要讀卡機（reader）主動送 `00 D6` UPDATE BINARY；手機彼此之間不一定能觸發 |
 
 ---
 
@@ -108,6 +132,8 @@ keytool -genkeypair -v -keystore keystore/helirfid-release.jks -alias helirfid \
 | `ProfileStoreTest` | `CardProfile` JSON round-trip、Base64、`ProfileStore` save/load/list/delete、壞檔 |
 | `ProfileArchiveTest` | 整庫 zip 匯出/匯入 round-trip、同名覆蓋、壞 zip / 壞 JSON、zip-slip |
 | `DumpViewTest` | block hex/ascii、value block、access bits（FF 07 80 / 7F 07 88 / 補數異常）、權限表、sector 版面 |
+| `NdefCodecTest` | NDEF 多筆記錄編碼／解碼（TNF、語言碼、URI 前綴表）、prefs 字串 round-trip |
+| `ApduScriptTest` | APDU 腳本解析、最長前綴比對、未命中 null、hex 工具 |
 
 ---
 
@@ -133,7 +159,11 @@ app/src/main/java/com/helirfid/
   ProfileStore.java        profile 存取（filesDir/profiles）
   ProfileArchive.java      整庫 zip 匯出／匯入
   MiniJson.java            極簡 JSON
-  HceNdefService.java      HCE NDEF Type 4
+  HceNdefService.java      HCE NDEF Type 4（多筆記錄 + 外部寫入解析）
+  HceApduService.java      HCE 自訂 AID / APDU 腳本回應
+  NdefItem.java            NDEF 單筆記錄
+  NdefCodec.java           NDEF 編碼／解碼（TNF、語言碼、URI 前綴表）
+  ApduScript.java          APDU 腳本解析與最長前綴比對
 app/src/test/java/com/helirfid/   JUnit 測試
 V5_PLAN.md                 改版規劃
 ```
