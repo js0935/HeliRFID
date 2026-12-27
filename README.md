@@ -250,6 +250,31 @@ keyPassword=***
 
 ---
 
+## 測試
+
+**真機驗收清單**（每項可勾選、預期結果、已知限制）：**[docs/TESTING.md](docs/TESTING.md)**
+
+```bash
+export JAVA_HOME=<JDK 17>
+./gradlew test     # 87 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample
+                   #   KeyDictionary / KeyTester / NdefCodec / ApduScript / ProfileStore / ProfileArchive）
+```
+
+| 測試類別 | 內容 |
+|---|---|
+| `Crapto1Test`（9） | Crypto1 / LFSR recovery 32·64 / rollback（C 版向量比對） |
+| `DarksideAttackTest`（9） | DarksideCore 候選與金鑰推導、DarksideSample parse/serialize、attackOffline |
+| `HardnestedCoreTest`（16） | hardnested 核心（C 版向量）：keystream、候選數、parity 過濾、候選→key、多樣本交集 |
+| `HardnestedSampleTest`（14） | 樣本 parse/serialize round-trip、壞輸入、統計 |
+| `KeyDictionaryTest`（7） | 內建字典、MCT `.keys`、M1T `.mfd`（1K/4K）、auto_keys 檔名規則、`res/raw/keys_known.txt` |
+| `KeyTesterTest`（3） | 進度文字、舊 `KEY_ENTRIES` 表完整性 |
+| `NdefCodecTest`（10） | NDEF 多筆編解碼（TNF、語言碼、URI 前綴表）、prefs 往返 |
+| `ApduScriptTest`（7） | APDU 腳本解析、最長前綴、未命中 null、hex 工具 |
+| `ProfileStoreTest`（6） | `CardProfile` JSON round-trip、`ProfileStore` save/load/list/delete、備份槽 |
+| `ProfileArchiveTest`（6） | 整庫 zip 匯出/匯入 round-trip、同名覆蓋、壞 zip、zip-slip |
+
+---
+
 ## 常見問題
 
 **Q: 應用程式免費嗎？**

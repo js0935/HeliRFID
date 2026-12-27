@@ -1,0 +1,283 @@
+# HeliRFID v4.5.0 真機測試清單（QA）
+
+本文件是 **真機驗收** 清單：照順序打勾即可。單元測試（`./gradlew test`，87 tests）覆蓋純邏輯，
+這裡只列 **需要實機／實卡／讀卡器** 的項目。
+
+版本：v4.5.0（`versionCode 14`），分支 `master`
+
+---
+
+## 0. 環境與前置
+
+### 0.1 裝置
+
+- [ ] Android 手機（minSdk 23 / Android 6.0 以上），**NFC 已開啟**
+- [ ] 已安裝 `app-release.apk`（或 `app-debug.apk`），App 可正常開啟
+- [ ] 第二台手機（Android，NFC 開）＋ **NFC Tools**（或同類 NDEF 讀寫 App），用來驗證 HCE NDEF 與外部寫入
+- [ ] 選填：USB 讀卡器（ACR122U / PN532）＋ `nfcpy` / `libnfc`，驗證自訂 APDU 腳本與 0xD6 寫入
+
+### 0.2 測試卡
+
+| 卡片 | 必要 | 用途 |
+|---|---|---|
+| MIFARE Classic 1K（已知 Key A，例出廠 `FFFFFFFFFFFF`） | **必要** | 主頁掃卡、字典測試、nested、驗證地圖、寫入、Memory Dump |
+| MIFARE Classic 1K（改過 key，至少一把已知） | 選填 | nested 推其他扇區 |
+| MIFARE Classic 4K | 選填 | 4K 版面（40 扇區） |
+| NTAG213 / Ultralight | 選填 | NDEF 讀寫、NTAG 工具 |
+
+> 寫入類測試請用「可以弄壞」的卡。
+
+### 0.3 建置確認（開發者）
+
+```bash
+export JAVA_HOME=<JDK 17>          # JDK 21 與 Gradle 8.0 不相容
+./gradlew test                     # 87 tests, 0 failures
+./gradlew assembleDebug
+./gradlew assembleRelease          # 需 keystore.properties
+```
+
+---
+
+## 1. 主頁（`MainActivity`）
+
+操作：開 App → 把卡靠近手機背面（NFC 天線位置）。
+
+### 1.1 掃卡與格式轉換
+
+- [ ] 貼卡後顯示 **UID**（4 bytes 卡 → 8 碼 hex，例 `A0B1C2D3`）
+- [ ] **8 碼 / 10 碼十進位** 都有值
+- [ ] **Wiegand 26**（4 bytes UID）／**Wiegand 34**（7 bytes UID）有值
+- [ ] 「**手動輸入 UID**」→ 輸入 `A0B1C2D3` → 按「轉換卡號」→ 各格式與掃卡一致
+- [ ] 「**複製風險分析**」→ 有結果文字（分析是否為常見 UID）
+- [ ] 「**測試金鑰**」（單扇區）→ 顯示找到的金鑰名稱／hex 或「無可用金鑰」
+- [ ] 「**跨磁區測試**」→ 逐扇區顯示 `S00: ✓ …` / `S00: ✗ 無可用金鑰`
+- [ ] 「**匯出 CSV**」→ 產生 CSV（含掃描紀錄）
+- [ ] 「**清除紀錄**」→ 歷史清單清空
+
+### 1.2 主頁入口
+
+- [ ] 「**Memory Dump**」→ 進 `MemoryDumpActivity`，可讀出扇區 dump（需已知金鑰）
+- [ ] 「**NFC 寫入**」→ 進 `WriteActivity`，可寫 block（需已知金鑰）
+- [ ] 「**進階標籤資訊**」→ 進 `TagInfoActivity`，顯示 UID/ATQA/SAK/技術/記憶體
+- [ ] 「**工具箱**」→ 進 `ToolsActivity`
+- [ ] 「**說明**」→ 進 `HelpActivity`
+
+### 1.3 已知限制
+
+| 現象 | 原因 |
+|---|---|
+| 只讀到 UID、金鑰測試全 ✗ | 卡不是 Classic（NTAG / DESFire / CPU 卡）或 key 不在字典 |
+| 7 bytes UID 卡沒有 Wiegand 26 | Wiegand 26 只支援 4 bytes UID |
+| 貼卡沒反應 | NFC 天線位置、卡太遠、其他 NFC App 佔用 |
+
+---
+
+## 2. 工具箱（`ToolsActivity`，5 類 28 個工具）
+
+操作：主頁 →「工具箱」。
+
+### 2.1 上方快速工具卡（不用進分類）
+
+- [ ] **Access Conditions 解碼**：輸入 `FF0780` → 顯示各 block 權限
+- [ ] **Value Block 解碼**：輸入 32 個 hex（例 value=1, addr=0 的 value block）→ 顯示 value / addr / 補數檢查
+- [ ] **Value Block 編碼**：輸入整數值 `1`、位址 `0` → 輸出 16 bytes hex
+- [ ] **BCC 計算器**：輸入 `04:12:34:56` → 顯示 BCC
+- [ ] **Hex + ASCII**：輸入 `48 65 6C 6C 6F` → 顯示 `Hello`
+
+### 2.2 分類按鈕（8 類 → 實際 5 類 28 個）
+
+- [ ] 工具箱下方顯示 5 個分類按鈕，每個標「名稱（數量）」＋說明，且總數為 **28**
+- [ ] 點分類 → 進 `ToolsCategoryActivity`，標題為「分類名（N）」，列出該分類工具按鈕
+- [ ] 每顆按鈕點下去能開對應畫面（標籤與舊版一致）
+
+| 分類 | 數量 | 內容 |
+|---|---|---|
+| 讀取／辨識 | 6 | 卡片指紋辨識、訊號強度偵測、NFC 輪詢模式、Reader Mode 快速掃描、UID 掃描日誌、標籤歷史記錄 |
+| Dump／分析 | 5 | Dump 編輯器、ASCII 檢視器、色彩高亮、Dump 匯出、Dump 比對 |
+| 金鑰／認證 | 9 | 金鑰檔案管理、進階金鑰檔案、金鑰恢復、驗證地圖、魔術卡、NTAG 密碼、NTAG 簽章、原廠檢查、標籤安全檢查 |
+| 模擬／HCE | 3 | HCE 標籤模擬、NDEF HCE 模擬、NFC Relay |
+| 除錯／進階 | 5 | NFC 流量監聽、APDU 命令控制台、Proxmark3 Trace、應用程式日誌、ACR122U |
+
+### 2.3 貼卡快速選單
+
+- [ ] 在工具箱頁貼卡 → 跳「偵測到 NFC 卡片 — 選擇工具」，共 **5 項**（標籤資訊／記憶體 Dump／卡片指紋辨識／NFC 流量監聽／金鑰檔案管理）
+- [ ] 點任一項 → 開對應 Activity 並帶入該 tag
+
+### 2.4 已知限制
+
+| 現象 | 原因 |
+|---|---|
+| 分類只有 5 個、不是舊版 9 個 | v4.4.0 起移除 5 個舊分類（50 個入口）、再隱藏 6 個生活化工具；Activity 都還在，只是不從工具箱進入 |
+| 部分工具打開是空畫面 | 需先貼卡或該工具需特定卡型（如 NTAG / DESFire） |
+
+---
+
+## 3. 金鑰（`KeyManagementActivity` / `AuthMapActivity` / `KeyRecoveryActivity`）
+
+進入方式：工具箱 → 金鑰／認證 → 金鑰檔案管理 / 驗證地圖 / 金鑰恢復。
+
+### 3.1 字典測試（`KeyManagementActivity`）
+
+- [ ] 按「**掃描卡片 · 字典測試（內建 80+ 金鑰）**」→ 狀態列顯示「請將 MIFARE Classic 卡片靠近手機…（內建 83 把…）」
+- [ ] 貼卡 → 顯示 `UID … · 16 扇區 / 64 block`、`找到 N/16 扇區 · 試 M 次 · X ms`，逐扇區 `S00 A=FFFFFFFFFFFF`
+- [ ] 結果下方出現「已存金鑰庫（UID，金鑰 N 把）」
+- [ ] 再貼同一張卡 → 先顯示「已從金鑰庫載入 N 把金鑰（UID …）」，再跑字典測試
+- [ ] 字典大小：預設 **常見金鑰 605 把（`res/raw/keys_known.txt`）＋ `KeyDictionary.builtin()` 83 把**，加上自訂與 auto_keys
+
+### 3.2 載入字典檔（MCT `.keys` / M1T `.mfd`）
+
+- [ ] 準備一個 MCT 格式 `.keys`（一行一把 12 碼 hex，可含 `#` 註解）→ 按「**載入 .keys / .mfd**」選它 → 顯示「已載入 .keys：N 把（新增 K，自訂共 M 把）」
+- [ ] 準備一個 1024 bytes（或 4096）`.mfd`（M1T dump）→ 載入 → 顯示「已載入 .mfd（1024 bytes）：32 把」（16 扇區 × keyA/keyB）
+- [ ] **M1T auto_keys**：把 `<uid小寫>.key.mfd` 放到 `Downloads/HeliRFID/auto_keys/`（或 `Downloads/auto_keys/`）→ 掃同 UID 卡 → 字典測試會多出「含 auto_keys N 把」
+- [ ] 載入壞檔（隨便文字）→ 不崩潰、顯示 0 把或錯誤訊息
+
+### 3.3 匯出 `.mfd` / `.keys`
+
+- [ ] 字典測試後按「**匯出 .mfd**」→ 顯示 `已匯出 dump_<uid>.mfd（1024 bytes）`＋路徑（`Downloads/HeliRFID/dumps/`）
+- [ ] 按「**匯出 .keys**」→ 顯示 `已匯出 keys_<uid>.keys（N 把）`
+- [ ] 用檔案管理器確認兩個檔案存在、`.keys` 一行一把 12 碼 hex
+
+### 3.4 金鑰庫（profile）
+
+- [ ] 按「**金鑰庫**」→ 列表每列 `UID · 1K/4K · 金鑰 N 把 · MM-dd HH:mm`
+- [ ] 點一筆 → 載入：顯示該卡各扇區 `S00 A=… B=…`，自訂字典數量增加（重複金鑰不重算）
+- [ ] 長按一筆 → 確認對話框 → 刪除後列表少一筆
+- [ ] 按「**匯出庫**」→ 產生 `helirfid-keylibrary.zip` 並跳出分享（FileProvider），內容含 `<uid>.json`
+- [ ] 按「**匯入庫**」→ 選該 zip → 顯示「金鑰庫匯入：N 張（目前共 M 張）」，同名覆蓋
+- [ ] 匯入含 `../` 路徑的惡意 zip → 被拒絕（zip-slip 防護），不寫出目錄外檔案
+- [ ] 金鑰庫檔案位置：`filesDir/profiles/<uid>.json`（`adb shell run-as com.helirfid ls files/profiles`）
+
+### 3.5 驗證地圖（`AuthMapActivity`）
+
+- [ ] 按「**掃描驗證 (靠近卡片)**」→ 顯示進度條＋「取消」鈕，狀態列 `掃描中：sector 3/16 · 已試 812 把金鑰 · 找到 1`
+- [ ] 貼卡 → 完成後逐扇區顯示 `S00 ✓ A=FFFFFFFFFFFF B=--------`／`S05 ✗ A=-------- B=-------- （未找到）`
+- [ ] 掃描中按「**取消**」→ 顯示「已取消（已驗證 N 個扇區，已試 M 把金鑰）」＋目前結果
+- [ ] 掃描中掃描鈕／清除鈕被 disable（不能重入）
+
+### 3.6 金鑰恢復（`KeyRecoveryActivity`）
+
+- [ ] 進入後狀態列顯示「內建 N 組字典金鑰 + 檔案金鑰，請掃描 MIFARE Classic 卡片」（N ≈ 161 + 605 + 檔案金鑰）
+- [ ] 貼卡 → 自動字典掃描：狀態列 `進度: x/16 sectors · 已試 N 把金鑰`、進度條推進、下方逐扇區結果
+- [ ] 掃描中「**取消**」→ 狀態列「已取消（已驗證 N）」
+- [ ] 掃描中 Nested／Darkside／hardnested 按鈕被 disable
+- [ ] **Nested 攻擊**：字典已找到 ≥1 扇區後按 → 逐扇區嘗試，成功時結果多一行 `Sector x 找到金鑰（Key A）：xxxxxxxxxxxx`；按取消 → 「已取消（已驗證 N）」
+- [ ] **Darkside 攻擊**：按 → 開始收集 nonce；若出現 `RAW_UNSUPPORTED`／`NOT_VULNERABLE` 屬正常（見 3.7）
+- [ ] **hardnested 樣本**：按 → 選一份樣本檔（格式見下）→ 狀態列顯示 uid / sector / 樣本數 / 不同 nt → 進度訊息「候選 N → parity 後 M → 交集 key K 把」→ 顯示 `key：xxxxxxxxxxxx`
+- [ ] 有貼卡時 hardnested 找到的 key 會顯示 `✓ 卡片驗證通過（Key A/B）` 或 `✗ 卡片驗證失敗`
+- [ ] hardnested 按取消 → 「已取消（已驗證 N）」
+- [ ] 找到的金鑰會自動寫入金鑰庫（回金鑰庫列表可見）
+
+**hardnested 樣本檔格式（KEY=VALUE）**
+
+```
+# HeliRFID hardnested sample v1
+uid=A0B1C2D3
+sector=1
+block=7
+auth=11223344:4BF5A913:A0
+auth=55667788:2F1588A3:F0
+source=PN532
+```
+
+- `auth=nt:ntEnc:par`：nt（4B）、ntEnc（4B）、par（1 byte；bit7..bit4 = nonce byte0..3 的 parity）
+- 至少 2 筆、不同 nt 才能收斂到唯一 key
+
+### 3.7 已知限制
+
+| 現象 | 原因 |
+|---|---|
+| nested 成功率低（約 1/16 級別） | Android NFC 無法控制 parity 位元；多試幾次或換卡 |
+| darkside 一直失敗／`RAW_UNSUPPORTED`／`NOT_VULNERABLE` | 無法送 chosen Nr／讀 4-bit NACK；需外接 PN532/ACR122U 抓樣本後離線解（hardnested 樣本） |
+| EV1 卡（PRNG 修正） | nested / darkside 皆不適用（需 hardnested 樣本） |
+| 4K 卡只找到部分扇區 | sector 32–39 為 16 block/扇區，字典需含對應 key |
+| auto_keys 沒生效 | 檔名需 `<uid小寫>.key.mfd`、放在 `Downloads/HeliRFID/auto_keys` 或 `Downloads/auto_keys`；`<uid>` 要與卡片 UID 相同 |
+
+---
+
+## 4. 卡片模擬（HCE）
+
+> 先確認：設定 → NFC → 預設 NFC 服務沒有把 HCE 攔走。
+
+### 4.1 多筆 NDEF（`HceNdefEmulationActivity`）
+
+- [ ] 工具箱 → 模擬／HCE → **NDEF HCE 模擬**
+- [ ] 選「純文字」輸入 `哈囉 HeliRFID` → 按「**新增記錄**」→ 列表出現 `1. 文字：哈囉 HeliRFID`
+- [ ] 再新增 網址 `https://example.com/a`、電話 `0912345678`、簡訊 `0912345678|你好` → 共 4 筆
+- [ ] 用 `↑` `↓` 調順序（第一筆不能上移、最後一筆不能下移）、`✕` 刪除
+- [ ] 按「**啟動模擬**」→ 狀態列「NDEF HCE 模擬已啟動（4 筆）」；下方顯示 `目前 4 筆（NDEF N bytes）· 外部寫入：尚未偵測到`
+- [ ] 另一台手機（NFC Tools）貼近 → 讀到 4 筆記錄且順序一致（文字／網址可點開、電話／簡訊可撥／發訊）
+- [ ] 按「**清除**」→ 列表清空、狀態列「已清除模擬內容」
+- [ ] 按「**從 NFC 標籤讀取 NDEF**」→ 貼實體 NDEF 標籤 → 讀到的記錄加入清單並填入編輯欄
+
+### 4.2 外部寫入（0xD6 UPDATE BINARY）
+
+- [ ] 模擬啟動中，用讀卡器／另一台手機的寫入功能寫入一筆新 NDEF（文字或網址）
+- [ ] 回到 App 模擬頁（切回前景）→ 狀態列「**已被外部寫入（MM-dd HH:mm:ss）→ 已更新記錄清單**」，列表變成剛剛寫入的內容
+- [ ] 再按「啟動模擬」→ 另一台讀取 → 讀到新內容
+- [ ] 用讀卡器（ACR122U / PN532）：`SELECT AID D2760000850101` → `READ BINARY E103`（CC）→ `READ BINARY E104`（NDEF）順序正確
+
+### 4.3 自訂 AID / APDU 腳本（`HceActivity`）
+
+- [ ] 工具箱 → 模擬／HCE → **HCE 標籤模擬** → 頁面下方「自訂 AID / APDU 腳本」
+- [ ] AID 欄輸入 `A0000002471001`（或留空用預設），腳本欄輸入：
+
+  ```
+  # 自訂 APDU 腳本
+  00A4040007A0000002471001=6F0A9000
+  00A40400=9000
+  00CA9F7F=9F7F029000
+  ```
+
+- [ ] 按「**儲存 APDU 腳本**」→ 狀態列「APDU 腳本已儲存：3 條規則 · AID A0000002471001 已註冊」（失敗則「動態註冊失敗，只能用預設 AID A0000002471001」）
+- [ ] 讀卡器送 `00 A4 04 00 07 A0 00 00 02 47 10 01` → 回 `6F 0A 90 00`（最長前綴優先）
+- [ ] 送 `00 A4 04 00 02 AB CD` → 命中 `00A40400` → 回 `90 00`
+- [ ] 送 `00 CA 9F 7F 00` → 回 `9F 7F 02 90 00`
+- [ ] 送腳本沒有的指令（例 `00 B0 00 00 10`）→ 回 `6D 00`
+- [ ] 腳本含註解 `# …` 與壞行 → 忽略不影響其他規則
+- [ ] 空回應（`00A4=`）→ 回 0 bytes（無 9000）
+
+### 4.4 已知限制
+
+| 現象 | 原因 |
+|---|---|
+| 無法模擬 MIFARE Classic 的 UID | Android HCE 只模擬 ISO 7816-4 / NDEF Type 4 |
+| 另一台手機讀不到 | 對方 NFC 天線位置、未開 NFC／螢幕鎖定；部分 ROM 要求解鎖 |
+| 自訂 AID 動態註冊失敗 | `registerAidsForService()` 部分裝置不支援 → 改用預設 `A0000002471001` |
+| 外部寫入沒觸發 | 需讀卡器主動送 `00 D6` 到 NDEF 檔（`E104`）；手機對手機不一定會送 |
+| 套用後讀到舊內容 | service 需 reload；切回前景或重開 App 再試 |
+
+---
+
+## 5. 已知限制總表（Android 標準 NFC 堆疊）
+
+| 限制 | 影響 | 說明 |
+|---|---|---|
+| 無法控制 parity / CRC | 金鑰（nested / darkside） | 成功率低，回 `RAW_UNSUPPORTED`／`NOT_VULNERABLE` |
+| 無法送 chosen Nr / 讀 4-bit NACK | 金鑰（darkside） | 需 PN532 / ACR122U；可用 hardnested 樣本離線解 |
+| EV1 卡（PRNG 修正） | 金鑰 | nested / darkside 無效，需 hardnested 樣本 |
+| HCE 無法模擬 Classic UID | 卡片模擬 | 只模擬 NDEF Type 4 / ISO 7816-4 |
+| HCE 自訂 AID 動態註冊可能失敗 | 卡片模擬 | 退回預設 `A0000002471001` |
+| HCE 寫入需 reader 送 `00 D6` | 卡片模擬 | 手機對手機不一定觸發 |
+| 4K 卡版面 | 金鑰／寫回 | 32+ 扇區為 16 block/扇區 |
+
+---
+
+## 6. 驗收回報格式
+
+```
+裝置：<型號> / Android <版本>
+App：v4.5.0 (14)
+測試卡：<UID> / <1K|4K> / key=<已知 key>
+結果：
+- 主頁：PASS / FAIL（失敗項：…）
+- 工具箱：PASS / FAIL（…）
+- 金鑰（字典／金鑰庫／驗證地圖／恢復）：PASS / FAIL（…）
+- 卡片模擬：PASS / FAIL（…）
+備註：<logcat / 截圖 / 失敗訊息>
+```
+
+除錯用 logcat：
+
+```bash
+adb logcat -s HeliRFID:V AndroidRuntime:E
+```
