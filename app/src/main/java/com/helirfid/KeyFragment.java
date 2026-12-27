@@ -12,6 +12,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -25,20 +26,25 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
-/** 模組 2：金鑰（字典測試 → 讀出扇區 → 匯出 .mfd / .keys） */
+/** 模組 2：金鑰（字典測試 → nested attack → 讀出扇區 → 匯出 .mfd / .keys） */
 public class KeyFragment extends Fragment {
 
     private static final int REQ_PICK = 1001;
 
-    private TextView txtResult;
-    private Button btnTest;
+    private TextView txtResult, txtProgress;
+    private ProgressBar pbProgress;
+    private Button btnTest, btnCancel;
     private NfcAdapter nfcAdapter;
     private boolean scanning = false;
 
     private final List<String> keys = new ArrayList<>();
     private KeyTester.Result lastResult;
     private final Handler ui = new Handler(Looper.getMainLooper());
+    private final AtomicBoolean cancel = new AtomicBoolean(false);
+    private volatile boolean working = false;
+    private String lastNestedMsg = "";
 
     @Nullable
     @Override
@@ -49,7 +55,10 @@ public class KeyFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View v, @Nullable Bundle b) {
         txtResult = v.findViewById(R.id.txtKeyResult);
+        txtProgress = v.findViewById(R.id.txtKeyProgress);
+        pbProgress = v.findViewById(R.id.pbKeyProgress);
         btnTest = v.findViewById(R.id.btnKeyTest);
+        btnCancel = v.findViewById(R.id.btnKeyCancel);
         nfcAdapter = NfcAdapter.getDefaultAdapter(requireContext());
 
         keys.clear();
@@ -60,6 +69,11 @@ public class KeyFragment extends Fragment {
             scanning = !scanning;
             btnTest.setText(scanning ? R.string.key_stop : R.string.key_test);
             if (scanning) startScan(); else stopScan();
+        });
+
+        btnCancel.setOnClickListener(x -> {
+            cancel.set(true);
+            txtProgress.setText("取消中…（等目前這批驗證完）");
         });
 
         v.findViewById(R.id.btnKeyLoad).setOnClickListener(x -> pickFile());
@@ -135,28 +149,49 @@ public class KeyFragment extends Fragment {
         stopScan();
     }
 
+    private void setBusy(boolean busy) {
+        working = busy;
+        ui.post(() -> {
+            pbProgress.setVisibility(busy ? View.VISIBLE : View.GONE);
+            btnCancel.setVisibility(busy ? View.VISIBLE : View.GONE);
+            if (!busy) btnCancel.setText(R.string.key_cancel);
+        });
+    }
+
+    private void progress(String msg) {
+        ui.post(() -> txtProgress.setText(msg));
+    }
+
     private void onTag(Tag tag) {
+        if (working) return;
+        cancel.set(false);
         lastNestedMsg = "";
-        ui.post(() -> txtResult.setText("測試中…（" + keys.size() + " 把金鑰）"));
+        lastResult = null;
+        setBusy(true);
+        progress("字典測試中…（" + keys.size() + " 把金鑰）");
         new Thread(() -> {
             KeyTester.Result r = KeyTester.test(tag, new ArrayList<>(keys),
-                    msg -> ui.post(() -> txtResult.setText("測試中… " + msg)));
+                    msg -> progress("字典測試：" + msg));
+            lastResult = r;
+            ui.post(() -> showResult(r));
+
             if (r.isMifareClassic && !r.found.isEmpty() && r.found.size() < r.sectorCount) {
                 try { runNested(tag, r); } catch (Exception ignored) {}
             }
-            lastResult = r;
-            ui.post(() -> showResult(r));
+            setBusy(false);
+            ui.post(() -> {
+                showResult(r);
+                txtProgress.setText(lastNestedMsg.isEmpty() ? "完成" : lastNestedMsg);
+            });
         }).start();
     }
-
-    private String lastNestedMsg = "";
 
     private static KeyTester.Found foundSector(KeyTester.Result r, int s) {
         for (KeyTester.Found f : r.found) if (f.sector == s) return f;
         return null;
     }
 
-    /** 字典沒全中 → 用已知金鑰對剩下的扇區跑 nested attack */
+    /** 字典沒全中 → 用已知金鑰對剩下的扇區跑 nested attack（分批、可取消、即時更新） */
     private void runNested(Tag tag, KeyTester.Result r) {
         KeyTester.Found ex = r.found.get(0);
         byte[] exKey = NfcUid.fromHex(ex.keyA != null ? ex.keyA : ex.keyB);
@@ -165,10 +200,18 @@ public class KeyFragment extends Fragment {
         for (int s = 0; s < r.sectorCount && !stop; s++) {
             if (foundSector(r, s) != null) continue;
             for (boolean targetA : new boolean[]{true, false}) {
+                if (cancel.get()) {
+                    lastNestedMsg = "使用者取消（已驗證 " + (lastVerified) + " 個候選）";
+                    return;
+                }
                 final int fs = s;
-                ui.post(() -> txtResult.setText("Nested attack：sector " + (fs + 1) + " …"));
+                progress("Nested attack：sector " + (fs + 1) + (targetA ? " (key A)" : " (key B)"));
                 NestedAttack.Result nr = NestedAttack.attack(tag, ex.sector, exKey, exA, s, targetA,
-                        msg -> ui.post(() -> txtResult.setText("Nested：" + msg)));
+                        cancel, msg -> {
+                            lastVerified = parseVerified(msg);
+                            progress("Nested：" + msg);
+                        });
+                lastVerified = Math.max(lastVerified, nr.verified);
                 if (nr.ok) {
                     KeyTester.Found f = new KeyTester.Found();
                     f.sector = s;
@@ -176,7 +219,16 @@ public class KeyFragment extends Fragment {
                     r.found.add(f);
                     byte[] k = NfcUid.fromHex(targetA ? nr.keyA : nr.keyB);
                     KeyTester.readSectorWithKey(tag, s, k, targetA, r.dump);
+                    lastNestedMsg = "sector " + (s + 1) + " 找到金鑰（" + (targetA ? "A" : "B") + "）";
+                    ui.post(() -> {
+                        showResult(r);
+                        txtProgress.setText(lastNestedMsg);
+                    });
                     break;
+                }
+                if (nr.cancelled) {
+                    lastNestedMsg = nr.message;
+                    return;
                 }
                 if ("RAW_UNSUPPORTED".equals(nr.code) || "NOT_VULNERABLE".equals(nr.code)) {
                     lastNestedMsg = nr.message;
@@ -187,7 +239,21 @@ public class KeyFragment extends Fragment {
         }
     }
 
+    private int lastVerified = 0;
+
+    private static int parseVerified(String msg) {
+        try {
+            int i = msg.indexOf("已驗證 ");
+            if (i < 0) return 0;
+            int j = msg.indexOf(' ', i + 4);
+            return Integer.parseInt(msg.substring(i + 4, j));
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
     private void showResult(KeyTester.Result r) {
+        if (r == null) return;
         StringBuilder sb = new StringBuilder();
         sb.append("UID : ").append(r.uid).append('\n');
         if (!r.isMifareClassic) {

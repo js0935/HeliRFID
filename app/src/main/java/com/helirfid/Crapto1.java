@@ -338,17 +338,25 @@ public final class Crapto1 {
         }
     }
 
+    // 重用緩衝區（避免每次 lfsrRecovery32 都配置 2 × 8MB）
+    private static int[] scratchOdd;
+    private static int[] scratchEven;
+
     /**
      * 從 32-bit keystream（ks2）與已知輸入（in，通常是 Nt ^ uid）還原可能的 Crypto1 狀態。
      * 回傳扁平陣列 [odd0, even0, odd1, even1, ...]。
      */
-    public static int[] lfsrRecovery32(int ks2, int in) {
+    public static synchronized int[] lfsrRecovery32(int ks2, int in) {
         int oks = 0, eks = 0;
         for (int i = 31; i >= 0; i -= 2) oks = (oks << 1) | bebit(ks2, i);
         for (int i = 30; i >= 0; i -= 2) eks = (eks << 1) | bebit(ks2, i);
 
-        int[] ot = new int[1 << 21];
-        int[] et = new int[1 << 21];
+        if (scratchOdd == null) {
+            scratchOdd = new int[1 << 21];
+            scratchEven = new int[1 << 21];
+        }
+        int[] ot = scratchOdd;
+        int[] et = scratchEven;
         int oTail = -1, eTail = -1;
 
         for (int i = 1 << 20; i >= 0; --i) {
