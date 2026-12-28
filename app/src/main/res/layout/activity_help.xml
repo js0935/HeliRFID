@@ -187,7 +187,9 @@
 ・ 讀取在背景執行緒進行，讀取中按鈕停用防重入；讀取時顯示進度列與「讀取 Sector x/y · 金鑰 a/b」狀態，可按「取消」中止（保留已讀到的 block 與已命中金鑰，摘要顯示「已取消：成功 …」，已命中金鑰仍寫回金鑰庫），離開畫面自動取消
 ・ 完成後更新列表並以 Toast 顯示「讀取完成：成功 x/y 扇區（keyA a · keyB b）」等摘要，並自動隱藏進度列／狀態文字／取消鈕
 ・ 列表每列標示「keyA 命中」或「keyB 命中」
-・ 全部扇區讀到 → 在金鑰庫建立／更新同 UID profile 的完整 dump 與金鑰；部分扇區讀到 → 只更新讀到的金鑰與既有 dump 中已讀到的 block（不用殘缺 dump 覆蓋）"
+・ 全部扇區讀到 → 在金鑰庫建立／更新同 UID profile 的完整 dump 與金鑰；部分扇區讀到 → 只更新讀到的金鑰與既有 dump 中已讀到的 block（不用殘缺 dump 覆蓋）
+・ 匯出 .bin 為原始二進位（每 block 16 bytes、維持 block 對齊，未讀到或失敗的 block 以 00 補齊、不輸出失敗文字列）；匯出 .eml 為標準文字格式（+Sector: 標頭＋每 block 一行 32 碼 hex），可直接被 Dump 編輯器重新匯入；失敗列不輸出
+・ 沒有可匯出的有效 block（例如只有失敗列）時擋下匯出並提示「沒有可匯出的有效區塊」"
                     android:textSize="14sp" android:textColor="@color/text_body"
                     android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
@@ -626,7 +628,7 @@ ACR122U 外接讀卡器：透過 USB 連接 ACR122U，讀取 UID／Sector／完�
 ・ 點 block 可編輯，需輸入 32 個 hex 字元（16 bytes）並同步 DumpStore
 ・ 「從金鑰庫載入」：列出 dump ≥ 16 bytes 的 profile（UID · 卡型 · 扇區數 · 金鑰數 · dump bytes · 更新時間），點選即載入編輯區
 ・ 「存回金鑰庫」：把目前編輯中的 dump 存回剛才載入的同 UID profile（更新 updatedAt）；外部匯入或清除後會解除綁定，避免誤存回別張卡
-・ 可匯入 dump、匯出、清除；「寫回卡片」使用目前編輯中的 dump 與貼卡 UID 的 profile 金鑰（1K／4K）"
+・ 可匯入 dump（.bin 原始二進位；標準 .eml 的裸 32 碼 hex 行與舊 Block: HEX／0: HEX 格式）、匯出、清除；空或無效 .eml 會提示失敗且不清掉目前資料；「寫回卡片」使用目前編輯中的 dump 與貼卡 UID 的 profile 金鑰（1K／4K）"
                     android:textSize="14sp" android:textColor="@color/text_body"
                     android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>

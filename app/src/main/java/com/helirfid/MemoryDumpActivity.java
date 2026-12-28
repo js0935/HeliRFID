@@ -24,7 +24,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import java.io.File;
 import java.io.FileOutputStream;
-import java.io.OutputStreamWriter;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -303,8 +303,8 @@ public class MemoryDumpActivity extends AppCompatActivity {
     }
 
     private void exportDump(String format) {
-        if (dumpList.isEmpty()) {
-            Toast.makeText(this, "沒有資料可匯出", Toast.LENGTH_SHORT).show();
+        if (!DumpExport.hasExportableData(dumpList)) {
+            Toast.makeText(this, "沒有可匯出的有效區塊", Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -316,34 +316,22 @@ public class MemoryDumpActivity extends AppCompatActivity {
             if (!path.exists()) path.mkdirs();
 
             File file = new File(path, fileName);
-
-            try (FileOutputStream fos = new FileOutputStream(file);
-                 OutputStreamWriter writer = new OutputStreamWriter(fos)) {
-
-                if (format.equals("eml")) {
-                    // EML format: one line per block, "Sector:Block:Data"
-                    for (DumpItem item : dumpList) {
-                        if (item.getSector() >= 0) {
-                            writer.write(String.format("+Sector: %d\n", item.getSector()));
-                            writer.write(String.format("+Block: %d\n", item.getBlock()));
-                            writer.write(item.getData().replace(" ", "") + "\n");
-                        }
-                    }
-                } else {
-                    // BIN format: hex dump style
-                    for (DumpItem item : dumpList) {
-                        if (item.getSector() >= 0) {
-                            writer.write(String.format("S%02d B%02d: %s  %s\n",
-                                    item.getSector(), item.getBlock(),
-                                    item.getData(), item.getDescription()));
-                        }
-                    }
+            String note;
+            if (format.equals("eml")) {
+                byte[] data = DumpExport.toEml(dumpList).getBytes(StandardCharsets.UTF_8);
+                try (FileOutputStream fos = new FileOutputStream(file)) {
+                    fos.write(data);
                 }
-
-                writer.flush();
+                note = "（標準 EML）";
+            } else {
+                byte[] data = DumpExport.toBin(dumpList);
+                try (FileOutputStream fos = new FileOutputStream(file)) {
+                    fos.write(data);
+                }
+                note = "（原始二進位 " + data.length + " bytes）";
             }
 
-            Toast.makeText(this, "匯出成功: " + file.getAbsolutePath(), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "匯出成功: " + file.getAbsolutePath() + note, Toast.LENGTH_LONG).show();
 
         } catch (Exception e) {
             Toast.makeText(this, "匯出失敗: " + e.getMessage(), Toast.LENGTH_SHORT).show();

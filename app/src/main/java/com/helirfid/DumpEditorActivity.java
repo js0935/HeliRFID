@@ -349,22 +349,11 @@ public class DumpEditorActivity extends BaseNfcActivity {
 
             if (isEml) {
                 String content = new String(fileBytes, java.nio.charset.StandardCharsets.UTF_8);
-                ArrayList<Byte> allBytes = new ArrayList<>();
-                String[] lines = content.split("\n");
-                for (String line : lines) {
-                    line = line.trim();
-                    if (line.startsWith("+") || line.isEmpty()) continue;
-                    String[] parts = line.split(":\\s+");
-                    if (parts.length == 2) {
-                        String hex = parts[1].replace(" ", "");
-                        for (int i = 0; i < hex.length(); i += 2) {
-                            allBytes.add((byte) ((Character.digit(hex.charAt(i), 16) << 4)
-                                    + Character.digit(hex.charAt(i + 1), 16)));
-                        }
-                    }
+                byte[] data = DumpExport.parseEml(content);
+                if (data.length == 0) {
+                    Toast.makeText(this, "匯入失敗: 檔案沒有可解析的區塊", Toast.LENGTH_SHORT).show();
+                    return;
                 }
-                byte[] data = new byte[allBytes.size()];
-                for (int i = 0; i < allBytes.size(); i++) data[i] = allBytes.get(i);
                 loadDump(data);
             } else {
                 loadDump(fileBytes);

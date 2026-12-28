@@ -1,6 +1,6 @@
 # HeliRFID v4.15.0 真機測試清單（QA）
 
-本文件是 **真機驗收** 清單：照順序打勾即可。單元測試（`./gradlew test`，266 tests）覆蓋純邏輯，
+本文件是 **真機驗收** 清單：照順序打勾即可。單元測試（`./gradlew test`，282 tests）覆蓋純邏輯，
 這裡只列 **需要實機／實卡／讀卡器** 的項目。
 
 版本：v4.15.0（`versionCode 24`），分支 `master`
@@ -31,7 +31,7 @@
 
 ```bash
 export JAVA_HOME=<JDK 17>          # JDK 21 與 Gradle 8.0 不相容
-./gradlew test                     # 266 tests, 0 failures
+./gradlew test                     # 282 tests, 0 failures
 ./gradlew assembleDebug
 ./gradlew assembleRelease          # 需 keystore.properties
 ```
@@ -65,6 +65,10 @@ export JAVA_HOME=<JDK 17>          # JDK 21 與 Gradle 8.0 不相容
 - [ ] 取消後已讀到的列仍顯示在列表；取消不影響已命中金鑰寫入金鑰庫（回金鑰庫可見同 UID 金鑰／已讀 block 更新）
 - [ ] 正常完成顯示「讀取完成：成功 x/y 扇區（keyA a · keyB b）」（有寫入時尾接「 · 已更新金鑰庫」），進度列／狀態文字／取消鈕自動隱藏、四顆按鈕恢復可用
 - [ ] 讀取中離開畫面（返回）不閃退，背景讀取自動取消；重建進入後再讀取正常
+- [ ] 讀到完整卡後按匯出 .bin → Downloads/HeliRFID/HeliRFID_Dump.bin 為原始二進位（1K 1024 bytes／4K 4096 bytes，每 block 16 bytes），可用 Dump 編輯器匯入且各 block 內容一致
+- [ ] 按匯出 .eml → Downloads/HeliRFID/HeliRFID_Dump.eml 為標準文字格式（`+Sector:` 標頭＋每 block 一行 32 碼 hex）；用 Dump 編輯器匯入成功、block 數一致
+- [ ] 部分讀取／有失敗 block 時匯出成功：.bin 失敗或跳號位置為 00（維持 block 對齊）、.eml 對應位置為 32 個 `0`；檔案內容不含「讀取失敗」文字
+- [ ] 列表只有失敗列（無任何有效 block）時按匯出 → Toast「沒有可匯出的有效區塊」，不產生檔案
 - [ ] 「**NFC 寫入**」→ 進 `WriteActivity`，可寫 block（需已知金鑰）；偵測到金鑰庫有同 UID profile 的卡時，狀態列顯示「金鑰庫：UID … · N 把金鑰 · dump X bytes」
 - [ ] WriteActivity 寫入 block 成功且金鑰庫有同 UID profile → 狀態列多一行「已更新金鑰庫 dump」；沒有 profile → 「金鑰庫沒有這張卡（僅寫入）」
 - [ ] 所有寫入動作（NDEF／Classic 區塊／UL 頁面／UID clone／Block 0／NTAG 密碼・解除・鎖定・格式化）都在背景執行並共用進度列／狀態文字／取消鈕；進行中其他寫入鈕停用；取消顯示「已取消（未寫入）」（write 前；格式化部分寫入時顯示「已取消（已部分寫入 N 頁，請重新讀取確認）」）；完成後按鈕恢復；未掃卡或格式錯誤仍即時 Toast
@@ -257,6 +261,8 @@ source=PN532
 - [ ] 未先載入就按「**存回金鑰庫**」→ Toast「先用『從金鑰庫載入』選一張卡」
 - [ ] 從金鑰庫載入後改某個 block → 按「**存回金鑰庫**」→ Toast／`txtDumpInfo` 顯示「已存回金鑰庫（UID …，N blocks）」；回金鑰管理載入同 UID profile 確認 dump 已更新、金鑰仍在
 - [ ] 載入後按「匯入 Dump」或「清除」→ 再按「存回金鑰庫」會被要求先從金鑰庫載入（不會誤存回別張卡）
+- [ ] 「匯入 Dump」選外部標準 .eml（裸 32 碼 hex 行、可含 `+Sector:`／`#` 註解、舊 `Block: HEX`／`0: HEX` 格式）→ 可匯入、block 數與內容正確
+- [ ] 「匯入 Dump」選空或無效 .eml（無任何合法 hex 資料行）→ Toast「匯入失敗: 檔案沒有可解析的區塊」，目前列表／編輯資料不被清掉
 
 ### 4.1 寫回卡片（`DumpEditorActivity`，共用 `WriteBackFlow`）
 
