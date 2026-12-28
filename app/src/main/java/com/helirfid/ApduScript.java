@@ -105,8 +105,16 @@ public class ApduScript {
 
     /** 用 APDU（hex 或 bytes）比對；回傳回應 hex（可能為空字串代表只回 status word），沒命中回 null */
     public String matchHex(String apduHex) {
-        Entry best = findBest(clean(apduHex));
+        Entry best = matchEntry(apduHex);
         return best == null ? null : best.responseHex;
+    }
+
+    /**
+     * 與 matchHex 同一套最長前綴比對，但回傳命中的 Entry（含 line／prefixHex／responseHex）；
+     * 沒命中回 null（方向 AC：實機命中紀錄用）。
+     */
+    public Entry matchEntry(String apduHex) {
+        return findBest(clean(apduHex));
     }
 
     public byte[] match(byte[] apdu) {

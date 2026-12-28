@@ -33,8 +33,8 @@ public class HceActivity extends BaseNfcActivity {
 
     // ── 方向 B：自訂 AID / APDU 腳本 ────────────────────
     private EditText editHceAid, editHceApduScript, editHceApduTest;
-    private Button btnHceApduSave, btnHceApduTest;
-    private TextView txtHceApduStatus, txtHceApduTestResult;
+    private Button btnHceApduSave, btnHceApduTest, btnHceApduClearHit;
+    private TextView txtHceApduStatus, txtHceApduTestResult, txtHceApduLastHit;
 
     private String lastScannedUid = "";
     private String lastScannedAtqa = "";
@@ -95,6 +95,8 @@ public class HceActivity extends BaseNfcActivity {
         editHceApduTest = findViewById(R.id.editHceApduTest);
         btnHceApduTest = findViewById(R.id.btnHceApduTest);
         txtHceApduTestResult = findViewById(R.id.txtHceApduTestResult);
+        txtHceApduLastHit = findViewById(R.id.txtHceApduLastHit);
+        btnHceApduClearHit = findViewById(R.id.btnHceApduClearHit);
         editHceAid.setText(HceSimulationService.getCustomAid(this));
         editHceApduScript.setText(HceSimulationService.getApduScript(this));
         ApduScript parsed = ApduScript.parse(HceSimulationService.getApduScript(this));
@@ -102,6 +104,20 @@ public class HceActivity extends BaseNfcActivity {
                 : "已儲存 " + parsed.size() + " 條規則");
         btnHceApduSave.setOnClickListener(v -> saveApduScript());
         btnHceApduTest.setOnClickListener(v -> testApdu());
+        btnHceApduClearHit.setOnClickListener(v -> {
+            HceSimulationService.clearApduHitStats(this);
+            refreshApduHitStatus();
+            Toast.makeText(this, "已清除實機 APDU 紀錄", Toast.LENGTH_SHORT).show();
+        });
+        refreshApduHitStatus();
+    }
+
+    /** 方向 AC：顯示實機 APDU 命中／未命中計數與最近一次紀錄（onCreate／onResume 更新） */
+    private void refreshApduHitStatus() {
+        int hitCount = HceSimulationService.getApduHitCount(this);
+        int missCount = HceSimulationService.getApduMissCount(this);
+        ApduHitLog.Entry last = HceSimulationService.getLastApduHit(this);
+        txtHceApduLastHit.setText(ApduHitLog.formatSummary(hitCount, missCount, last, null));
     }
 
     /** 方向 AA：用編輯區目前腳本（不必先儲存）即時測試一筆 APDU，結果顯示在下方文字 */
@@ -336,6 +352,9 @@ public class HceActivity extends BaseNfcActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (txtHceApduLastHit != null) {
+            refreshApduHitStatus();
+        }
         if (simulationActive) {
             disableNfcDispatch();
         }

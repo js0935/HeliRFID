@@ -3,6 +3,7 @@ package com.helirfid;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -295,5 +296,46 @@ public class ApduScriptTest {
         assertEquals("APDU 格式錯誤（需為非空、偶數長度的 hex）", s.explainHex("00A4ZZ"));
         // 空腳本：合法 APDU 一律未命中
         assertEquals("未命中任何規則 → 服務會回 6D00", new ApduScript().explainHex("00A40400"));
+    }
+
+    // ── 方向 AC：matchEntry ────────────────────────────
+
+    @Test
+    public void matchEntryReturnsLongestPrefixEntry() {
+        String script = "# 標題\n"
+                + "00A40400=9000 # select short\n"
+                + "00A4040007A0000002471001=6F0A9000\n"
+                + "00CA9F7F=9F7F029000\n";
+        ApduScript s = ApduScript.parse(script);
+        ApduScript.Entry full = s.matchEntry("00A4040007A0000002471001");
+        assertNotNull(full);
+        assertEquals(3, full.line);
+        assertEquals("00A4040007A0000002471001", full.prefixHex);
+        assertEquals("6F0A9000", full.responseHex);
+        assertEquals(full.responseHex, s.matchHex("00A4040007A0000002471001"));
+
+        // 只命中短前綴（小寫＋空白／冒號也正規化）且回傳該 Entry
+        ApduScript.Entry shortHit = s.matchEntry("00 a4 04 00 02 ab cd");
+        assertNotNull(shortHit);
+        assertEquals(2, shortHit.line);
+        assertEquals("00A40400", shortHit.prefixHex);
+        assertEquals("9000", shortHit.responseHex);
+        assertEquals("9000", s.matchHex("00A4040002ABCD"));
+
+        ApduScript.Entry other = s.matchEntry("00:CA:9F:7F:00");
+        assertNotNull(other);
+        assertEquals(4, other.line);
+        assertEquals("00CA9F7F", other.prefixHex);
+        assertEquals("9F7F029000", other.responseHex);
+    }
+
+    @Test
+    public void matchEntryReturnsNullWhenNoMatchOrEmptyScript() {
+        ApduScript s = ApduScript.parse(SCRIPT);
+        assertNull(s.matchEntry("00C00000"));
+        assertNull(s.matchEntry(null));
+        assertNull(s.matchEntry(""));
+        assertNull(new ApduScript().matchEntry("00A40400"));
+        assertNull(ApduScript.parse(null).matchEntry("00A40400"));
     }
 }

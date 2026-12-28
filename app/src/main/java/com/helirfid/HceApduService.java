@@ -36,9 +36,19 @@ public class HceApduService extends HostApduService {
     @Override
     public byte[] processCommandApdu(byte[] apdu, Bundle extras) {
         if (script == null) reload();
-        byte[] hit = script == null ? null : script.match(apdu);
+        String apduHex = ApduScript.bytesToHex(apdu);
+        ApduScript.Entry hit = script == null ? null : script.matchEntry(apduHex);
+        try {
+            long now = System.currentTimeMillis();
+            ApduHitLog.Entry record = hit == null
+                    ? ApduHitLog.missed(now, apduHex)
+                    : ApduHitLog.matched(now, apduHex, hit.line, hit.prefixHex, hit.responseHex);
+            HceSimulationService.recordApduHit(this, record);
+        } catch (Exception ignored) {
+            // 方向 AC：記錄失敗不可影響 APDU 回應
+        }
         if (hit == null) return SW_6D00;
-        return hit;
+        return ApduScript.hexToBytes(hit.responseHex);
     }
 
     @Override

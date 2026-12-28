@@ -32,6 +32,11 @@ public class HceSimulationService extends HostApduService {
     public static final String KEY_AID = "sim_aid";
     public static final String KEY_APDU_SCRIPT = "sim_apdu_script";
 
+    // ── 方向 AC：HCE 實機 APDU 命中紀錄 ──
+    public static final String KEY_APDU_LAST_HIT = "apdu_last_hit";
+    public static final String KEY_APDU_HIT_COUNT = "apdu_hit_count";
+    public static final String KEY_APDU_MISS_COUNT = "apdu_miss_count";
+
     private static final byte[] NDEF_AID = Converter.hexToBytes("D2760000850101");
     private static final byte[] SELECT_AID_HEAD_00 = {0x00, (byte)0xA4, 0x04, 0x00};
     private static final byte[] SELECT_AID_HEAD_0C = {0x00, (byte)0xA4, 0x04, 0x0C};
@@ -438,6 +443,41 @@ public class HceSimulationService extends HostApduService {
     public static void setCustomAid(Context context, String aidHex) {
         context.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
                 .putString(KEY_AID, aidHex == null ? "" : aidHex)
+                .apply();
+    }
+
+    // ── 方向 AC：實機 APDU 命中紀錄存取 ──
+
+    /** 記錄一次實機 APDU（最近一次＋命中／未命中計數），存於 PREF "hce_v5" */
+    public static synchronized void recordApduHit(Context context, ApduHitLog.Entry e) {
+        if (context == null || e == null) return;
+        SharedPreferences sp = context.getSharedPreferences(PREF, Context.MODE_PRIVATE);
+        String key = e.matched ? KEY_APDU_HIT_COUNT : KEY_APDU_MISS_COUNT;
+        int count = sp.getInt(key, 0);
+        sp.edit()
+                .putString(KEY_APDU_LAST_HIT, ApduHitLog.toStorage(e))
+                .putInt(key, count + 1)
+                .apply();
+    }
+
+    public static ApduHitLog.Entry getLastApduHit(Context context) {
+        return ApduHitLog.fromStorage(
+                context.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(KEY_APDU_LAST_HIT, null));
+    }
+
+    public static int getApduHitCount(Context context) {
+        return context.getSharedPreferences(PREF, Context.MODE_PRIVATE).getInt(KEY_APDU_HIT_COUNT, 0);
+    }
+
+    public static int getApduMissCount(Context context) {
+        return context.getSharedPreferences(PREF, Context.MODE_PRIVATE).getInt(KEY_APDU_MISS_COUNT, 0);
+    }
+
+    public static void clearApduHitStats(Context context) {
+        context.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
+                .remove(KEY_APDU_LAST_HIT)
+                .remove(KEY_APDU_HIT_COUNT)
+                .remove(KEY_APDU_MISS_COUNT)
                 .apply();
     }
 

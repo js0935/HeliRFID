@@ -1,6 +1,6 @@
 # HeliRFID v4.12.0 真機測試清單（QA）
 
-本文件是 **真機驗收** 清單：照順序打勾即可。單元測試（`./gradlew test`，185 tests）覆蓋純邏輯，
+本文件是 **真機驗收** 清單：照順序打勾即可。單元測試（`./gradlew test`，200 tests）覆蓋純邏輯，
 這裡只列 **需要實機／實卡／讀卡器** 的項目。
 
 版本：v4.12.0（`versionCode 21`），分支 `master`
@@ -31,7 +31,7 @@
 
 ```bash
 export JAVA_HOME=<JDK 17>          # JDK 21 與 Gradle 8.0 不相容
-./gradlew test                     # 185 tests, 0 failures
+./gradlew test                     # 200 tests, 0 failures
 ./gradlew assembleDebug
 ./gradlew assembleRelease          # 需 keystore.properties
 ```
@@ -307,6 +307,11 @@ source=PN532
 - [ ] 測試 APDU：輸入 `00A4040007A0000002471001` 按「測試 APDU（用上方目前腳本）」→ 下方顯示「命中第 N 行規則（前綴 …）→ 回應 …」（不跳 Toast）；輸入未命中 APDU → 「未命中任何規則 → 服務會回 6D00」；輸入空／奇數長度／非 hex（例 `xyz`）→ 「APDU 格式錯誤（需為非空、偶數長度的 hex）」；不必先儲存，即時套用編輯區目前腳本
 - [ ] 空回應規則：`00A4=` → 測試顯示「命中第 N 行規則（前綴 00A4）→ 回應 （空，僅回狀態字）」
 - [ ] AID 驗證：輸入 `A000`（2 bytes）或含非 hex → Toast「AID 格式錯誤：需 5–16 bytes 的 hex（10–32 碼，可含空白／冒號）」且不儲存、不註冊；`A0 00 00 02 47 10 01`（含空白）可儲存；留空使用預設 AID
+- [ ] 實機紀錄：另一支手機／讀卡機送出命中 APDU（例 `00 A4 04 00 07 A0 00 00 02 47 10 01`）後回到 HceActivity（或重開頁面，onResume 更新）→ 下方顯示「實機 APDU 紀錄：命中 1 · 未命中 0」與「最近：HH:mm:ss 命中第 N 行（前綴 00A4040007A0000002471001）→ 回應 6F0A9000」＋第二行「APDU …」（最長前綴命中較長那條）
+- [ ] 再送未命中 APDU（例 `00 B0 00 00 10`）→ 「命中 1 · 未命中 1」與「最近：HH:mm:ss 未命中（回 6D00）」＋「APDU 00B0000010」
+- [ ] 命中空回應規則（`00A4=`）→ 最近顯示「→ 回應 （空，僅回狀態字）」
+- [ ] 按「清除實機紀錄」→ Toast「已清除實機 APDU 紀錄」，下方恢復「尚無實機 APDU 紀錄」；再送 APDU 計數從 0 重新累計
+- [ ] 送出 APDU 前先切到其他 App 再回到 HceActivity → 實機紀錄即時反映最新一次（onResume 更新）
 - [ ] 空回應（`00A4=`）→ 回 0 bytes（無 9000）
 
 ### 5.4 已知限制

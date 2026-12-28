@@ -26,7 +26,7 @@ HeliRFID 是一款為 Android 設計的 NFC／RFID 工具箱，主打 **門禁�
 - **寫回卡片的安全流程**：差異預覽 → 確認（含 trailer 需二次確認 UID／`WRITE TRAILER`）→ 寫前備份 → 寫入＋讀回驗證 → 失敗還原；由金鑰檔案管理與 Dump 編輯器共用
 - **Dump 編輯器**：block hex＋ASCII、value block／sector trailer 解碼與權限文字、編輯 32 hex、**從金鑰庫載入**／**存回金鑰庫**、匯入匯出與寫回卡片（1K／4K）
 - **Memory Dump／NFC 寫入金鑰庫整合**：同 UID profile 金鑰優先（keyA 再 keyB）、Memory Dump 背景讀取並在完成後更新金鑰庫 dump；NFC 寫入 block 成功後更新同 UID profile dump；WriteActivity 所有寫入動作（Classic 區塊／NDEF／UL 頁面／UID clone／Block 0／NTAG 密碼・解除・鎖定・格式化）都在背景執行並共用進度列／取消鈕
-- **HCE 標籤模擬**：將手機模擬為 NDEF Type 4 Tag（**多筆**文字／網址／電話／簡訊、外部 0xD6 寫入回寫清單）；自訂 AID／APDU 腳本（預設 `A0000002471001`，未命中回 `6D00`；行首／行尾 `#`、`//` 註解、儲存前驗證錯誤行、App 內即時測試 APDU）
+- **HCE 標籤模擬**：將手機模擬為 NDEF Type 4 Tag（**多筆**文字／網址／電話／簡訊、外部 0xD6 寫入回寫清單）；自訂 AID／APDU 腳本（預設 `A0000002471001`，未命中回 `6D00`；行首／行尾 `#`、`//` 註解、儲存前驗證錯誤行、App 內即時測試 APDU、實機 APDU 命中紀錄與清除）
 - **標籤資訊與安全**：進階標籤資訊（TagInfo）、NTAG 密碼／簽章／原廠檢查、魔術卡偵測、標籤安全檢查
 - **App 內使用說明**：主頁「說明」依目前版本顯示完整功能、工具箱 28 項與已知限制
 
@@ -96,6 +96,7 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 - **儲存前驗證**：錯誤行會以「第 N 行：原因」列出（最多 10 行，超過加「…其餘 K 行」），可選「仍要儲存」（狀態列加註「已略過 N 行錯誤」）或「取消」
 - **App 內即時測試**：在編輯區下方輸入 APDU 按「測試 APDU（用上方目前腳本）」，直接以編輯區目前內容（不必先儲存）顯示「命中第 N 行規則（前綴 …）→ 回應 …」、「未命中任何規則 → 服務會回 6D00」或「APDU 格式錯誤（需為非空、偶數長度的 hex）」
 - **AID 驗證**：需 5–16 bytes 的 hex（10–32 碼，可含空白／冒號）；留空使用預設 `A0000002471001`；輸入其他 AID 按儲存會嘗試 `CardEmulation.registerAidsForService()`，失敗會提示只能用預設 AID
+- **實機 APDU 命中紀錄**：`HceApduService` 每次被外部讀卡機／另一支手機打到都會記錄命中／未命中與最近一次（時間、命中第 N 行、前綴、回應、APDU，存於 `hce_v5` 的 `apdu_last_hit`／`apdu_hit_count`／`apdu_miss_count`）；`HceActivity` 下方顯示「實機 APDU 紀錄：命中 X · 未命中 Y」＋最近一次內容（`onCreate`／`onResume` 更新，不必看 logcat），按「清除實機紀錄」歸零
 
 ### 功能特點
 
@@ -180,7 +181,8 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 ### master（v4.12.0 之後，尚未發佈）
 
 - **APDU 腳本模擬專精（方向 AA）**：`ApduScript` 行尾 `#`／`//` 註解不再被吃進回應；嚴格解析只允許 hex、空白、冒號；`validate` 以「第 N 行：原因」列出錯誤行（解析與驗證共用同一套規則）、`isValidApduHex`、`explainHex`（命中行號／前綴／回應、空回應、未命中 6D00、格式錯誤）、`Entry.line`（1-based 原始行號，舊建構子保留 line=0）；`HceActivity` 新增 APDU 即時測試（用編輯區目前腳本，不必先儲存）與儲存前錯誤行 `AlertDialog`（最多列 10 行＋「…其餘 K 行」，可「仍要儲存」或「取消」）；AID 嚴格驗證需 5–16 bytes hex（10–32 碼，可含空白／冒號）；`activity_help.xml` HCE 章節與 `docs/TESTING.md` 同步
-- **測試**：`ApduScriptTest` 7 → 24 → 合計 **185 tests**
+- **HCE 實機除錯：APDU 命中紀錄（方向 AC）**：`ApduScript.matchEntry`（與 `matchHex` 同一套最長前綴比對，回傳命中 `Entry` 含 `line`／`prefixHex`／`responseHex`，沒命中回 null；`matchHex` 改用它）；新純邏輯 `ApduHitLog`（`Entry`、`matched`／`missed`、`toStorage`／`fromStorage`（`timeMillis|matched|ruleLine|prefixHex|responseHex|apduHex`，非法輸入回 null 不丟例外）、`formatTime`、`toDisplay`（命中行號／前綴／回應、空回應、未命中 6D00、null「尚無實機 APDU 紀錄」）、`formatSummary`）；`HceSimulationService` 於 `PREF="hce_v5"` 記錄 `apdu_last_hit`／命中數／未命中數（`recordApduHit`／`getLastApduHit`／`getApduHitCount`／`getApduMissCount`／`clearApduHitStats`）；`HceApduService` 每次 `processCommandApdu` 以 try/catch 記錄（記錄失敗不影響回應）；`HceActivity` 新增 `txtHceApduLastHit`（`onCreate`／`onResume` 更新）與「清除實機紀錄」鈕（`btnHceApduClearHit`）
+- **測試**：`ApduScriptTest` 7 → 26、`ApduHitLogTest`（13）→ 合計 **200 tests**
 
 ### v4.12.0 (2026-12-28) - WriteActivity 全流程背景化與可取消寫入
 
@@ -318,7 +320,7 @@ keyPassword=***
 
 ### 專案規模
 
-- Java 檔案：155 個（另 17 個單元測試檔）
+- Java 檔案：156 個（另 18 個單元測試檔）
 - Activities：96 個（manifest 宣告 95 個）
 - Services：5 個
 - Receivers/Providers：2 個（1＋1）
@@ -332,8 +334,8 @@ keyPassword=***
 
 ```bash
 export JAVA_HOME=<JDK 17>
-./gradlew test     # 185 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample /
-                   #   KeyDictionary / KeyTester / KeyCandidates / NdefCodec / ApduScript / ProfileStore /
+./gradlew test     # 200 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample /
+                   #   KeyDictionary / KeyTester / KeyCandidates / NdefCodec / ApduScript / ApduHitLog / ProfileStore /
                    #   ProfileArchive / WritePlan / WriteDiff / WriteBackFlow / DumpView / ToolCatalog / WriteUi）
 ```
 
@@ -347,7 +349,8 @@ export JAVA_HOME=<JDK 17>
 | `KeyTesterTest`（13） | 進度文字、舊 `KEY_ENTRIES` 表完整性；候選排序（上一扇區 key→快取→字典）、快速模式前 20 把、`promoteKey`、`runCandidates`（keyA/keyB 命中、取消、進度回呼）、`buildResultSummary`（完成／取消摘要、排序與 keyA/keyB 標記） |
 | `KeyCandidatesTest`（11） | `KeyCandidates.forSector`（金鑰庫同扇區→其他→上一扇區→base 順序、大寫去重、非法金鑰略過、hex→bytes）、`CardProfile.updateProfileBlock` 邊界、`DumpSync`（完整 dump 建立／覆蓋、部分讀取只更新已讀 block 與金鑰、不覆蓋殘缺 dump、無金鑰不建檔、小 profile 擴充 4K） |
 | `NdefCodecTest`（10） | NDEF 多筆編解碼（TNF、語言碼、URI 前綴表）、prefs 往返 |
-| `ApduScriptTest`（24） | APDU 腳本解析、最長前綴、未命中 null、hex 工具；行尾 `#`／`//` 註解不進回應；`validate` 六類錯誤原因與行號（缺少 `=`／空前綴／前綴非 hex／前綴奇數／回應非 hex／回應奇數）、多行行號、合法腳本與 parse 行數一致；嚴格分隔（只允許空白／冒號）；`isValidApduHex`；`explainHex`（命中行號／前綴／回應、空回應、無行號舊 Entry、未命中 6D00、格式錯誤）；`Entry.line` 原始行號與舊建構子 line=0 |
+| `ApduScriptTest`（26） | APDU 腳本解析、最長前綴、未命中 null、hex 工具；行尾 `#`／`//` 註解不進回應；`validate` 六類錯誤原因與行號（缺少 `=`／空前綴／前綴非 hex／前綴奇數／回應非 hex／回應奇數）、多行行號、合法腳本與 parse 行數一致；嚴格分隔（只允許空白／冒號）；`isValidApduHex`；`explainHex`（命中行號／前綴／回應、空回應、無行號舊 Entry、未命中 6D00、格式錯誤）；`Entry.line` 原始行號與舊建構子 line=0；`matchEntry`（最長前綴命中 Entry 的 line／prefix／response、短前綴、未命中／空腳本／null 回 null）
+| `ApduHitLogTest`（13） | 實機 APDU 命中紀錄純邏輯：matched／missed 儲存往返與 hex 正規化（小寫／空白／冒號轉大寫去分隔）、`fromStorage` 非法輸入（null／空／欄位不足或過多／數字格式錯／matched 非 0／1／hex 欄位非法）回 null、小寫 hex 正規化、`toStorage(null)` 空字串、`toDisplay`（命中含時間／行號／前綴／回應＋第二行 APDU、空回應「（空，僅回狀態字）」、line≤0 省略行號、未命中 6D00、null「尚無實機 APDU 紀錄」）、`formatSummary`（無紀錄／計數＋最近）、`formatTime`（指定 GMT+8／GMT 與預設時區） |
 | `ProfileStoreTest`（10） | `CardProfile` JSON round-trip、`ProfileStore` save/load/list/delete、備份槽、有 dump profile 篩選（≥16 bytes）、載入清單項目文字（UID／卡型／扇區數／金鑰數／dump bytes／更新時間）、存回 profile 更新 dump |
 | `ProfileArchiveTest`（6） | 整庫 zip 匯出/匯入 round-trip、同名覆蓋、壞 zip、zip-slip |
 | `WritePlanTest`（12） | 寫卡計畫（trailer 排除／含 trailer、keyA/keyB 選擇、4K 版面）、驗證比對、備份／還原計畫 |
