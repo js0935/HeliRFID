@@ -1,6 +1,6 @@
 # HeliRFID v4.16.0 真機測試清單（QA）
 
-本文件是 **真機驗收** 清單：照順序打勾即可。單元測試（`./gradlew test`，282 tests）覆蓋純邏輯，
+本文件是 **真機驗收** 清單：照順序打勾即可。單元測試（`./gradlew test`，293 tests）覆蓋純邏輯，
 這裡只列 **需要實機／實卡／讀卡器** 的項目。
 
 版本：v4.16.0（`versionCode 25`），分支 `master`
@@ -31,7 +31,7 @@
 
 ```bash
 export JAVA_HOME=<JDK 17>          # JDK 21 與 Gradle 8.0 不相容
-./gradlew test                     # 282 tests, 0 failures
+./gradlew test                     # 293 tests, 0 failures
 ./gradlew assembleDebug
 ./gradlew assembleRelease          # 需 keystore.properties
 ```
@@ -343,6 +343,12 @@ source=PN532
 - [ ] 按「清除實機紀錄」→ 規則統計恢復「尚無規則命中統計」（同時清除歷史與計數）；再送命中 APDU 排行從 1 次重新累計
 - [ ] 送出 APDU 後回到 HceActivity → 規則排行即時反映（onResume 更新）
 - [ ] 空回應（`00A4=`）→ 回 0 bytes（無 9000）
+
+- [ ] 按「**載入範本**」→ 跳出標題「APDU 範本」的選單，含 4 個範本：NDEF Type 4 基本／EMV 支付（Visa AID）／ISO 7816 通用選卡／門禁自訂 AID 起手式（每項附說明）
+- [ ] 先記下目前 AID／腳本、狀態列、測試 APDU 結果與實機紀錄／統計 → 按「載入範本」選 NDEF Type 4 基本 → AID 欄填入 `D2760000850101`、腳本欄填入 3 條規則（選 NDEF App、選 CC E103、讀 CC），狀態列顯示 `已載入範本「NDEF Type 4 基本」（尚未儲存，請確認後按儲存 APDU 腳本）`、測試 APDU 結果清空；實機紀錄／統計不變，且尚未儲存或註冊新 AID
+- [ ] 按「載入範本」後在選單按「取消」→ 編輯區 AID／腳本、狀態列與測試 APDU 結果均不變
+- [ ] 載入 NDEF Type 4 基本範本後按「**儲存 APDU 腳本**」→ 狀態列顯示「APDU 腳本已儲存：3 條規則 · AID D2760000850101 已註冊」（動態註冊失敗時顯示「動態註冊失敗，只能用預設 AID A0000002471001」），規則數與 AID 註冊結果正確
+- [ ] 以載入的 NDEF 範本在「測試 APDU」輸入 `00A4040007D2760000850101` 按「測試 APDU（用上方目前腳本）」→ 顯示「命中第 N 行規則（前綴 00A4040007D2760000850101）→ 回應 9000」
 
 ### 5.4 已知限制
 

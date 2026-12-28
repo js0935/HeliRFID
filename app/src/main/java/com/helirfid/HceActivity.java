@@ -34,7 +34,7 @@ public class HceActivity extends BaseNfcActivity {
 
     // ── 方向 B：自訂 AID / APDU 腳本 ────────────────────
     private EditText editHceAid, editHceApduScript, editHceApduTest;
-    private Button btnHceApduSave, btnHceApduTest, btnHceApduClearHit;
+    private Button btnHceApduTemplate, btnHceApduSave, btnHceApduTest, btnHceApduClearHit;
     private TextView txtHceApduStatus, txtHceApduTestResult, txtHceApduLastHit, txtHceApduRuleStats;
 
     private String lastScannedUid = "";
@@ -92,6 +92,7 @@ public class HceActivity extends BaseNfcActivity {
         editHceAid = findViewById(R.id.editHceAid);
         editHceApduScript = findViewById(R.id.editHceApduScript);
         btnHceApduSave = findViewById(R.id.btnHceApduSave);
+        btnHceApduTemplate = findViewById(R.id.btnHceApduTemplate);
         txtHceApduStatus = findViewById(R.id.txtHceApduStatus);
         editHceApduTest = findViewById(R.id.editHceApduTest);
         btnHceApduTest = findViewById(R.id.btnHceApduTest);
@@ -104,6 +105,7 @@ public class HceActivity extends BaseNfcActivity {
         ApduScript parsed = ApduScript.parse(HceSimulationService.getApduScript(this));
         txtHceApduStatus.setText(parsed.size() == 0 ? "尚未儲存 APDU 腳本（預設 AID " + HceApduService.DEFAULT_AID + "）"
                 : "已儲存 " + parsed.size() + " 條規則");
+        btnHceApduTemplate.setOnClickListener(v -> showTemplatePicker());
         btnHceApduSave.setOnClickListener(v -> saveApduScript());
         btnHceApduTest.setOnClickListener(v -> testApdu());
         btnHceApduClearHit.setOnClickListener(v -> {
@@ -138,6 +140,31 @@ public class HceActivity extends BaseNfcActivity {
         }
         ApduScript script = ApduScript.parse(editHceApduScript.getText().toString());
         txtHceApduTestResult.setText(script.explainHex(apduHex));
+    }
+
+    /** 方向 AO：載入範本選單（只填入 AID 與腳本編輯區，不自動儲存或註冊） */
+    private void showTemplatePicker() {
+        final List<ApduTemplates.Template> templates = ApduTemplates.all();
+        String[] labels = new String[templates.size()];
+        for (int i = 0; i < templates.size(); i++) {
+            ApduTemplates.Template t = templates.get(i);
+            labels[i] = t.name + " — " + t.note;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("APDU 範本")
+                .setItems(labels, (dialog, which) -> applyTemplate(templates.get(which)))
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    /** 方向 AO：套用範本到編輯區（不儲存、不註冊 AID、不動實機紀錄／統計） */
+    private void applyTemplate(ApduTemplates.Template t) {
+        if (t == null) return;
+        editHceAid.setText(t.aidHex);
+        editHceApduScript.setText(t.script);
+        txtHceApduStatus.setText("已載入範本「" + t.name + "」（尚未儲存，請確認後按儲存 APDU 腳本）");
+        txtHceApduTestResult.setText("");
+        Toast.makeText(this, "已載入範本：" + t.name, Toast.LENGTH_SHORT).show();
     }
 
     /** 儲存 APDU 腳本 + 自訂 AID：先驗證 AID（5–16 bytes hex，可留空），再驗證腳本錯誤行（可選仍要儲存） */

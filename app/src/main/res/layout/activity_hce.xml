@@ -205,6 +205,14 @@
         android:layout_height="wrap_content"/>
 
     <Button
+        android:id="@+id/btnHceApduTemplate"
+        android:text="載入範本"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:backgroundTint="@color/btn_green"/>
+
+    <Button
         android:id="@+id/btnHceApduSave"
         android:text="儲存 APDU 腳本"
         android:layout_width="match_parent"

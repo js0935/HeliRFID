@@ -26,7 +26,7 @@ HeliRFID 是一款為 Android 設計的 NFC／RFID 工具箱，主打 **門禁�
 - **寫回卡片的安全流程**：差異預覽 → 確認（含 trailer 需二次確認 UID／`WRITE TRAILER`）→ 寫前備份 → 寫入＋讀回驗證 → 失敗還原；由金鑰檔案管理與 Dump 編輯器共用
 - **Dump 編輯器**：block hex＋ASCII、value block／sector trailer 解碼與權限文字、編輯 32 hex、**從金鑰庫載入**／**存回金鑰庫**、匯入匯出與寫回卡片（1K／4K）；可匯入外部原始二進位 `.bin` 與標準 `.eml`（裸 32 碼 hex 行；空／無效檔提示失敗且不清掉目前資料）
 - **Memory Dump／NFC 寫入金鑰庫整合**：同 UID profile 金鑰優先（keyA 再 keyB）、Memory Dump 背景讀取＋進度列／狀態文字／取消鈕（保留已讀 block 與已命中金鑰、離開畫面自動取消），完成後更新金鑰庫 dump；**匯出 `.bin` 為原始二進位**（16 bytes/block、block 對齊、失敗／跳號補 00、不輸出失敗文字列）、**`.eml` 為標準文字格式**（`+Sector:` 標頭＋每 block 一行 32 碼 hex，可被 Dump 編輯器重新匯入）；NFC 寫入 block 成功後更新同 UID profile dump；WriteActivity 所有寫入動作（Classic 區塊／NDEF／UL 頁面／UID clone／Block 0／NTAG 密碼・解除・鎖定・格式化）都在背景執行並共用進度列／取消鈕
-- **HCE 標籤模擬**：將手機模擬為 NDEF Type 4 Tag（**多筆**文字／網址／電話／簡訊、外部 0xD6 寫入回寫清單）；自訂 AID／APDU 腳本（預設 `A0000002471001`，未命中回 `6D00`；行首／行尾 `#`、`//` 註解、儲存前驗證錯誤行、App 內即時測試 APDU、實機 APDU 命中紀錄與清除）
+- **HCE 標籤模擬**：將手機模擬為 NDEF Type 4 Tag（**多筆**文字／網址／電話／簡訊、外部 0xD6 寫入回寫清單）；自訂 AID／APDU 腳本（預設 `A0000002471001`，未命中回 `6D00`；行首／行尾 `#`、`//` 註解、儲存前驗證錯誤行、App 內即時測試 APDU、實機 APDU 命中紀錄與清除、四組預設 AID／APDU 範本（NDEF Type 4／EMV Visa／ISO 7816／門禁自訂，載入只填入編輯區、不自動儲存））
 - **標籤資訊與安全**：進階標籤資訊（TagInfo）、NTAG 密碼／簽章／原廠檢查、魔術卡偵測、標籤安全檢查
 - **App 內使用說明**：主頁「說明」依目前版本顯示完整功能、工具箱 28 項與已知限制
 
@@ -94,6 +94,7 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 - **行內註解**：每行先切除第一個 `#` 或 `//` 之後的內容；行尾註解不會被吃進回應（`00A40400=9000 # select` → 回應 `9000`）
 - **嚴格解析**：只允許 hex 字元與空白／冒號 `:` 作為分隔；前綴需非空、偶數長度，回應可為空但需為偶數 hex
 - **儲存前驗證**：錯誤行會以「第 N 行：原因」列出（最多 10 行，超過加「…其餘 K 行」），可選「仍要儲存」（狀態列加註「已略過 N 行錯誤」）或「取消」
+- **載入範本（方向 AO，master 未發佈）**：按「載入範本」提供 4 個可直接用的預設範本——NDEF Type 4 基本（`D2760000850101`）、EMV 支付（Visa AID，`A0000000031010`）、ISO 7816 通用選卡（`A0000006472F0001`）、門禁自訂 AID 起手式（`F001020304050607`）；選取只填入 AID 與腳本編輯區（狀態列顯示「已載入範本…（尚未儲存，請確認後按儲存 APDU 腳本）」、清空測試結果），不自動儲存、不註冊 AID、不動實機紀錄／統計；可再自行修改指令與回應，確認後按「儲存 APDU 腳本」才會驗證並註冊 AID。
 - **App 內即時測試**：在編輯區下方輸入 APDU 按「測試 APDU（用上方目前腳本）」，直接以編輯區目前內容（不必先儲存）顯示「命中第 N 行規則（前綴 …）→ 回應 …」、「未命中任何規則 → 服務會回 6D00」或「APDU 格式錯誤（需為非空、偶數長度的 hex）」
 - **AID 驗證**：需 5–16 bytes 的 hex（10–32 碼，可含空白／冒號）；留空使用預設 `A0000002471001`；輸入其他 AID 按儲存會嘗試 `CardEmulation.registerAidsForService()`，失敗會提示只能用預設 AID
 - **實機 APDU 命中紀錄**：`HceApduService` 每次被外部讀卡機／另一支手機打到都會記錄命中／未命中（時間、命中第 N 行、前綴、回應、APDU，存於 `hce_v5` 的 `apdu_last_hit`／`apdu_hit_count`／`apdu_miss_count`／`apdu_history`／`apdu_rule_stats`）；`HceSimulationService` 保留最近 10 筆歷史（`recordApduHit` 同步 push、`getApduHistory` 讀取）與規則命中統計（僅命中計入、`ApduRuleStats.bump` 上限 20 條前綴、`getApduRuleStats` 讀取），`clearApduHitStats` 一併清除歷史、計數與統計；`HceActivity` 下方顯示「實機 APDU 紀錄：命中 X · 未命中 Y」＋編號清單 `#1`～`#10`（最新在上）＋「熱門規則（前 5）：」規則命中統計排行（依命中次數排序、同次數依前綴字母升冪，`onCreate`／`onResume` 更新，不必看 logcat），按「清除實機紀錄」清除歷史、計數與規則統計
@@ -177,6 +178,11 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 ---
 
 ## 版本資訊
+
+### master（v4.16.0 之後，尚未發佈）
+
+- **HCE 自訂 AID／APDU 腳本加入「載入範本」（方向 AO）**：新增純邏輯 `ApduTemplates`（不 import Android）：`Template`（`name`／`note`／`aidHex`／`script`）、`all()`（不可修改清單，提供 4 個可直接用範本：NDEF Type 4 基本 `D2760000850101`、EMV 支付（Visa AID） `A0000000031010`、ISO 7816 通用選卡 `A0000006472F0001`、門禁自訂 AID 起手式 `F001020304050607`；每個 script 通過 `ApduScript.validate` 且有 `00A40400` 選 AID 規則）、`findByName(name)`（名稱完全相符，null／找不到回 null）；`activity_hce.xml` 新增 `btnHceApduTemplate`「載入範本」；`HceActivity.showTemplatePicker()` 以 AlertDialog 標題「APDU 範本」列出 4 個「name — note」選項與取消鈕，`applyTemplate(t)` 只填入 AID／腳本編輯區、狀態列顯示「已載入範本「name」（尚未儲存，請確認後按儲存 APDU 腳本）」、清空測試 APDU 結果，不自動儲存／註冊 AID／動實機紀錄或統計；新增 `ApduTemplatesTest`（11）→ 測試 282 → **293 tests**；版本維持 4.16.0／versionCode 25（未發佈）
+- **文件（方向 AO）**：`activity_help.xml` HCE 章節補「載入範本」四個範本、只填入編輯區（尚未儲存）、按「儲存 APDU 腳本」才驗證並註冊 AID、可自行修改；`README.md` HCE 段落與核心功能列補 APDU 範本、測試章節 293 tests 與 `ApduTemplatesTest`（11）、專案規模 Java 160 個／測試檔 23 個；`docs/TESTING.md` 5.3 HCE 補手動驗收（4 個範本、NDEF 範本填入與狀態列、取消不改編輯區、儲存後規則數與 AID 註冊結果、測試 APDU 回 9000、實機紀錄／統計不變）與測試數 293
 
 ### v4.16.0 (2026-12-28) - Memory Dump 讀取進度取消與匯出匯入互通
 
@@ -341,7 +347,7 @@ keyPassword=***
 
 ### 專案規模
 
-- Java 檔案：159 個（另 22 個單元測試檔）
+- Java 檔案：160 個（另 23 個單元測試檔）
 - Activities：96 個（manifest 宣告 95 個）
 - Services：5 個
 - Receivers/Providers：2 個（1＋1）
@@ -355,8 +361,8 @@ keyPassword=***
 
 ```bash
 export JAVA_HOME=<JDK 17>
-./gradlew test     # 282 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample /
-                   #   KeyDictionary / KeyTester / KeyCandidates / DumpSyncSingleKey / DumpReadUi / DumpExport / NdefCodec / ApduScript / ApduHitLog / ApduRuleStats / ProfileStore /
+./gradlew test     # 293 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample /
+                   #   KeyDictionary / KeyTester / KeyCandidates / DumpSyncSingleKey / DumpReadUi / DumpExport / NdefCodec / ApduScript / ApduTemplates / ApduHitLog / ApduRuleStats / ProfileStore /
                    #   ProfileArchive / WritePlan / WriteDiff / WriteBackFlow / DumpView / ToolCatalog / WriteUi）
 ```
 
@@ -374,6 +380,7 @@ export JAVA_HOME=<JDK 17>
 | `DumpExportTest`（16） | 方向 AM Memory Dump 匯出／匯入純邏輯：`parseHexBlock`（大小寫、空白／冒號分隔可解析；null／空／長度不對／奇數／非 hex／中文失敗列／全形字元回 null）、`toBin`（null／空清單與全失敗列回 0 bytes、2 扇區 32 block 完整 dump 512 bytes 且 offset 正確、失敗列／缺失 block 補 0 且後續 offset 不變、sector／block < 0 略過、重複 block 後者覆蓋）、`toEml`（空清單／全失敗回空字串、2 扇區完整 dump 的 `+Sector: 0／1`＋空行＋每扇區 4 行 32 碼 hex＋換行格式、失敗／缺失 block 補 32 個 `0` 且行數不變、4K 扇區 32 輸出 16 行）、`parseEml`（null／空／空白回 0 bytes、`parseEml(toEml(items))` 與 `toBin(items)` round trip（含部分失敗）、裸 hex 小寫／含空白分組可解析、舊 `Block: HEX`／`0: HEX` 可解析、`+Sector:`／`#`／空行／失敗文字／非 hex／奇數略過）、`hasExportableData`（null／空／全失敗／非法 sector 為 false；有有效 block 為 true） |
 | `NdefCodecTest`（10） | NDEF 多筆編解碼（TNF、語言碼、URI 前綴表）、prefs 往返 |
 | `ApduScriptTest`（26） | APDU 腳本解析、最長前綴、未命中 null、hex 工具；行尾 `#`／`//` 註解不進回應；`validate` 六類錯誤原因與行號（缺少 `=`／空前綴／前綴非 hex／前綴奇數／回應非 hex／回應奇數）、多行行號、合法腳本與 parse 行數一致；嚴格分隔（只允許空白／冒號）；`isValidApduHex`；`explainHex`（命中行號／前綴／回應、空回應、無行號舊 Entry、未命中 6D00、格式錯誤）；`Entry.line` 原始行號與舊建構子 line=0；`matchEntry`（最長前綴命中 Entry 的 line／prefix／response、短前綴、未命中／空腳本／null 回 null）
+| `ApduTemplatesTest`（11） | 方向 AO HCE APDU 預設範本純邏輯：`all()` 非 null／至少 4 個且含 4 個指定範本、跨次呼叫內容一致、清單不可修改（add／remove 丟 `UnsupportedOperationException`）、各範本欄位非 null 非空且名稱不重複、`aidHex` 只含 hex／大寫／偶數長度 5–16 bytes、`ApduScript.validate(script)` 無錯誤、解析至少 1 條規則且含 `00A40400` 開頭並含該 AID 的選卡規則（回應 9000）、以實際 AID 長度組出的 SELECT APDU 可命中回 9000、`findByName` 4 個名稱各自命中、未知／前後空白／大小寫不同回 null、null／空字串／空白回 null |
 | `ApduHitLogTest`（25） | 實機 APDU 命中紀錄純邏輯：matched／missed 儲存往返與 hex 正規化（小寫／空白／冒號轉大寫去分隔）、`fromStorage` 非法輸入（null／空／欄位不足或過多／數字格式錯／matched 非 0／1／hex 欄位非法）回 null、小寫 hex 正規化、`toStorage(null)` 空字串、`toDisplay`（命中含時間／行號／前綴／回應＋第二行 APDU、空回應「（空，僅回狀態字）」、line≤0 省略行號、未命中 6D00、null「尚無實機 APDU 紀錄」）、`formatSummary`（無紀錄／計數＋最近）、`formatTime`（指定 GMT+8／GMT 與預設時區）；方向 AE 最近 10 筆歷史：`pushEntry`（最新在 index 0、不改動傳入清單、limit 截斷最舊、`limit <= 0` 回空、`e == null` 原樣套 limit、略過 null）、`encodeHistory`／`decodeHistory`（多筆順序往返、非法／空行略過、limit 截斷、null／空字串、略過 null）、`toDisplayList`（空清單「尚無實機 APDU 紀錄」、`#N` 編號、跳過 null 且編號連續、max 截斷、max≤0 不截）、多筆 `formatSummary`（空清單／計數＋`#1` 最新、最多 10 筆）；單筆 `formatSummary` 保留「最近：」格式 |
 | `ApduRuleStatsTest`（21） | APDU 規則命中統計純邏輯：`bump`（新 key 為 1、既有 +1、不改動傳入 map、前綴正規化小寫／空白／冒號、null／空／非 hex 原樣回新 map、超過 maxRules 淘汰次數最少者、同次數淘汰最早加入者、既有 key 遞增不淘汰、maxRules ≤ 0 不限制、null 值視 0）、`encode`／`decode`（次數 desc＋前綴 asc 排序、round trip、前綴正規化與重複相加、非法行略過、null／空字串、encode 略過 null／空 key 與非正數）、`formatTop`（空 map「尚無規則命中統計」、名次格式 `1. 前綴 · N 次`、max 截斷、max ≤ 0 全部）、`totalHits`（加總、null／負數視 0、空 map） |
 | `ProfileStoreTest`（10） | `CardProfile` JSON round-trip、`ProfileStore` save/load/list/delete、備份槽、有 dump profile 篩選（≥16 bytes）、載入清單項目文字（UID／卡型／扇區數／金鑰數／dump bytes／更新時間）、存回 profile 更新 dump |
