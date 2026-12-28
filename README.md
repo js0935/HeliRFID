@@ -6,7 +6,7 @@
 
 一款 Android NFC／RFID 工具箱應用程式：門禁卡讀取與格式轉換、MIFARE Classic 金鑰字典測試／金鑰庫、金鑰恢復（nested / darkside / hardnested）、寫回卡片安全流程、Dump 編輯器、HCE 標籤模擬（多筆 NDEF／自訂 AID・APDU）
 
-[![Version](https://img.shields.io/badge/version-v4.12.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
+[![Version](https://img.shields.io/badge/version-v4.13.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Android](https://img.shields.io/badge/android-6.0%2B-green.svg)](https://developer.android.com/)
 
@@ -44,9 +44,9 @@ HeliRFID 是一款為 Android 設計的 NFC／RFID 工具箱，主打 **門禁�
 
 ### 下載 APK
 
-**最新版本：v4.12.0** (2026-12-28)
+**最新版本：v4.13.0** (2026-12-28)
 
-[📥 下載 v4.12.0 Release APK](https://github.com/js0935/HeliRFID/releases/tag/v4.12.0)（asset：`app-release.apk`）
+[📥 下載 v4.13.0 Release APK](https://github.com/js0935/HeliRFID/releases/tag/v4.13.0)（asset：`app-release.apk`）
 
 ### 安裝步驟
 
@@ -79,7 +79,7 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 5. **將手機靠近讀取器**：另一台 NFC 裝置或讀卡器靠近手機背面即可讀取
 6. **外部寫入（0xD6 UPDATE BINARY）**：讀卡器寫入後，回到模擬頁會顯示「已被外部寫入（時間）」並更新記錄清單
 
-### 自訂 AID / APDU 腳本（v4.5.0；v4.12.0 後強化）
+### 自訂 AID / APDU 腳本（v4.5.0；v4.13.0 強化）
 
 在 `HceActivity` 下方「自訂 AID / APDU 腳本」：
 
@@ -119,7 +119,7 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 
 ---
 
-## 金鑰模組（v4.12.0）
+## 金鑰模組（v4.13.0）
 
 | 工具 | 說明 |
 |---|---|
@@ -178,10 +178,11 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 
 ## 版本資訊
 
-### master（v4.12.0 之後，尚未發佈）
+### v4.13.0 (2026-12-28) - APDU 腳本模擬專精與實機命中紀錄
 
 - **APDU 腳本模擬專精（方向 AA）**：`ApduScript` 行尾 `#`／`//` 註解不再被吃進回應；嚴格解析只允許 hex、空白、冒號；`validate` 以「第 N 行：原因」列出錯誤行（解析與驗證共用同一套規則）、`isValidApduHex`、`explainHex`（命中行號／前綴／回應、空回應、未命中 6D00、格式錯誤）、`Entry.line`（1-based 原始行號，舊建構子保留 line=0）；`HceActivity` 新增 APDU 即時測試（用編輯區目前腳本，不必先儲存）與儲存前錯誤行 `AlertDialog`（最多列 10 行＋「…其餘 K 行」，可「仍要儲存」或「取消」）；AID 嚴格驗證需 5–16 bytes hex（10–32 碼，可含空白／冒號）；`activity_help.xml` HCE 章節與 `docs/TESTING.md` 同步
 - **HCE 實機除錯：APDU 命中紀錄（方向 AC）**：`ApduScript.matchEntry`（與 `matchHex` 同一套最長前綴比對，回傳命中 `Entry` 含 `line`／`prefixHex`／`responseHex`，沒命中回 null；`matchHex` 改用它）；新純邏輯 `ApduHitLog`（`Entry`、`matched`／`missed`、`toStorage`／`fromStorage`（`timeMillis|matched|ruleLine|prefixHex|responseHex|apduHex`，非法輸入回 null 不丟例外）、`formatTime`、`toDisplay`（命中行號／前綴／回應、空回應、未命中 6D00、null「尚無實機 APDU 紀錄」）、`formatSummary`）；`HceSimulationService` 於 `PREF="hce_v5"` 記錄 `apdu_last_hit`／命中數／未命中數（`recordApduHit`／`getLastApduHit`／`getApduHitCount`／`getApduMissCount`／`clearApduHitStats`）；`HceApduService` 每次 `processCommandApdu` 以 try/catch 記錄（記錄失敗不影響回應）；`HceActivity` 新增 `txtHceApduLastHit`（`onCreate`／`onResume` 更新）與「清除實機紀錄」鈕（`btnHceApduClearHit`）
+- **文件**：`activity_help.xml` HCE 章節、說明頁與 `docs/TESTING.md` 5.3 手動驗收同步（行內註解、錯誤行提示「仍要儲存」／「取消」、App 內測試 APDU、AID 5–16 bytes 驗證、實機 APDU 紀錄與清除）
 - **測試**：`ApduScriptTest` 7 → 26、`ApduHitLogTest`（13）→ 合計 **200 tests**
 
 ### v4.12.0 (2026-12-28) - WriteActivity 全流程背景化與可取消寫入

@@ -14,6 +14,37 @@
 
 ## 📅 版本歷史
 
+### [4.13.0] - 2026-12-28 - APDU 腳本模擬專精與實機命中紀錄
+
+#### 新增
+
+- **APDU 腳本行內註解＋嚴格解析與驗證（方向 AA）**：`ApduScript` 每行先切除第一個 `#` 或 `//` 之後的內容再 trim（修掉行尾註解被吃進回應的 bug，例 `00A40400=9000 # select` → 回應 `9000`）；`parse` 與 `validate` 共用嚴格規則（必須有 `=`、前綴非空且只含 hex、偶數長度，回應可空但只含 hex、偶數長度，分隔只允許空白與冒號 `:`）；`Entry` 新增 `line`（1-based 原始行號，保留 `Entry(String,String)` 建構子 line=0）；新增 `validate(text)` 以「第 N 行：原因」列出六類錯誤（缺少 `=`／指令前綴為空／指令前綴含非 hex 字元／指令前綴長度需為偶數／回應含非 hex 字元／回應長度需為偶數）、`isValidApduHex`、`explainHex`（命中行號／前綴／回應、空回應「（空，僅回狀態字）」、未命中 6D00、格式錯誤）
+- **App 內 APDU 即時測試與儲存前驗證（方向 AA）**：`activity_hce.xml`／`HceActivity` 新增 `editHceApduTest`（singleLine monospace）、`btnHceApduTest`「測試 APDU（用上方目前腳本）」、`txtHceApduTestResult`——直接以編輯區目前腳本 `ApduScript.parse`＋`explainHex` 顯示結果（不必先儲存、不跳 Toast）；`saveApduScript` 先嚴格驗證 AID（留空用預設；非空需只含 hex、偶數長度、5–16 bytes 即 10–32 碼，可含空白／冒號，不合格 Toast 並中止不儲存不註冊）；再以 `ApduScript.validate` 驗證腳本，有錯跳出 `AlertDialog`「APDU 腳本有 N 行錯誤」（最多列 10 行，超過加「…其餘 K 行」），可「仍要儲存」（狀態列加註「（已略過 N 行錯誤）」）或「取消」（狀態列「腳本有 N 行錯誤，未儲存」）；儲存邏輯抽出 `doSaveApduScript(aid, script)`
+- **HCE 實機 APDU 命中紀錄（方向 AC）**：`ApduScript.matchEntry`（與 `matchHex` 同一套最長前綴比對，回傳命中 `Entry` 含 `line`／`prefixHex`／`responseHex`，沒命中回 null；`matchHex` 改用它）；新純邏輯 `ApduHitLog`（`Entry`、`matched`／`missed`、`toStorage`／`fromStorage`（`timeMillis|matched(1/0)|ruleLine|prefixHex|responseHex|apduHex`，非法輸入回 null 不丟例外）、`formatTime`、`toDisplay`（命中／未命中／空回應／null「尚無實機 APDU 紀錄」）、`formatSummary`（計數＋最近一次））
+- **實機紀錄儲存與服務端記錄（方向 AC）**：`HceSimulationService` 於 `PREF="hce_v5"` 新增 `KEY_APDU_LAST_HIT`／`KEY_APDU_HIT_COUNT`／`KEY_APDU_MISS_COUNT` 與 `recordApduHit`（`synchronized`，寫最近一次＋計數）、`getLastApduHit`、`getApduHitCount`、`getApduMissCount`、`clearApduHitStats`；`HceApduService.processCommandApdu` 改以 `matchEntry` 比對，命中／未命中都記錄（`try/catch` 包住，記錄失敗不影響回應；未命中仍回 6D00）
+- **HceActivity 實機紀錄顯示與清除（方向 AC）**：`activity_hce.xml` 新增 `txtHceApduLastHit`（小字 monospace、可多行）與 `btnHceApduClearHit`「清除實機紀錄」；`refreshApduHitStatus()` 以 `ApduHitLog.formatSummary` 顯示「實機 APDU 紀錄：命中 X · 未命中 Y」＋最近一次（`onCreate`／`onResume` 更新）；清除呼叫 `clearApduHitStats` → 刷新 → Toast「已清除實機 APDU 紀錄」
+- **測試**：`ApduScriptTest` 7 → 24（方向 AA：行內註解、`validate` 六類錯誤與行號、合法腳本與 parse 行數一致、嚴格分隔、`isValidApduHex`、`explainHex`、`Entry.line`）→ 26（方向 AC：`matchEntry` 最長前綴／短前綴／未命中／空腳本）；新增 `ApduHitLogTest`（13：儲存往返、非法輸入、hex 正規化、`toDisplay`、`formatSummary`、`formatTime`）→ 合計 168 → 185 → **200 tests**
+
+#### 變更
+
+- **版本**：versionName 4.12.0 → **4.13.0**、versionCode 21 → **22**
+- **APDU 腳本解析更嚴格**：只允許 hex、空白、冒號；非 hex 字元、奇數長度、缺少 `=` 一律不進規則（儲存前會提示），不再默默刪字元
+- **AID 驗證更嚴格**：自訂 AID 需 5–16 bytes 的 hex（10–32 碼），不再默默刪除非 hex 字元
+
+#### 修復
+
+- **行尾註解被吃進回應**：`00A40400=9000 # select` 原本會被 `clean()` 解析成回應 `9000EC`，現已正確回 `9000`（`#` 與 `//` 行內註解皆支援）
+- **錯誤行默默略過**：儲存 APDU 腳本前會列出錯誤行號與原因，不再無聲忽略
+
+#### 文件
+
+- **`activity_help.xml`**：HCE 章節補行首／行尾 `#`、`//` 註解、儲存前驗證錯誤行（可仍要儲存）、App 內即時測試 APDU、AID 5–16 bytes hex、實機 APDU 命中紀錄與清除
+- **`README.md`**：HCE 核心功能與「自訂 AID / APDU 腳本」段落補行內註解、嚴格解析、儲存前驗證、App 內測試、AID 驗證、實機命中紀錄；版本資訊新增 v4.13.0 條目（方向 AA＋AC）；測試章節 200 tests、`ApduScriptTest`（26）、`ApduHitLogTest`（13）；專案規模 Java 156 個（另 18 個單元測試檔）
+- **`docs/TESTING.md`**：5.3 HCE 區塊補行內註解、錯誤行「仍要儲存」／「取消」、測試 APDU 命中／空回應／未命中／格式錯誤／不必先儲存、AID 驗證、實機紀錄（計數與最近內容、清除歸零、onResume 更新）；版本更新至 v4.13.0（versionCode 22）／200 tests；說明頁預期版本同步 v4.13.0
+- 版本 4.13.0（versionCode 22）
+
+---
+
 ### [4.12.0] - 2026-12-28 - WriteActivity 全流程背景化與可取消寫入
 
 #### 新增
@@ -778,6 +809,7 @@
 
 ## 🔗 版本比較連結
 
+[4.13.0]: https://github.com/js0935/HeliRFID/compare/v4.12.0...v4.13.0
 [4.12.0]: https://github.com/js0935/HeliRFID/compare/v4.11.0...v4.12.0
 [4.11.0]: https://github.com/js0935/HeliRFID/compare/v4.10.0...v4.11.0
 [4.10.0]: https://github.com/js0935/HeliRFID/compare/v4.9.0...v4.10.0
