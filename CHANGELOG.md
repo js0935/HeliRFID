@@ -14,6 +14,29 @@
 
 ## 📅 版本歷史
 
+### [4.11.0] - 2026-12-28 - 金鑰庫整合收尾與說明更新
+
+#### 新增
+
+- **Memory Dump 接金鑰庫（方向 N）**：新增 `KeyCandidates`（純邏輯，扇區候選金鑰順序：profile 同扇區 keyA／keyB → 其他 profile 金鑰 → 上一扇區成功 key → 605 常見＋內建＋auto_keys，大寫去重、略過非法 hex）、`DumpSync`（全部扇區讀到 → 組完整 dump 覆蓋 profile 並寫入 keyA／keyB；部分讀到 → 只更新讀到的金鑰與既有 dump 已讀 block，全新 profile 不留零填充假 dump；無金鑰不建檔）、`CardProfile.updateProfileBlock`（dump 為 null／長度不足／data 非 16 bytes → false）；`MemoryDumpActivity` 改背景執行緒讀取（按鈕停用防重入）、候選金鑰每把先 keyA 再 keyB、列描述標「keyA 命中／keyB 命中」、讀完同步金鑰庫並以 Toast 摘要；`NFCWriter.writeMifareBlock` 新增候選金鑰清單重載（舊簽章保留並 fallback 內建清單）；`WriteActivity` 寫入 block 使用金鑰庫＋常見金鑰候選、成功後以 `updateProfileBlock` 更新同 UID profile dump 並標「已更新金鑰庫 dump」／「金鑰庫沒有這張卡（僅寫入）」、偵測卡片顯示「金鑰庫：UID … · N 把金鑰 · dump X bytes」
+- **Dump 編輯器接金鑰庫（方向 R）**：`DumpEditorActivity` 新增「從金鑰庫載入」`btnLoadProfileDump`（列出 dump ≥ 16 bytes 的 profile：UID／卡型／扇區數／金鑰數／dump bytes／更新時間，點選載入編輯區）與「存回金鑰庫」`btnSaveToProfile`（`putDump`＋更新 `updatedAt`＋`save`）；外部匯入／清除後解除 `loadedProfileUid` 綁定；`ProfileStore.profilesWithDump`／`formatDumpProfileLabel`／`formatUpdatedAt`（純邏輯）
+- **App 內說明與 GitHub 說明同步（方向 T）**：`HelpActivity` 說明頁標題、頁首、頁尾版本改由 `BuildConfig.VERSION_NAME` 動態顯示（不再寫死 v4.1.0）；`activity_help.xml` 全面改寫符合現況（基本操作、主畫面功能、工具箱 5 大類 28 項＋4 張快速工具卡＋5 項貼卡快速選單、v4.4.0 起部分舊工具不從工具箱進入、金鑰模組、寫回卡片安全流程、Dump 編輯器、HCE、已知限制、免責）；`ToolCatalog` 分類說明更新（工具清單／數量不變）；`README.md` 核心功能與快速開始改為現況；GitHub About description／topics 更新；`docs/TESTING.md` 補說明頁與 GitHub 一致性驗收項
+- **測試**：新增 `KeyCandidatesTest`（11）、`ToolCatalogTest`（5）、`ProfileStoreTest` 6 → 10 → 合計 148 → **153 tests**；新增 `activity_dump_editor.xml` 兩顆按鈕（`btnLoadProfileDump`／`btnSaveToProfile`）
+
+#### 變更
+
+- **版本**：versionName 4.10.0 → **4.11.0**、versionCode 19 → **20**
+- **`app/build.gradle`**：開啟 `buildFeatures.buildConfig true`，讓 `BuildConfig.VERSION_NAME` 可供說明頁動態使用
+- **金鑰庫寫入**：`WriteActivity.btnWriteBlock` 候選金鑰改為 profile（同 UID）keyA[s]／keyB[s] → 其他 profile 金鑰 → `loadKnownKeys`＋`KeyDictionary.builtin`＋`loadAutoKeys`；`CloneActivity` 使用的 `DumpStore.saveDump` 維持不變
+
+#### 文件
+
+- **`README.md`**：版本標記與最新版本更新至 v4.11.0；「什麼是 HeliRFID？」、「核心功能一覽」、快速開始、專案規模、FAQ 同步現況（不再主推已移除工具）；版本資訊新增 v4.11.0 條目
+- **`docs/TESTING.md`**：更新至 v4.11.0（versionCode 20）／153 tests；第 1.2 節補說明頁動態版本與 GitHub 一致性驗收項
+- 版本 4.11.0（versionCode 20）
+
+---
+
 ### [4.10.0] - 2026-12-28 - 字典測試取消鈕與 Dump 編輯器寫回
 
 #### 新增
@@ -726,3 +749,10 @@
 - [問題追踪](https://github.com/js0935/HeliRFID/issues)
 - [貢獻指南](CONTRIBUTING.md)
 - [開發者指南](DEVELOPMENT.md)
+
+---
+
+## 🔗 版本比較連結
+
+[4.11.0]: https://github.com/js0935/HeliRFID/compare/v4.10.0...v4.11.0
+[4.10.0]: https://github.com/js0935/HeliRFID/compare/v4.9.0...v4.10.0

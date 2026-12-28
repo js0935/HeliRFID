@@ -6,7 +6,7 @@
 
 一款 Android NFC／RFID 工具箱應用程式：門禁卡讀取與格式轉換、MIFARE Classic 金鑰字典測試／金鑰庫、金鑰恢復（nested / darkside / hardnested）、寫回卡片安全流程、Dump 編輯器、HCE 標籤模擬（多筆 NDEF／自訂 AID・APDU）
 
-[![Version](https://img.shields.io/badge/version-v4.10.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
+[![Version](https://img.shields.io/badge/version-v4.11.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Android](https://img.shields.io/badge/android-6.0%2B-green.svg)](https://developer.android.com/)
 
@@ -44,9 +44,9 @@ HeliRFID 是一款為 Android 設計的 NFC／RFID 工具箱，主打 **門禁�
 
 ### 下載 APK
 
-**最新版本：v4.10.0** (2026-12-28)
+**最新版本：v4.11.0** (2026-12-28)
 
-[📥 下載最新 Release APK](https://github.com/js0935/HeliRFID/releases/latest)（asset：`app-release.apk`）
+[📥 下載 v4.11.0 Release APK](https://github.com/js0935/HeliRFID/releases/tag/v4.11.0)（asset：`app-release.apk`）
 
 ### 安裝步驟
 
@@ -114,7 +114,7 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 
 ---
 
-## 金鑰模組（v4.10.0）
+## 金鑰模組（v4.11.0）
 
 | 工具 | 說明 |
 |---|---|
@@ -173,12 +173,12 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 
 ## 版本資訊
 
-### master（v4.10.0 之後，尚未發佈）
+### v4.11.0 (2026-12-28) - 金鑰庫整合收尾與說明更新
 
-- **方向 N（Memory Dump／NFC 寫入接金鑰庫）**：`KeyCandidates`（候選金鑰順序：profile 同扇區 keyA／keyB → 其他 profile 金鑰 → 上一扇區成功 key → 605 常見＋內建＋auto_keys，大寫去重）、`DumpSync`（全扇區讀到寫完整 dump；部分讀到只更新金鑰與既有 dump 已讀 block）、`CardProfile.updateProfileBlock`；`MemoryDumpActivity` 背景讀取＋按鈕停用＋「keyA／keyB 命中」標記；`WriteActivity.btnWriteBlock` 用候選金鑰並更新 profile dump、偵測卡片顯示金鑰庫資訊
-- **方向 R（Dump 編輯器金鑰庫入口）**：`btnLoadProfileDump`「從金鑰庫載入」（列 dump ≥ 16 bytes 的 profile）、`btnSaveToProfile`「存回金鑰庫」；外部匯入／清除後解除綁定
-- **方向 T（使用說明同步）**：`HelpActivity` 標題與頁尾改由 `BuildConfig.VERSION_NAME` 動態填入；`activity_help.xml` 全面改寫（基本操作、主畫面功能、5 大類 28 項工具、金鑰模組、寫回卡片、Dump 編輯器、HCE、已知限制、法律免責）；`ToolCatalog` 分類說明同步
-- **測試**：新增 `ToolCatalogTest`（5）→ 合計 **153 tests**
+- **Memory Dump／NFC 寫入接金鑰庫（方向 N）**：`KeyCandidates`（候選金鑰順序：profile 同扇區 keyA／keyB → 其他 profile 金鑰 → 上一扇區成功 key → 605 常見＋內建＋auto_keys，大寫去重）、`DumpSync`（全扇區讀到寫完整 dump；部分讀到只更新金鑰與既有 dump 已讀 block；全新 profile 不留假 dump）、`CardProfile.updateProfileBlock`；`MemoryDumpActivity` 背景讀取＋按鈕停用＋每列「keyA／keyB 命中」＋讀完同步金鑰庫；`NFCWriter.writeMifareBlock` 候選金鑰重載（舊簽章 fallback 內建清單）；`WriteActivity` 以金鑰庫／常見金鑰候選寫入 block、成功更新同 UID profile dump（「已更新金鑰庫 dump」／「金鑰庫沒有這張卡（僅寫入）」）、偵測卡片顯示金鑰庫 UID／金鑰數／dump 大小
+- **Dump 編輯器金鑰庫入口（方向 R）**：`btnLoadProfileDump`「從金鑰庫載入」（列 dump ≥ 16 bytes 的 profile：UID／卡型／扇區數／金鑰數／dump bytes／更新時間）、`btnSaveToProfile`「存回金鑰庫」（`putDump`＋更新 `updatedAt`＋`save`）；外部匯入／清除後解除綁定；`ProfileStore.profilesWithDump`／`formatDumpProfileLabel`／`formatUpdatedAt`；`ProfileStoreTest` 6 → 10
+- **App 內使用說明與 GitHub 說明同步（方向 T）**：`HelpActivity` 說明頁版本改由 `BuildConfig.VERSION_NAME` 動態顯示（不再寫死 v4.1.0）；`activity_help.xml` 全面改寫符合現況（基本操作、主畫面功能、工具箱 5 大類 28 項＋4 張快速工具卡＋5 項貼卡快速選單、金鑰模組、寫回卡片安全流程、Dump 編輯器、HCE、已知限制、法律免責）；`ToolCatalog` 分類說明更新（工具清單／數量不變）；`README.md` 核心功能與快速開始改為現況；GitHub About description／topics 更新；`docs/TESTING.md` 補說明頁與 GitHub 一致性驗收項；`ToolCatalogTest`（5）；`app/build.gradle` 開啟 `buildFeatures.buildConfig true`
+- **測試**：`KeyCandidatesTest`（11）、`ProfileStoreTest` 6 → 10、`ToolCatalogTest`（5）→ 合計 **153 tests**
 
 ### v4.10.0 (2026-12-28) - 字典測試取消鈕與 Dump 編輯器寫回
 
