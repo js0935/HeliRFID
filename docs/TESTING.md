@@ -1,6 +1,6 @@
 # HeliRFID v4.16.0 真機測試清單（QA）
 
-本文件是 **真機驗收** 清單：照順序打勾即可。單元測試（`./gradlew test`，293 tests）覆蓋純邏輯，
+本文件是 **真機驗收** 清單：照順序打勾即可。單元測試（`./gradlew test`，312 tests）覆蓋純邏輯，
 這裡只列 **需要實機／實卡／讀卡器** 的項目。
 
 版本：v4.16.0（`versionCode 25`），分支 `master`
@@ -31,7 +31,7 @@
 
 ```bash
 export JAVA_HOME=<JDK 17>          # JDK 21 與 Gradle 8.0 不相容
-./gradlew test                     # 293 tests, 0 failures
+./gradlew test                     # 312 tests, 0 failures
 ./gradlew assembleDebug
 ./gradlew assembleRelease          # 需 keystore.properties
 ```
@@ -195,6 +195,7 @@ export JAVA_HOME=<JDK 17>          # JDK 21 與 Gradle 8.0 不相容
 ### 3.7 金鑰恢復（`KeyRecoveryActivity`）
 
 - [ ] 進入後狀態列顯示「內建 N 組字典金鑰 + 檔案金鑰，請掃描 MIFARE Classic 卡片」（N ≈ 161 + 605 + 檔案金鑰）
+- [ ] 若 `Downloads/HeliRFID/keys` 有多個 `.keys` 檔：狀態列顯示「內建 N 組字典金鑰 + 檔案金鑰（K 個檔案，載入 M 把 · 重複 D 已略過 · 無效 I 已略過），請掃描 MIFARE Classic 卡片」（無檔案時維持原訊息）；重複與無效 token 不重複載入
 - [ ] 貼卡 → 自動字典掃描：狀態列 `進度: x/16 sectors · 已試 N 把金鑰`、進度條推進、下方逐扇區結果；每把候選先試 keyA，失敗才試 keyB，成功結果顯示 `命中方式：keyA` 或 `命中方式：keyB`
 - [ ] **候選順序（金鑰庫優先）**：金鑰庫同扇區 keyA／keyB → 金鑰庫其他扇區 → 上一扇區成功金鑰 → 常見／內建／檔案金鑰 → MIFARE 自動金鑰（`auto_keys`）→ 自訂暴力破解（`??` 排最後）
 - [ ] **金鑰庫已有金鑰的扇區最快命中**：金鑰庫 profile 已存某扇區 keyA／keyB 時，該扇區應第一個命中，結果 `[...]` 來源標示「金鑰庫」（或該金鑰的已知來源標籤）
@@ -204,16 +205,19 @@ export JAVA_HOME=<JDK 17>          # JDK 21 與 Gradle 8.0 不相容
 - [ ] **DumpSync 寫回金鑰庫**：掃描成功後回金鑰庫可見同 UID profile，`keyA`／`keyB` 皆更新為 trailer 讀到的值；完成狀態顯示「完成! N 組金鑰嘗試，恢復 K/M 個金鑰 · 已更新金鑰庫」
 - [ ] **既有 dump 只更新已讀 trailer block**：原本有 dump 的 profile 掃描後，僅成功扇區的 trailer block（`sectorToBlock + blockCount - 1`）被更新，其他 block 與未成功扇區維持原樣
 - [ ] **全新卡片不產生零填充假 dump**：金鑰庫原本沒有該 UID → 掃描後建立 profile 且 dump 為 0 bytes（不寫入零填充假 dump，不加入 `completeSectors`）
+- [ ] 掃描結果上方顯示「候選字典：T 把 · 去重後 U 把（無效 I 已略過）」、缺漏扇區摘要（例「已找到 12/16 扇區 · 尚缺 4 個：1, 3–5」，連續 3 個以上壓縮為 a–b；全部找到顯示「全部 16 個扇區已找到金鑰」）與「建議下一步：…」（0 把→Darkside／hardnested；部分→Nested／hardnested；全部→可寫回金鑰庫或儲存）
 - [ ] 掃描中「**取消**」→ 狀態列「已取消（已驗證 N）」
 - [ ] 掃描中 Nested／Darkside／hardnested 按鈕被 disable
 - [ ] **Nested 攻擊**：字典已找到 ≥1 扇區後按 → 逐扇區嘗試，成功時結果多一行 `Sector x 找到金鑰（Key A）：xxxxxxxxxxxx`（寫入成功時另起一行「（已更新金鑰庫）」）；按取消 → 「已取消（已驗證 N）」
 - [ ] **Darkside 攻擊**：按 → 開始收集 nonce；若出現 `RAW_UNSUPPORTED`／`NOT_VULNERABLE` 屬正常（見 3.8）
+- [ ] Nested／Darkside 完成後狀態列顯示「Nested 完成：新找到 N 個扇區 · 已找到 x/y 扇區 · 尚缺 …」（Darkside 類推），結果區同步更新缺漏扇區摘要與下一步建議
 - [ ] **Nested／Darkside 寫回金鑰庫**：找到金鑰後回金鑰庫可見同 UID profile 更新（keyA 或 keyB）；keyB 結果只更新 keyB、不覆蓋既有 keyA（keyA 結果也不覆蓋既有 keyB）
 - [ ] **trailer block 更新**：金鑰庫已有該 UID 的 dump 時，Nested／Darkside 讀得到扇區 trailer → 僅該扇區 trailer block（0–31：`sector * 4 + 3`；32–39：`128 + (sector - 32) * 16 + 15`）更新，其餘 block 維持原樣；讀不到 trailer 時只更新金鑰、不顯示寫入失敗、不影響已找到結果
 - [ ] **全新卡不產生假 dump**：金鑰庫原本沒有該 UID → Nested／Darkside／hardnested 寫回後建立 profile 且 dump 為 0 bytes（不寫零填充假 dump）
 - [ ] **hardnested 樣本**：按 → 選一份樣本檔（格式見下）→ 狀態列顯示 uid / sector / 樣本數 / 不同 nt → 進度訊息「候選 N → parity 後 M → 交集 key K 把」→ 顯示 `key：xxxxxxxxxxxx`
 - [ ] 有貼卡時 hardnested 找到的 key 會顯示 `✓ 卡片驗證通過（Key A/B）` 或 `✗ 卡片驗證失敗`；驗證成功以目前卡片 UID 寫回金鑰庫，並由驗證 dump 更新該扇區 trailer block（僅該 block）
 - [ ] **hardnested 離線樣本**：未貼卡時解出 key → 以樣本 `sample.uid`／`sample.sector` 寫入金鑰庫（回金鑰庫列表可見該 UID profile，dump 為 0 bytes、無零填充假 dump）
+- [ ] 已貼卡且完成字典掃描後匯入 hardnested 樣本求解：結果尾端附缺漏扇區摘要與下一步建議；尚未字典掃描過就貼卡匯入樣本：顯示「（尚未字典掃描：貼卡掃描後可查看缺漏扇區與下一步）」
 - [ ] hardnested 按取消 → 「已取消（已驗證 N）」
 
 **hardnested 樣本檔格式（KEY=VALUE）**

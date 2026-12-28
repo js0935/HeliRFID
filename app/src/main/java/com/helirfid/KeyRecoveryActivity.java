@@ -31,6 +31,12 @@ public class KeyRecoveryActivity extends AppCompatActivity {
 
     List<byte[]> knownKeys = new ArrayList<>();
     List<String> knownKeySources = new ArrayList<>();
+    private int fileKeyCount = 0;
+    private int fileKeyDuplicate = 0;
+    private int fileKeyInvalid = 0;
+    private int lastCandidateTotal = 0;
+    private int lastCandidateUnique = 0;
+    private int lastCandidateInvalid = 0;
     Map<Integer, byte[]> recoveredKeys = new LinkedHashMap<>();
     Map<Integer, String> recoveryDetails = new LinkedHashMap<>();
 
@@ -241,13 +247,32 @@ public class KeyRecoveryActivity extends AppCompatActivity {
 
     private void loadFileKeys() {
         List<String> keyFiles = KeyManager.getKeyFileNames(this);
+        fileKeyCount = 0;
+        fileKeyDuplicate = 0;
+        fileKeyInvalid = 0;
         for (String fileName : keyFiles) {
-            List<byte[]> keys = KeyManager.loadKeys(this, fileName);
-            for (byte[] key : keys) {
+            // 方向 AP：每個 .keys 檔以同一規則解析，統計重複與無效 token
+            KeyDictionary.ParseStats stats = KeyManager.loadKeysStats(this, fileName);
+            fileKeyDuplicate += stats.duplicateCount;
+            fileKeyInvalid += stats.invalidCount;
+            for (String hex : stats.keys) {
+                byte[] key = KeyCandidates.hexToBytes(hex);
+                if (key == null) continue;
                 knownKeys.add(key);
                 knownKeySources.add(fileName);
+                fileKeyCount++;
             }
         }
+        StringBuilder st = new StringBuilder("內建 ").append(knownKeys.size())
+                .append(" 組字典金鑰 + 檔案金鑰");
+        if (!keyFiles.isEmpty()) {
+            st.append("（").append(keyFiles.size()).append(" 個檔案，載入 ").append(fileKeyCount).append(" 把");
+            if (fileKeyDuplicate > 0) st.append(" · 重複 ").append(fileKeyDuplicate).append(" 已略過");
+            if (fileKeyInvalid > 0) st.append(" · 無效 ").append(fileKeyInvalid).append(" 已略過");
+            st.append("）");
+        }
+        st.append("，請掃描 MIFARE Classic 卡片");
+        txtStatus.setText(st.toString());
     }
 
     private void recoverKeys() {
@@ -289,8 +314,14 @@ public class KeyRecoveryActivity extends AppCompatActivity {
                 txtResult.setText("暴力破解格式錯誤，最大支援 2 個 ??\n");
             }
         }
-        final List<String> baseKeys = new ArrayList<>(baseHexKeys);
-        final LinkedHashMap<String, String> baseSources = KeyCandidates.sourceMap(baseHexKeys, baseLabels);
+        // 方向 AP：合併並統計候選字典（正規化大寫、去重、非法略過）
+        final KeyRecoveryPlanner.DictionaryMerge merged =
+                KeyRecoveryPlanner.merge(baseHexKeys, baseLabels);
+        final List<String> baseKeys = new ArrayList<>(merged.keys);
+        final Map<String, String> baseSources = merged.sources;
+        lastCandidateTotal = merged.total;
+        lastCandidateUnique = merged.unique;
+        lastCandidateInvalid = merged.invalid;
         final ProfileStore store = ProfileStore.forContext(this);
         final CardProfile profile = store.load(uid);
         final int totalToTry = baseKeys.size();
@@ -490,7 +521,16 @@ public class KeyRecoveryActivity extends AppCompatActivity {
     private void buildResultText(int totalSectors) {
         StringBuilder sb = new StringBuilder();
         sb.append("金鑰恢復結果 (").append(recoveredKeys.size())
-                .append("/").append(totalSectors).append(" sectors)\n---\n");
+                .append("/").append(totalSectors).append(" sectors)\n");
+        if (lastCandidateTotal > 0) {
+            sb.append("候選字典：").append(lastCandidateTotal).append(" 把 · 去重後 ")
+                    .append(lastCandidateUnique).append(" 把");
+            if (lastCandidateInvalid > 0) sb.append(" · 無效 ").append(lastCandidateInvalid).append(" 已略過");
+            sb.append("\n");
+        }
+        // 方向 AP：缺漏扇區摘要與下一步建議
+        sb.append(KeyRecoveryPlanner.missingSummary(totalSectors, recoveredKeys.keySet())).append("\n");
+        sb.append("建議下一步：").append(KeyRecoveryPlanner.nextStep(totalSectors, recoveredKeys.size())).append("\n---\n");
         for (int s = 0; s < totalSectors; s++) {
             String detail = recoveryDetails.get(s);
             if (detail != null) sb.append(detail).append("\n");
@@ -637,15 +677,16 @@ public class KeyRecoveryActivity extends AppCompatActivity {
                     }
                 }
             }
+            buildResultText(sectorCount);
             final int n = found;
             final boolean wasCancelled = cancel.get();
+            final String plan = KeyRecoveryPlanner.missingSummary(sectorCount, recoveredKeys.keySet());
             runOnUiThread(() -> {
                 setBusy(false);
                 if (wasCancelled) {
                     txtStatus.setText("已取消（已驗證 " + n + "）");
                 } else {
-                    txtStatus.setText("Nested 完成：新找到 " + n + " 個扇區（共 "
-                            + recoveredKeys.size() + "/" + sectorCount + "）");
+                    txtStatus.setText("Nested 完成：新找到 " + n + " 個扇區 · " + plan);
                 }
             });
         }).start();
@@ -691,15 +732,16 @@ public class KeyRecoveryActivity extends AppCompatActivity {
                     }
                 }
             }
+            buildResultText(sectorCount);
             final int n = found;
             final boolean wasCancelled = cancel.get();
+            final String plan = KeyRecoveryPlanner.missingSummary(sectorCount, recoveredKeys.keySet());
             runOnUiThread(() -> {
                 setBusy(false);
                 if (wasCancelled) {
                     txtStatus.setText("已取消（已驗證 " + n + "）");
                 } else {
-                    txtStatus.setText("Darkside 完成：新找到 " + n + " 個扇區（共 "
-                            + recoveredKeys.size() + "/" + sectorCount + "）");
+                    txtStatus.setText("Darkside 完成：新找到 " + n + " 個扇區 · " + plan);
                 }
             });
         }).start();
@@ -795,6 +837,13 @@ public class KeyRecoveryActivity extends AppCompatActivity {
                     }
                     sb.append('\n');
                 }
+            }
+            // 方向 AP：已掃描過目前卡片時，附上缺漏扇區與下一步建議（離線樣本不混用卡片扇區數）
+            if (tag != null && lastSectorCount > 0) {
+                sb.append('\n').append(KeyRecoveryPlanner.missingSummary(lastSectorCount, recoveredKeys.keySet())).append('\n');
+                sb.append("建議下一步：").append(KeyRecoveryPlanner.nextStep(lastSectorCount, recoveredKeys.size())).append('\n');
+            } else if (tag != null) {
+                sb.append("\n（尚未字典掃描：貼卡掃描後可查看缺漏扇區與下一步）\n");
             }
             final String out = sb.toString();
             final int nVerified = verified;

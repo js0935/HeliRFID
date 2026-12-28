@@ -49,6 +49,53 @@ public class KeyDictionaryTest {
     }
 
     @Test
+    public void parseKeysTextStatsNormalizesDedupesAndCounts() {
+        String text = "# MCT keys\n"
+                + "ffffffffffff\n"
+                + "A0A1A2A3A4A5\n"
+                + "FFFFFFFFFFFF\n"
+                + "  d3f7d3f7d3f7  \n"
+                + "\n"
+                + "// comment\n"
+                + "not-a-key\n"
+                + "1234\n"
+                + "001122334455 66778899AABB\n"
+                + "001122334455\n";
+        KeyDictionary.ParseStats stats = KeyDictionary.parseKeysTextStats(text);
+        assertEquals(5, stats.keys.size());
+        assertEquals(7, stats.validCount);   // 5 把唯一 + 2 筆重複
+        assertEquals(2, stats.invalidCount);
+        assertEquals(2, stats.duplicateCount);
+        assertEquals("FFFFFFFFFFFF", stats.keys.get(0));
+        assertEquals("A0A1A2A3A4A5", stats.keys.get(1));
+        assertEquals("D3F7D3F7D3F7", stats.keys.get(2));
+        assertEquals("001122334455", stats.keys.get(3));
+        assertEquals("66778899AABB", stats.keys.get(4));
+    }
+
+    @Test
+    public void parseKeysTextStatsNullAndEmpty() {
+        KeyDictionary.ParseStats a = KeyDictionary.parseKeysTextStats(null);
+        assertTrue(a.keys.isEmpty());
+        assertEquals(0, a.validCount);
+        assertEquals(0, a.invalidCount);
+        assertEquals(0, a.duplicateCount);
+        KeyDictionary.ParseStats b = KeyDictionary.parseKeysTextStats("");
+        assertTrue(b.keys.isEmpty());
+        assertEquals(0, b.validCount + b.invalidCount + b.duplicateCount);
+    }
+
+    @Test
+    public void parseKeysTextStatsResultUnmodifiable() {
+        KeyDictionary.ParseStats stats = KeyDictionary.parseKeysTextStats("FFFFFFFFFFFF\n");
+        try {
+            stats.keys.add("000000000000");
+            org.junit.Assert.fail("keys 應為不可修改");
+        } catch (UnsupportedOperationException expected) {
+        }
+    }
+
+    @Test
     public void parseMfd1k() {
         byte[] dump = new byte[1024];
         // sector 0 trailer = block 3 → offset 48；keyA at +0..5、keyB at +10..15

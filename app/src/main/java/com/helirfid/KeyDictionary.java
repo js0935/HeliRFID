@@ -1,6 +1,7 @@
 package com.helirfid;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -57,6 +58,52 @@ public final class KeyDictionary {
             }
         }
         return out;
+    }
+
+    /** 方向 AP：字典檔案解析統計（keys 為大寫去重、保留首次出現順序） */
+    public static class ParseStats {
+        public final List<String> keys;
+        public final int validCount;
+        public final int invalidCount;
+        public final int duplicateCount;
+
+        public ParseStats(List<String> keys, int validCount, int invalidCount, int duplicateCount) {
+            this.keys = Collections.unmodifiableList(new ArrayList<>(keys));
+            this.validCount = validCount;
+            this.invalidCount = invalidCount;
+            this.duplicateCount = duplicateCount;
+        }
+    }
+
+    /**
+     * 方向 AP：解析 MCT .keys／字典文字並統計重複與無效 token。
+     * 規則與 {@link #parseKeysText(String)} 相同（`#`／`//` 註解、空白逗號分號分隔、
+     * 取 hex 後需 12 碼），但金鑰大寫去重、保留首次出現順序。
+     * 無效 token：解析後 hex 長度不為 12；合法重複：正規化後已出現過。
+     */
+    public static ParseStats parseKeysTextStats(String text) {
+        LinkedHashSet<String> unique = new LinkedHashSet<>();
+        int valid = 0;
+        int invalid = 0;
+        int duplicates = 0;
+        if (text != null) {
+            for (String line : text.split("\\r?\\n")) {
+                String t = line.trim();
+                if (t.isEmpty() || t.startsWith("#") || t.startsWith("//")) continue;
+                String[] parts = t.split("[\\s,;]+");
+                for (String p : parts) {
+                    if (p.isEmpty()) continue;
+                    String h = p.replaceAll("[^0-9A-Fa-f]", "").toUpperCase(Locale.US);
+                    if (h.length() != 12) {
+                        invalid++;
+                        continue;
+                    }
+                    valid++;
+                    if (!unique.add(h)) duplicates++;
+                }
+            }
+        }
+        return new ParseStats(new ArrayList<>(unique), valid, invalid, duplicates);
     }
 
     /** M1T key.mfd / dump：從 sector trailer 抓 key A / B（1K=1024、4K=4096） */

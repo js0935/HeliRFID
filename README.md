@@ -22,7 +22,7 @@ HeliRFID 是一款為 Android 設計的 NFC／RFID 工具箱，主打 **門禁�
 
 - **門禁卡讀取**：UID、8 碼／10 碼十進位、Wiegand 26/34（另顯示 32/37/40）、複製風險分析、金鑰測試（單扇區／跨磁區）、歷史記錄與匯出 CSV
 - **工具箱 5 大類 28 項**：讀取／辨識 6、Dump／分析 5、金鑰／認證 9、模擬／HCE 3、除錯／進階 5；上方 4 張快速工具卡（Access Conditions／Value Block／BCC／Hex+ASCII）＋貼卡快速選單 5 項（詳見「工具箱功能分類」）
-- **金鑰模組**：字典測試（605 常見金鑰＋83 內建＋M1T auto_keys＋自訂 `.keys`/`.mfd`；加速、快速模式前 20 把、取消鈕、自動存金鑰庫）、金鑰庫（列表／載入／刪除／整庫 zip 匯出匯入）、金鑰恢復（字典掃描接金鑰庫／keyB／auto_keys／暴力；Nested／Darkside／hardnested 統一 DumpSync 寫回＋trailer 更新）、驗證地圖、進階金鑰檔案（Std／Extended／Hotel 模板）
+- **金鑰模組**：字典測試（605 常見金鑰＋83 內建＋M1T auto_keys＋自訂 `.keys`/`.mfd`；加速、快速模式前 20 把、取消鈕、自動存金鑰庫）、金鑰庫（列表／載入／刪除／整庫 zip 匯出匯入）、金鑰恢復（字典掃描接金鑰庫／keyB／auto_keys／暴力；Nested／Darkside／hardnested 統一 DumpSync 寫回＋trailer 更新；缺漏扇區摘要與下一步建議、字典去重統計）、驗證地圖、進階金鑰檔案（Std／Extended／Hotel 模板）
 - **寫回卡片的安全流程**：差異預覽 → 確認（含 trailer 需二次確認 UID／`WRITE TRAILER`）→ 寫前備份 → 寫入＋讀回驗證 → 失敗還原；由金鑰檔案管理與 Dump 編輯器共用
 - **Dump 編輯器**：block hex＋ASCII、value block／sector trailer 解碼與權限文字、編輯 32 hex、**從金鑰庫載入**／**存回金鑰庫**、匯入匯出與寫回卡片（1K／4K）；可匯入外部原始二進位 `.bin` 與標準 `.eml`（裸 32 碼 hex 行；空／無效檔提示失敗且不清掉目前資料）
 - **Memory Dump／NFC 寫入金鑰庫整合**：同 UID profile 金鑰優先（keyA 再 keyB）、Memory Dump 背景讀取＋進度列／狀態文字／取消鈕（保留已讀 block 與已命中金鑰、離開畫面自動取消），完成後更新金鑰庫 dump；**匯出 `.bin` 為原始二進位**（16 bytes/block、block 對齊、失敗／跳號補 00、不輸出失敗文字列）、**`.eml` 為標準文字格式**（`+Sector:` 標頭＋每 block 一行 32 碼 hex，可被 Dump 編輯器重新匯入）；NFC 寫入 block 成功後更新同 UID profile dump；WriteActivity 所有寫入動作（Classic 區塊／NDEF／UL 頁面／UID clone／Block 0／NTAG 密碼・解除・鎖定・格式化）都在背景執行並共用進度列／取消鈕
@@ -127,7 +127,7 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 | 字典測試（`KeyManagementActivity`） | 常見金鑰 **605 把**（`res/raw/keys_known.txt`）＋內建 83 把＋M1T `auto_keys/<uid>.key.mfd`＋自訂 MCT `.keys`／M1T `.mfd`；**測完自動存金鑰庫**、掃到同 UID 卡自動載入金鑰庫金鑰；結果匯出 `.mfd`、`.keys`；**加速**：每扇區先試上一扇區成功的 keyA／keyB → 已找到金鑰快取 → 字典，可勾「快速模式（只試常見前 20 把＋上一扇區成功的 key）」；進度顯示 `sector x/y · 本扇區 N 把 · 累計 M 把 · 找到 K`，結果依扇區排序並標「keyA 命中／keyB 命中」；**取消鈕**：等待貼卡與測試進行中皆可取消，取消後保留已找到金鑰（狀態列開頭「已取消（已驗證 N 扇區 · 找到 K 扇區 · 試 M 次 · T ms）」），有命中照常存金鑰庫 |
 | 金鑰庫（`CardProfile`／`ProfileStore`／`ProfileArchive`） | `filesDir/profiles/<uid>.json`（UID・卡型・扇區數・keyA/keyB・dump・時間戳）；「金鑰庫」列表（點載入／長按刪除）、「匯出庫」「匯入庫」整庫 zip（FileProvider 分享；同名覆蓋、壞檔略過、防 zip-slip） |
 | 驗證地圖（`AuthMapActivity`） | 逐扇區顯示 `S00 ✓ A=… B=…`（`KeyTester.test`）；**進度條＋取消鈕**，掃描中鎖按鈕 |
-| 金鑰恢復（`KeyRecoveryActivity`） | 字典掃描候選順序：**金鑰庫同扇區 keyA／keyB → 金鑰庫其他扇區 → 上一扇區成功金鑰 → 常見／內建／檔案金鑰 → MIFARE 自動金鑰（`auto_keys`）→ 自訂暴力破解（`??`，排最後）**；每把先試 keyA 失敗再試 keyB，結果標示來源與「命中方式：keyA／keyB」；進度：`sector x/y · 已試 N 把金鑰 · 找到 M`；掃描結果以 `DumpSync` 寫回金鑰庫（更新 `keyA`／`keyB` 與已讀 trailer block、不覆蓋其他既有 dump、全新卡片不留零填充假 dump）→ **Nested 攻擊**／**Darkside 攻擊**／**hardnested 樣本**（選檔 → `HardnestedCore.solve` → 顯示 key，貼卡時驗證）；**Nested／Darkside／hardnested 找到的金鑰統一由 `DumpSync` 寫回金鑰庫**（Nested／Darkside 嘗試讀取該扇區 trailer 更新既有 dump 的 trailer block，讀不到只更新金鑰；hardnested 貼卡由驗證 dump 取 trailer、離線樣本以 `sample.uid` 寫入；keyB 只更新 keyB 不覆蓋既有 keyA、全新 profile 不留零填充假 dump）；**進度條＋取消鈕**（取消顯示「已取消（已驗證 N）」）；找到的 key 自動寫入金鑰庫 |
+| 金鑰恢復（`KeyRecoveryActivity`） | 字典掃描候選順序：**金鑰庫同扇區 keyA／keyB → 金鑰庫其他扇區 → 上一扇區成功金鑰 → 常見／內建／檔案金鑰 → MIFARE 自動金鑰（`auto_keys`）→ 自訂暴力破解（`??`，排最後）**；每把先試 keyA 失敗再試 keyB，結果標示來源與「命中方式：keyA／keyB」；進度：`sector x/y · 已試 N 把金鑰 · 找到 M`；掃描結果以 `DumpSync` 寫回金鑰庫（更新 `keyA`／`keyB` 與已讀 trailer block、不覆蓋其他既有 dump、全新卡片不留零填充假 dump）→ **Nested 攻擊**／**Darkside 攻擊**／**hardnested 樣本**（選檔 → `HardnestedCore.solve` → 顯示 key，貼卡時驗證）；**Nested／Darkside／hardnested 找到的金鑰統一由 `DumpSync` 寫回金鑰庫**（Nested／Darkside 嘗試讀取該扇區 trailer 更新既有 dump 的 trailer block，讀不到只更新金鑰；hardnested 貼卡由驗證 dump 取 trailer、離線樣本以 `sample.uid` 寫入；keyB 只更新 keyB 不覆蓋既有 keyA、全新 profile 不留零填充假 dump）；**進度條＋取消鈕**（取消顯示「已取消（已驗證 N）」）；方向 AP：多個 `.keys` 檔以 `KeyDictionary.parseKeysTextStats` 解析並統計重複／無效 token，字典候選以 `KeyRecoveryPlanner.merge` 去重統計（結果顯示「候選字典：T 把 · 去重後 U 把 · 無效 I 已略過」），掃描／Nested／Darkside／hardnested（已掃描目前卡片時）結果附缺漏扇區摘要（如「已找到 12/16 扇區 · 尚缺 4 個：1, 3–5」，連續 3 個以上壓縮為 a–b）與下一步建議（全部→可寫回金鑰庫或儲存；部分→Nested／hardnested；0 把→Darkside／hardnested）；找到的 key 自動寫入金鑰庫 |
 | 進階金鑰檔案（`AdvancedKeyManagerActivity`） | 建立 Std/Extended/Hotel 模板 `.keys`；**從檔案載入 `.mfd`/`.keys`**（顯示金鑰數）並匯出 `.keys` |
 | **寫回卡片**（`WritePlan`／`CardWriter`／`WriteDiff`／`WriteBackFlow`） | `KeyManagementActivity` 按「寫回卡片（金鑰庫 dump）」、`DumpEditorActivity` 按「寫回卡片」（用目前編輯中的 dump，1K／4K；同 UID 金鑰庫帶入 keyA／keyB）：差異預覽（前 20 筆 block 舊→新 hex）→ 確認 →（勾 trailer 需再輸入 UID 或 `WRITE TRAILER`）→ **寫前備份**（存 `ProfileStore` 備份槽）→ 逐 block 寫入（進度＋取消）→ **讀回驗證** → 失敗問「要用備份還原嗎？」；**預設跳過 sector trailer** |
 | **Dump 檢視／編輯**（`DumpView`） | `DumpEditorActivity` 每個 block 顯示 hex＋ASCII，下方解碼：value block（value／addr）、trailer（Key A／Access bits＋補數／GPB／Key B）、`C1C2C3` 與 MF1S50 權限文字；點 block 可編輯（驗證 32 hex）；可把編輯後的 dump **寫回卡片**（等待貼卡可取消、金鑰取自金鑰庫同 UID profile）；**從金鑰庫載入**（列 dump ≥ 16 bytes 的 profile：UID · 卡型 · 扇區數 · 金鑰數 · dump bytes · 更新時間）並可**存回金鑰庫**（更新原 profile dump；外部匯入／清除後解除綁定）；匯入外部 `.bin` 原始二進位或標準 `.eml`（裸 32 碼 hex 行、`+Sector:` 標頭、舊 `Block: HEX`／`0: HEX` 皆可解析；空／無效 `.eml` 提示「匯入失敗: 檔案沒有可解析的區塊」且不清掉目前資料） |
@@ -181,6 +181,8 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 
 ### master（v4.16.0 之後，尚未發佈）
 
+- **金鑰恢復徹底化（方向 AP）**：新增純邏輯 `KeyRecoveryPlanner`（不 import Android）：`DictionaryMerge`／`merge(hexKeys, labels)`（`KeyCandidates.normalize` 正規化大寫、去重、保留首次出現與首個來源標籤（首次為空也不覆蓋）、統計 `total`／`unique`／`invalid`／`duplicates`、回傳不可修改清單與 map、不改動傳入清單）、`missingSectors(sectorCount, found)`（0..sectorCount-1 缺漏扇區升冪，found 超界／負數／null 安全、sectorCount <= 0 回空清單）、`formatSectorList`（排序去重、連續 ≥3 壓縮 `a–b`、2 個以逗號分隔、空或全負數回「無」）、`missingSummary`（「已找到 x/y 扇區 · 尚缺 N 個：…」／「全部 y 個扇區已找到金鑰」／sectorCount <= 0「尚未取得扇區數（請貼卡掃描）」）、`nextStep`（0 扇區→先掃卡；0 把→Darkside／hardnested；部分→Nested／hardnested；全部→可寫回金鑰庫或儲存；foundCount 夾在 0..sectorCount）；`KeyDictionary.ParseStats`／`parseKeysTextStats`（解析 `.keys` 文字統計 `validCount`／`invalidCount`／`duplicateCount`，大寫去重保留首次順序、回傳不可修改清單）；`KeyManager.loadKeysStats`（UTF-8 讀檔，`loadKeys` 改走同一解析）；`KeyRecoveryActivity`：載入多個 `.keys` 統計重複／無效並顯示於狀態列、字典候選以 `KeyRecoveryPlanner.merge` 去重統計並於結果顯示「候選字典：T 把 · 去重後 U 把 · 無效 I 已略過」、掃描／Nested／Darkside／hardnested（已掃描目前卡片時）結果附缺漏扇區摘要與建議下一步；`KeyDictionaryTest` 7 → 10、新增 `KeyRecoveryPlannerTest`（16）→ 測試 293 → **312 tests**；版本維持 4.16.0／versionCode 25（未發佈）
+- **文件（方向 AP）**：`activity_help.xml` 金鑰恢復段補缺漏扇區／下一步建議／字典去重統計；`docs/TESTING.md` 3.7 補手動驗收（多檔 `.keys` 狀態列統計、結果候選字典統計、缺漏扇區壓縮、下一步建議、Nested／Darkside 完成狀態、hardnested 附摘要）與測試數 312；`README.md` 金鑰模組列表與金鑰恢復段、測試章節 312 tests 與 `KeyRecoveryPlannerTest`（16）／`KeyDictionaryTest`（10）、專案規模 Java 161 個／測試檔 24 個
 - **HCE 自訂 AID／APDU 腳本加入「載入範本」（方向 AO）**：新增純邏輯 `ApduTemplates`（不 import Android）：`Template`（`name`／`note`／`aidHex`／`script`）、`all()`（不可修改清單，提供 4 個可直接用範本：NDEF Type 4 基本 `D2760000850101`、EMV 支付（Visa AID） `A0000000031010`、ISO 7816 通用選卡 `A0000006472F0001`、門禁自訂 AID 起手式 `F001020304050607`；每個 script 通過 `ApduScript.validate` 且有 `00A40400` 選 AID 規則）、`findByName(name)`（名稱完全相符，null／找不到回 null）；`activity_hce.xml` 新增 `btnHceApduTemplate`「載入範本」；`HceActivity.showTemplatePicker()` 以 AlertDialog 標題「APDU 範本」列出 4 個「name — note」選項與取消鈕，`applyTemplate(t)` 只填入 AID／腳本編輯區、狀態列顯示「已載入範本「name」（尚未儲存，請確認後按儲存 APDU 腳本）」、清空測試 APDU 結果，不自動儲存／註冊 AID／動實機紀錄或統計；新增 `ApduTemplatesTest`（11）→ 測試 282 → **293 tests**；版本維持 4.16.0／versionCode 25（未發佈）
 - **文件（方向 AO）**：`activity_help.xml` HCE 章節補「載入範本」四個範本、只填入編輯區（尚未儲存）、按「儲存 APDU 腳本」才驗證並註冊 AID、可自行修改；`README.md` HCE 段落與核心功能列補 APDU 範本、測試章節 293 tests 與 `ApduTemplatesTest`（11）、專案規模 Java 160 個／測試檔 23 個；`docs/TESTING.md` 5.3 HCE 補手動驗收（4 個範本、NDEF 範本填入與狀態列、取消不改編輯區、儲存後規則數與 AID 註冊結果、測試 APDU 回 9000、實機紀錄／統計不變）與測試數 293
 
@@ -347,7 +349,7 @@ keyPassword=***
 
 ### 專案規模
 
-- Java 檔案：160 個（另 23 個單元測試檔）
+- Java 檔案：161 個（另 24 個單元測試檔）
 - Activities：96 個（manifest 宣告 95 個）
 - Services：5 個
 - Receivers/Providers：2 個（1＋1）
@@ -361,8 +363,8 @@ keyPassword=***
 
 ```bash
 export JAVA_HOME=<JDK 17>
-./gradlew test     # 293 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample /
-                   #   KeyDictionary / KeyTester / KeyCandidates / DumpSyncSingleKey / DumpReadUi / DumpExport / NdefCodec / ApduScript / ApduTemplates / ApduHitLog / ApduRuleStats / ProfileStore /
+./gradlew test     # 312 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample /
+                   #   KeyDictionary / KeyRecoveryPlanner / KeyTester / KeyCandidates / DumpSyncSingleKey / DumpReadUi / DumpExport / NdefCodec / ApduScript / ApduTemplates / ApduHitLog / ApduRuleStats / ProfileStore /
                    #   ProfileArchive / WritePlan / WriteDiff / WriteBackFlow / DumpView / ToolCatalog / WriteUi）
 ```
 
@@ -372,7 +374,8 @@ export JAVA_HOME=<JDK 17>
 | `DarksideAttackTest`（9） | DarksideCore 候選與金鑰推導、DarksideSample parse/serialize、attackOffline |
 | `HardnestedCoreTest`（16） | hardnested 核心（C 版向量）：keystream、候選數、parity 過濾、候選→key、多樣本交集 |
 | `HardnestedSampleTest`（14） | 樣本 parse/serialize round-trip、壞輸入、統計 |
-| `KeyDictionaryTest`（7） | 內建字典、MCT `.keys`、M1T `.mfd`（1K/4K）、auto_keys 檔名規則、`res/raw/keys_known.txt` |
+| `KeyDictionaryTest`（10） | 內建字典、MCT `.keys`、M1T `.mfd`（1K/4K）、auto_keys 檔名規則、`res/raw/keys_known.txt`；方向 AP `parseKeysTextStats`（正規化大寫去重保留首次順序、`validCount`／`invalidCount`／`duplicateCount` 統計、null／空字串回空、結果不可修改） |
+| `KeyRecoveryPlannerTest`（16） | 方向 AP 金鑰恢復純邏輯：`merge`（null 輸入回空、正規化大寫去重保留首次標籤、非法計數、labels 不足／null 用 `""`、首個空標籤不被覆蓋、不改動輸入、結果不可修改）、`missingSectors`（一般／null（含 null 元素）／超界／負數／sectorCount <= 0、4K 40 扇區）、`formatSectorList`（空與全負數回「無」、單一／2 個逗號分隔／3 個以上壓縮 `a–b`／混合／未排序與重複／忽略負數）、`missingSummary`（尚未取得扇區數／全部找到／0 找到／部分／4K）、`nextStep`（0 扇區、0 把、部分、全部、超過與負數夾住、4K） |
 | `KeyTesterTest`（13） | 進度文字、舊 `KEY_ENTRIES` 表完整性；候選排序（上一扇區 key→快取→字典）、快速模式前 20 把、`promoteKey`、`runCandidates`（keyA/keyB 命中、取消、進度回呼）、`buildResultSummary`（完成／取消摘要、排序與 keyA/keyB 標記） |
 | `KeyCandidatesTest`（18） | `KeyCandidates.forSector`（金鑰庫同扇區→其他→上一扇區→base 順序、大寫去重、非法金鑰略過、hex→bytes）、方向 AI `sourceMap`（正規化並保留第一個 label、重複金鑰即使首個 label 為空也不覆蓋、非法／null 略過、labels 不足或 null 用 `""`、不改動傳入清單）、`labelFor`（命中／fallback／非法 hex／空白 label／null sources 或 fallback）、`CardProfile.updateProfileBlock` 邊界、`DumpSync`（完整 dump 建立／覆蓋、部分讀取只更新已讀 block 與金鑰、不覆蓋殘缺 dump、無金鑰不建檔、小 profile 擴充 4K） |
 | `DumpSyncSingleKeyTest`（11） | 方向 AJ 單把金鑰寫回：`trailerBlockIndex` 邊界（0→3、1→7、15→63、31→127、32→143、39→255、-1／40／極值越界→-1）、`singleKeyResult`（keyA／keyB 只設單邊、trailer clone 進 `readBlocks` 且不加入 `completeSectors`、trailer null／長度非 16 不進 readBlocks、非法 sector／sectorCount／keyHex 回 null、4K 扇區 trailer）、`DumpSync.apply` 搭配（全新 profile dump 保持 0 bytes、既有 profile 只更新 trailer block、keyB 不覆蓋既有 keyA、keyA 保留既有 keyB） |

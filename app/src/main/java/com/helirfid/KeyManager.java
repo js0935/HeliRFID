@@ -9,9 +9,11 @@ import android.os.Environment;
 
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileReader;
+import java.io.FileInputStream;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -37,28 +39,30 @@ public class KeyManager {
         return names;
     }
 
+    /**
+     * 方向 AP：讀取 .keys 檔並回傳解析統計（與 KeyDictionary.parseKeysTextStats 同一規則：
+     * 支援 `#`／`//` 註解、空白逗號分號分隔、大寫去重、略過無效 token 並計數）。
+     */
+    public static KeyDictionary.ParseStats loadKeysStats(Context context, String fileName) {
+        List<String> lines = new ArrayList<>();
+        File file = new File(getKeyDir(context), fileName);
+        if (file.exists()) {
+            try (BufferedReader br = new BufferedReader(
+                    new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = br.readLine()) != null) lines.add(line);
+            } catch (IOException e) {
+                LogUtil.e("KeyManager", "Load failed: " + e.getMessage());
+            }
+        }
+        return KeyDictionary.parseKeysTextStats(String.join("\n", lines));
+    }
+
     public static List<byte[]> loadKeys(Context context, String fileName) {
         List<byte[]> keys = new ArrayList<>();
-        File file = new File(getKeyDir(context), fileName);
-        if (!file.exists()) return keys;
-
-        try (BufferedReader br = new BufferedReader(new FileReader(file))) {
-            String line;
-            while ((line = br.readLine()) != null) {
-                line = line.trim();
-                if (line.isEmpty() || line.startsWith("#")) continue;
-                String hex = line.replace(" ", "");
-                if (hex.length() == 12) {
-                    byte[] key = new byte[6];
-                    for (int i = 0; i < 6; i++) {
-                        key[i] = (byte) ((Character.digit(hex.charAt(i*2), 16) << 4)
-                                + Character.digit(hex.charAt(i*2+1), 16));
-                    }
-                    keys.add(key);
-                }
-            }
-        } catch (IOException e) {
-            LogUtil.e("KeyManager", "Load failed: " + e.getMessage());
+        for (String hex : loadKeysStats(context, fileName).keys) {
+            byte[] key = KeyCandidates.hexToBytes(hex);
+            if (key != null) keys.add(key);
         }
         return keys;
     }
