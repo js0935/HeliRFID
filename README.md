@@ -301,7 +301,7 @@ keyPassword=***
 
 ```bash
 export JAVA_HOME=<JDK 17>
-./gradlew test     # 123 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample /
+./gradlew test     # 126 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample /
                    #   KeyDictionary / KeyTester / NdefCodec / ApduScript / ProfileStore /
                    #   ProfileArchive / WritePlan / WriteDiff / DumpView）
 ```
@@ -313,7 +313,7 @@ export JAVA_HOME=<JDK 17>
 | `HardnestedCoreTest`（16） | hardnested 核心（C 版向量）：keystream、候選數、parity 過濾、候選→key、多樣本交集 |
 | `HardnestedSampleTest`（14） | 樣本 parse/serialize round-trip、壞輸入、統計 |
 | `KeyDictionaryTest`（7） | 內建字典、MCT `.keys`、M1T `.mfd`（1K/4K）、auto_keys 檔名規則、`res/raw/keys_known.txt` |
-| `KeyTesterTest`（10） | 進度文字、舊 `KEY_ENTRIES` 表完整性；候選排序（上一扇區 key→快取→字典）、快速模式前 20 把、`promoteKey`、`runCandidates`（keyA/keyB 命中、取消、進度回呼） |
+| `KeyTesterTest`（13） | 進度文字、舊 `KEY_ENTRIES` 表完整性；候選排序（上一扇區 key→快取→字典）、快速模式前 20 把、`promoteKey`、`runCandidates`（keyA/keyB 命中、取消、進度回呼）、`buildResultSummary`（完成／取消摘要、排序與 keyA/keyB 標記） |
 | `NdefCodecTest`（10） | NDEF 多筆編解碼（TNF、語言碼、URI 前綴表）、prefs 往返 |
 | `ApduScriptTest`（7） | APDU 腳本解析、最長前綴、未命中 null、hex 工具 |
 | `ProfileStoreTest`（6） | `CardProfile` JSON round-trip、`ProfileStore` save/load/list/delete、備份槽 |

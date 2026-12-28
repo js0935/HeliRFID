@@ -213,6 +213,74 @@ public class KeyTesterTest {
         assertEquals("sector 2/16 · 本扇區 4 把 · 累計 504 把 · 找到 1", line);
     }
 
+    // ── 方向 P：字典測試取消／結果摘要純邏輯 ─────────────────────
+
+    private static KeyTester.Result sampleResult(boolean cancelled, int verified) {
+        KeyTester.Result r = new KeyTester.Result();
+        r.isMifareClassic = true;
+        r.cancelled = cancelled;
+        r.uid = "A0B1C2D3";
+        r.sectorCount = 16;
+        r.blockCount = 64;
+        r.triedKeys = 42;
+        r.elapsedMs = 123;
+        r.verifiedSectors = verified;
+        KeyTester.Found f5 = new KeyTester.Found();
+        f5.sector = 5;
+        f5.keyB = "BBBBBBBBBBBB";
+        KeyTester.Found f1 = new KeyTester.Found();
+        f1.sector = 1;
+        f1.keyA = "AAAAAAAAAAAA";
+        r.found.add(f5);   // 故意不照扇區順序
+        r.found.add(f1);
+        return r;
+    }
+
+    @Test
+    public void resultSummaryCompletedFormatUnchanged() {
+        KeyTester.Result r = sampleResult(false, 16);
+        String out = KeyTester.buildResultSummary(r, false,
+                "已存金鑰庫（A0B1C2D3，金鑰 2 把）");
+        assertEquals("UID A0B1C2D3 · 16 扇區 / 64 block\n"
+                + "找到 2/16 扇區 · 試 42 次 · 123 ms\n"
+                + "S01 A=AAAAAAAAAAAA（keyA 命中） \n"
+                + "S05 B=BBBBBBBBBBBB（keyB 命中）\n"
+                + "已存金鑰庫（A0B1C2D3，金鑰 2 把）\n", out);
+        assertFalse(out.startsWith("已取消"));
+
+        // 快速模式標記
+        String quick = KeyTester.buildResultSummary(r, true, "");
+        assertTrue(quick.startsWith("UID A0B1C2D3 · 16 扇區 / 64 block（快速模式）\n"));
+        assertFalse(quick.contains("已存金鑰庫"));
+    }
+
+    @Test
+    public void resultSummaryCancelledStartsWithCancelAndKeepsSortedHits() {
+        KeyTester.Result r = sampleResult(true, 7);
+        String out = KeyTester.buildResultSummary(r, false, "");
+        assertTrue(out.startsWith("已取消（已驗證 7 扇區 · 找到 2 扇區 · 試 42 次 · 123 ms）\n"));
+        assertTrue(out.contains("UID A0B1C2D3 · 16 扇區 / 64 block\n"));
+        int i1 = out.indexOf("S01 A=AAAAAAAAAAAA（keyA 命中）");
+        int i5 = out.indexOf("S05 B=BBBBBBBBBBBB（keyB 命中）");
+        assertTrue(i1 > 0 && i5 > i1);
+        // 有找到金鑰時照樣顯示已存金鑰庫
+        String withSaved = KeyTester.buildResultSummary(r, false, "已存金鑰庫（A0B1C2D3，金鑰 2 把）");
+        assertTrue(withSaved.endsWith("已存金鑰庫（A0B1C2D3，金鑰 2 把）\n"));
+    }
+
+    @Test
+    public void resultSummaryCancelledWithNoHits() {
+        KeyTester.Result r = sampleResult(true, 3);
+        r.found.clear();
+        r.triedKeys = 10;
+        r.elapsedMs = 5;
+        String out = KeyTester.buildResultSummary(r, false, "");
+        assertTrue(out.startsWith("已取消（已驗證 3 扇區 · 找到 0 扇區 · 試 10 次 · 5 ms）\n"));
+        assertTrue(out.contains("找到 0/16 扇區 · 試 10 次 · 5 ms\n"));
+        assertTrue(out.contains("（字典沒中；可載入自訂 .keys / .mfd，或關閉快速模式再試）\n"));
+        assertFalse(out.contains("已存金鑰庫"));
+    }
+
     @Test
     public void legacyDictionaryEntriesHaveNames() {
         String[][] entries = KeyTester.getKeyEntries();

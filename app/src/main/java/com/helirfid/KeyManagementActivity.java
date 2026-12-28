@@ -60,9 +60,12 @@ public class KeyManagementActivity extends BaseNfcActivity {
     private String writeUid = "";
 
     // ── 字典測試（方向 A）──────────────────────────────
-    Button btnScanDictTest, btnLoadDictFile, btnExportMfd, btnExportKeys;
+    Button btnScanDictTest, btnDictCancel, btnLoadDictFile, btnExportMfd, btnExportKeys;
     TextView txtDictTestResult;
     android.widget.CheckBox chkQuickMode;
+    private final java.util.concurrent.atomic.AtomicBoolean dictCancel =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
+    private boolean dictTesting = false;
     private Tag currentTag;
     private boolean waitingTag = false;
     private final List<String> extraKeys = new ArrayList<>();   // 從 .keys / .mfd 載入
@@ -79,6 +82,7 @@ public class KeyManagementActivity extends BaseNfcActivity {
         listView = findViewById(R.id.listKeyFiles);
 
         btnScanDictTest = findViewById(R.id.btnScanDictTest);
+        btnDictCancel = findViewById(R.id.btnDictCancel);
         btnLoadDictFile = findViewById(R.id.btnLoadDictFile);
         btnExportMfd = findViewById(R.id.btnExportMfd);
         btnExportKeys = findViewById(R.id.btnExportKeys);
@@ -105,9 +109,24 @@ public class KeyManagementActivity extends BaseNfcActivity {
         refreshList();
 
         btnScanDictTest.setOnClickListener(v -> {
+            if (writing || dictTesting || waitingTag) return;
             waitingTag = true;
+            dictCancel.set(false);
+            showDictCancel();
             txtDictTestResult.setText("請將 MIFARE Classic 卡片靠近手機…（內建 " + KeyDictionary.builtin().size()
                     + " 把" + (extraKeys.isEmpty() ? "" : " ＋ 自訂 " + extraKeys.size() + " 把") + "）");
+        });
+        btnDictCancel.setOnClickListener(v -> {
+            if (waitingTag) {
+                waitingTag = false;
+                endDictTestUi();
+                txtDictTestResult.setText("已取消等待貼卡");
+                return;
+            }
+            if (!dictTesting) return;
+            dictCancel.set(true);
+            btnDictCancel.setText("取消中…");
+            btnDictCancel.setEnabled(false);
         });
         btnLoadDictFile.setOnClickListener(v -> {
             Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -355,8 +374,28 @@ public class KeyManagementActivity extends BaseNfcActivity {
             btnWriteCancel.setVisibility(busy ? android.view.View.VISIBLE : android.view.View.GONE);
             btnWriteBack.setEnabled(!busy);
             btnScanDictTest.setEnabled(!busy);
+            // 寫回卡片時強制收起字典測試的取消鈕，避免誤按
+            btnDictCancel.setVisibility(android.view.View.GONE);
+            btnDictCancel.setEnabled(!busy);
             if (!busy) pbWrite.setProgress(0);
         });
+    }
+
+    /** 字典測試／等待貼卡進行中：顯示取消鈕並停用掃描鈕（避免重入） */
+    private void showDictCancel() {
+        btnDictCancel.setText("取消字典測試");
+        btnDictCancel.setEnabled(true);
+        btnDictCancel.setVisibility(android.view.View.VISIBLE);
+        btnScanDictTest.setEnabled(false);
+    }
+
+    /** 字典測試／等待貼卡結束（完成、取消、非 Classic、例外）：收起取消鈕並恢復掃描鈕 */
+    private void endDictTestUi() {
+        dictTesting = false;
+        btnDictCancel.setVisibility(android.view.View.GONE);
+        btnDictCancel.setText("取消字典測試");
+        btnDictCancel.setEnabled(true);
+        btnScanDictTest.setEnabled(!writing);
     }
 
     private void writeProgress(String msg, int percent) {
@@ -568,6 +607,10 @@ public class KeyManagementActivity extends BaseNfcActivity {
     }
 
     private void runDictTest(final Tag tag) {
+        dictCancel.set(false);
+        dictTesting = true;
+        showDictCancel();
+        lastProfileSaved = "";
         final List<String> dict = new ArrayList<>(KeyManager.loadKnownKeys(this));
         dict.addAll(KeyDictionary.builtin());
         // M1T auto_keys：<uid小寫>.key.mfd
@@ -580,35 +623,31 @@ public class KeyManagementActivity extends BaseNfcActivity {
                 + (autoCount > 0 ? "，含 auto_keys " + autoCount + " 把" : "")
                 + (quick ? "，快速模式：前 " + KeyTester.QUICK_LIMIT + " 把＋上一扇區 key" : "") + "）");
         new Thread(() -> {
-            final KeyTester.Result r = KeyTester.test(tag, dict,
-                    msg -> runOnUiThread(() -> txtDictTestResult.setText("字典測試：" + msg)),
-                    null, quick);
-            lastTestResult = r;
-            saveProfileFromResult(r);
+            KeyTester.Result result;
+            try {
+                result = KeyTester.test(tag, dict,
+                        msg -> runOnUiThread(() -> txtDictTestResult.setText("字典測試：" + msg)),
+                        dictCancel, quick);
+                lastTestResult = result;
+                // 取消時若一把都沒找到就不覆寫金鑰庫；有找到照正常流程存
+                if (!result.cancelled || !result.found.isEmpty()) saveProfileFromResult(result);
+            } catch (Exception e) {
+                final String err = e.getMessage() != null ? e.getMessage() : e.toString();
+                runOnUiThread(() -> {
+                    endDictTestUi();
+                    txtDictTestResult.setText("字典測試失敗：" + err);
+                });
+                return;
+            }
+            final KeyTester.Result r = result;
             final String saved = lastProfileSaved;
             runOnUiThread(() -> {
+                endDictTestUi();
                 if (!r.isMifareClassic) {
                     txtDictTestResult.setText("這張卡不是 MIFARE Classic");
                     return;
                 }
-                StringBuilder sb = new StringBuilder();
-                sb.append("UID ").append(r.uid).append(" · ").append(r.sectorCount).append(" 扇區 / ")
-                        .append(r.blockCount).append(" block")
-                        .append(quick ? "（快速模式）" : "").append('\n');
-                sb.append("找到 ").append(r.found.size()).append("/").append(r.sectorCount)
-                        .append(" 扇區 · 試 ").append(r.triedKeys).append(" 次 · ").append(r.elapsedMs).append(" ms\n");
-                // 依扇區排序後顯示，標出 keyA／keyB 命中
-                List<KeyTester.Found> sorted = new ArrayList<>(r.found);
-                sorted.sort((x, y) -> Integer.compare(x.sector, y.sector));
-                for (KeyTester.Found f : sorted) {
-                    sb.append(String.format(Locale.US, "S%02d ", f.sector));
-                    if (f.keyA != null) sb.append("A=").append(f.keyA).append("（keyA 命中）").append(' ');
-                    if (f.keyB != null) sb.append("B=").append(f.keyB).append("（keyB 命中）");
-                    sb.append('\n');
-                }
-                if (r.found.isEmpty()) sb.append("（字典沒中；可載入自訂 .keys / .mfd，或關閉快速模式再試）\n");
-                if (!saved.isEmpty()) sb.append(saved).append('\n');
-                txtDictTestResult.setText(sb.toString());
+                txtDictTestResult.setText(KeyTester.buildResultSummary(r, quick, saved));
             });
         }).start();
     }

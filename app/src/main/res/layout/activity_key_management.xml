@@ -30,6 +30,15 @@
         android:layout_marginBottom="6dp"
         android:backgroundTint="@color/btn_blue"/>
 
+    <Button
+        android:id="@+id/btnDictCancel"
+        android:text="取消字典測試"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="6dp"
+        android:visibility="gone"
+        android:backgroundTint="@color/btn_orange"/>
+
     <CheckBox
         android:id="@+id/chkQuickMode"
         android:layout_width="match_parent"

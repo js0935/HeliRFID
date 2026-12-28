@@ -338,6 +338,7 @@ public class KeyTester {
         public List<Found> found = new ArrayList<>();
         public byte[] dump;
         public int triedKeys;
+        public int verifiedSectors;
         public long elapsedMs;
     }
 
@@ -541,6 +542,7 @@ public class KeyTester {
                 if (p != null) {
                     p.onProgress(progressLineDetail(s + 1, r.sectorCount, sectorTried, r.triedKeys, r.found.size()));
                 }
+                r.verifiedSectors++;
             }
         } catch (Exception ignored) {
         } finally {
@@ -548,6 +550,37 @@ public class KeyTester {
         }
         r.elapsedMs = System.currentTimeMillis() - t0;
         return r;
+    }
+
+    /**
+     * 字典測試結果摘要（純邏輯，可單元測試）：
+     * - 取消時第一行加「已取消（已驗證 N 扇區 · 找到 K 扇區 · 試 M 次 · T ms）」
+     * - 完成時格式與原本相同（UID 行 → 找到/試/ms 行 → 依扇區排序結果 → 提示 → 金鑰庫）
+     */
+    public static String buildResultSummary(Result r, boolean quick, String saved) {
+        StringBuilder sb = new StringBuilder();
+        if (r.cancelled) {
+            sb.append("已取消（已驗證 ").append(r.verifiedSectors).append(" 扇區 · 找到 ")
+                    .append(r.found.size()).append(" 扇區 · 試 ").append(r.triedKeys).append(" 次 · ")
+                    .append(r.elapsedMs).append(" ms）\n");
+        }
+        sb.append("UID ").append(r.uid).append(" · ").append(r.sectorCount).append(" 扇區 / ")
+                .append(r.blockCount).append(" block")
+                .append(quick ? "（快速模式）" : "").append('\n');
+        sb.append("找到 ").append(r.found.size()).append("/").append(r.sectorCount)
+                .append(" 扇區 · 試 ").append(r.triedKeys).append(" 次 · ").append(r.elapsedMs).append(" ms\n");
+        // 依扇區排序後顯示，標出 keyA／keyB 命中
+        List<Found> sorted = new ArrayList<>(r.found);
+        sorted.sort((x, y) -> Integer.compare(x.sector, y.sector));
+        for (Found f : sorted) {
+            sb.append(String.format(java.util.Locale.US, "S%02d ", f.sector));
+            if (f.keyA != null) sb.append("A=").append(f.keyA).append("（keyA 命中）").append(' ');
+            if (f.keyB != null) sb.append("B=").append(f.keyB).append("（keyB 命中）");
+            sb.append('\n');
+        }
+        if (r.found.isEmpty()) sb.append("（字典沒中；可載入自訂 .keys / .mfd，或關閉快速模式再試）\n");
+        if (saved != null && !saved.isEmpty()) sb.append(saved).append('\n');
+        return sb.toString();
     }
 
     /** 字典測試的進度文字（純邏輯，方便單元測試與 UI 重用） */

@@ -1,6 +1,6 @@
 # HeliRFID v4.8.0 真機測試清單（QA）
 
-本文件是 **真機驗收** 清單：照順序打勾即可。單元測試（`./gradlew test`，123 tests）覆蓋純邏輯，
+本文件是 **真機驗收** 清單：照順序打勾即可。單元測試（`./gradlew test`，126 tests）覆蓋純邏輯，
 這裡只列 **需要實機／實卡／讀卡器** 的項目。
 
 版本：v4.8.0（`versionCode 17`），分支 `master`
@@ -31,7 +31,7 @@
 
 ```bash
 export JAVA_HOME=<JDK 17>          # JDK 21 與 Gradle 8.0 不相容
-./gradlew test                     # 123 tests, 0 failures
+./gradlew test                     # 126 tests, 0 failures
 ./gradlew assembleDebug
 ./gradlew assembleRelease          # 需 keystore.properties
 ```
@@ -125,6 +125,10 @@ export JAVA_HOME=<JDK 17>          # JDK 21 與 Gradle 8.0 不相容
 - [ ] 結果逐列 **依扇區排序**：`S00 A=FFFFFFFFFFFF（keyA 命中）`；只找到 keyB 時顯示 `S05 B=…（keyB 命中）`
 - [ ] **加速驗證**：第一扇區找到 key 後，後續同 key 扇區先命中（總嘗試次數明顯少於「扇區數 × 字典大小」）；上一扇區成功的 keyA／keyB 各自沿用
 - [ ] **快速模式**：勾選後再測 → 狀態列含「快速模式：前 20 把＋上一扇區 key」，完成第一行含「（快速模式）」；不在常見前 20 把且不同於上一扇區的 key 不會被試到
+- [ ] **取消鈕**：按字典測試進入等待貼卡 → 出現「取消字典測試」鈕、掃描鈕變灰；按取消 → 顯示「已取消等待貼卡」、取消鈕隱藏、掃描鈕恢復
+- [ ] 測試進行中顯示「取消字典測試」鈕（掃描鈕停用）；按取消 → 文字變「取消中…」且停用，結束後隱藏並恢復掃描鈕
+- [ ] 中途取消 → 狀態列開頭顯示「已取消（已驗證 N 扇區 · 找到 K 扇區 · 試 M 次 · T ms）」，下方照樣列出已找到的金鑰（依扇區排序＋keyA／keyB 命中）；有找到時照樣存金鑰庫
+- [ ] 貼到非 MIFARE Classic → 顯示「這張卡不是 MIFARE Classic」，取消鈕隱藏、掃描鈕恢復
 - [ ] 結果下方出現「已存金鑰庫（UID，金鑰 N 把）」
 - [ ] 再貼同一張卡 → 先顯示「已從金鑰庫載入 N 把金鑰（UID …）」，再跑字典測試
 - [ ] 字典大小：預設 **常見金鑰 605 把（`res/raw/keys_known.txt`）＋ `KeyDictionary.builtin()` 83 把**，加上自訂與 auto_keys
