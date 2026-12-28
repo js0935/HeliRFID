@@ -1,9 +1,9 @@
-# HeliRFID v4.8.0 真機測試清單（QA）
+# HeliRFID v4.10.0 真機測試清單（QA）
 
 本文件是 **真機驗收** 清單：照順序打勾即可。單元測試（`./gradlew test`，133 tests）覆蓋純邏輯，
 這裡只列 **需要實機／實卡／讀卡器** 的項目。
 
-版本：v4.8.0（`versionCode 17`），分支 `master`
+版本：v4.10.0（`versionCode 19`），分支 `master`
 
 ---
 
@@ -324,7 +324,7 @@ source=PN532
 
 ```
 裝置：<型號> / Android <版本>
-App：v4.8.0 (17)
+App：v4.10.0 (19)
 測試卡：<UID> / <1K|4K> / key=<已知 key>
 結果：
 - 主頁：PASS / FAIL（失敗項：…）

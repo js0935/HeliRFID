@@ -14,6 +14,24 @@
 
 ## 📅 版本歷史
 
+### [4.10.0] - 2026-12-28 - 字典測試取消鈕與 Dump 編輯器寫回
+
+#### 新增
+
+- **字典測試取消鈕（方向 P）**：`KeyManagementActivity` 新增「取消字典測試」鈕（`btnDictCancel`，樣式比照 `btnWriteCancel`、預設 `GONE`）；**等待貼卡**與**測試進行中**皆可取消——按取消 → `dictCancel.set(true)`、文字改「取消中…」並停用防連按；取消等待 → 顯示「已取消等待貼卡」；結束（完成／取消／非 MIFARE Classic／例外）一律收起取消鈕並恢復掃描鈕；`setWriting` 時強制收起避免誤按；取消後仍顯示已找到的金鑰（依扇區排序並標 keyA／keyB 命中），有找到照常存金鑰庫、沒找到不覆寫
+- **`KeyTester`**：`Result.verifiedSectors`（已驗證扇區數）、純函式 `buildResultSummary()`（取消時第一行「已取消（已驗證 N 扇區 · 找到 K 扇區 · 試 M 次 · T ms）」，正常完成格式不變）
+- **`WriteBackFlow` 共用元件（方向 M）**：把寫回安全流程抽成共用元件——差異預覽／確認框／sector trailer 二次確認（輸入 UID 或 `WRITE TRAILER`）／寫前備份（`ProfileStore` 備份槽）／`CardWriter.write` 讀回驗證／失敗詢問備份還原；讀卡計算差異途中也可取消；`KeyManagementActivity` 改用共用流程（既有行為不變）
+- **`DumpEditorActivity` 寫回卡片（方向 M）**：`onNewIntent` 接 `ACTION_TAG_DISCOVERED`／`TECH`／`NDEF`；新增「寫回卡片」按鈕（`btnWriteBackDump`）、取消鈕（`btnWriteCancelDump`）、進度條（`pbWriteDump`）、狀態列（`txtDumpWriteStatus`）；只支援 1K（64 blocks）／4K（256 blocks）其餘拒絕；等待貼卡可取消；以 UID 讀 `ProfileStore` 取 keyA／keyB，用目前編輯中的 dump 進入共用寫回流程；沒有 profile／缺金鑰／沒有可寫 block 皆有提示；進度＋取消、結束收尾恢復按鈕
+- **測試**：`KeyTesterTest` 10 → 13、新增 `WriteBackFlowTest`（7）→ 合計 126 → **133 tests**
+
+#### 文件
+
+- **`docs/TESTING.md`**：更新至 v4.10.0／133 tests；3.1 補字典測試取消鈕驗收步驟；新增 4.1 Dump 編輯器寫回卡片驗收清單
+- **`README.md`**：版本標記與版本歷史更新至 v4.10.0；金鑰模組補字典測試取消鈕與共用 `WriteBackFlow` 說明；測試章節同步 133 tests
+- 版本 4.10.0（versionCode 19）
+
+---
+
 ### [4.9.0] - 2026-12-28 - 字典測試加速
 
 #### 新增

@@ -6,7 +6,7 @@
 
 一款全功能 Android NFC 工具箱應用程式，整合門禁卡讀取、金鑰恢復（nested / darkside / hardnested）、HCE 模擬、標籤分析等工具
 
-[![Version](https://img.shields.io/badge/version-v4.9.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
+[![Version](https://img.shields.io/badge/version-v4.10.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Android](https://img.shields.io/badge/android-6.0%2B-green.svg)](https://developer.android.com/)
 
@@ -46,7 +46,7 @@ HeliRFID 是一款專為 Android 設計的全功能 NFC 工具箱，提供從基
 
 ### 下載 APK
 
-**最新版本：v4.9.0** (2026-12-28)
+**最新版本：v4.10.0** (2026-12-28)
 
 [📥 下載最新 Release APK](https://github.com/js0935/HeliRFID/releases/latest)（asset：`app-release.apk`）
 
@@ -116,11 +116,11 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 
 ---
 
-## 金鑰模組（v4.9.0）
+## 金鑰模組（v4.10.0）
 
 | 工具 | 說明 |
 |---|---|
-| 字典測試（`KeyManagementActivity`） | 常見金鑰 **605 把**（`res/raw/keys_known.txt`）＋內建 83 把＋M1T `auto_keys/<uid>.key.mfd`＋自訂 MCT `.keys`／M1T `.mfd`；**測完自動存金鑰庫**、掃到同 UID 卡自動載入金鑰庫金鑰；結果匯出 `.mfd`、`.keys`；**加速**：每扇區先試上一扇區成功的 keyA／keyB → 已找到金鑰快取 → 字典，可勾「快速模式（只試常見前 20 把＋上一扇區成功的 key）」；進度顯示 `sector x/y · 本扇區 N 把 · 累計 M 把 · 找到 K`，結果依扇區排序並標「keyA 命中／keyB 命中」 |
+| 字典測試（`KeyManagementActivity`） | 常見金鑰 **605 把**（`res/raw/keys_known.txt`）＋內建 83 把＋M1T `auto_keys/<uid>.key.mfd`＋自訂 MCT `.keys`／M1T `.mfd`；**測完自動存金鑰庫**、掃到同 UID 卡自動載入金鑰庫金鑰；結果匯出 `.mfd`、`.keys`；**加速**：每扇區先試上一扇區成功的 keyA／keyB → 已找到金鑰快取 → 字典，可勾「快速模式（只試常見前 20 把＋上一扇區成功的 key）」；進度顯示 `sector x/y · 本扇區 N 把 · 累計 M 把 · 找到 K`，結果依扇區排序並標「keyA 命中／keyB 命中」；**取消鈕**：等待貼卡與測試進行中皆可取消，取消後保留已找到金鑰（狀態列開頭「已取消（已驗證 N 扇區 · 找到 K 扇區 · 試 M 次 · T ms）」），有命中照常存金鑰庫 |
 | 金鑰庫（`CardProfile`／`ProfileStore`／`ProfileArchive`） | `filesDir/profiles/<uid>.json`（UID・卡型・扇區數・keyA/keyB・dump・時間戳）；「金鑰庫」列表（點載入／長按刪除）、「匯出庫」「匯入庫」整庫 zip（FileProvider 分享；同名覆蓋、壞檔略過、防 zip-slip） |
 | 驗證地圖（`AuthMapActivity`） | 逐扇區顯示 `S00 ✓ A=… B=…`（`KeyTester.test`）；**進度條＋取消鈕**，掃描中鎖按鈕 |
 | 金鑰恢復（`KeyRecoveryActivity`） | 字典掃描（進度：`sector x/y · 已試 N 把金鑰 · 找到 M`）→ **Nested 攻擊**／**Darkside 攻擊**／**hardnested 樣本**（選檔 → `HardnestedCore.solve` → 顯示 key，貼卡時驗證）；**進度條＋取消鈕**（取消顯示「已取消（已驗證 N）」）；找到的 key 自動寫入金鑰庫 |
@@ -172,6 +172,14 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 ---
 
 ## 版本資訊
+
+### v4.10.0 (2026-12-28) - 字典測試取消鈕與 Dump 編輯器寫回
+
+- **字典測試取消鈕**：`KeyManagementActivity` 加「取消字典測試」鈕（`btnDictCancel`）——等待貼卡時即可取消（顯示「已取消等待貼卡」）；測試中按取消 →「取消中…」防連按；結束一律收起並恢復掃描鈕；取消仍保留已找到金鑰並顯示「已取消（已驗證 N 扇區 · 找到 K 扇區 · 試 M 次 · T ms）」，有命中照常存金鑰庫
+- **`KeyTester`**：`Result.verifiedSectors`、純函式 `buildResultSummary()`；`KeyTesterTest` 10 → 13
+- **`WriteBackFlow` 共用元件**：差異預覽 → 確認框（含 trailer 勾選）→ trailer 二次確認（UID／`WRITE TRAILER`）→ 寫前備份 → 寫入＋讀回驗證 → 失敗問備份還原；`KeyManagementActivity` 與 `DumpEditorActivity` 共用；`WriteBackFlowTest`（7）
+- **`DumpEditorActivity` 寫回卡片**：`onNewIntent` 收卡、只支援 1K／4K、金鑰取自金鑰庫同 UID profile、等待貼卡與寫入皆可取消、進度條＋狀態列
+- **測試**：合計 **133 tests**
 
 ### v4.9.0 (2026-12-28) - 字典測試加速
 
