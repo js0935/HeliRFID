@@ -17,6 +17,7 @@ import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public class HceActivity extends BaseNfcActivity {
@@ -34,7 +35,7 @@ public class HceActivity extends BaseNfcActivity {
     // ── 方向 B：自訂 AID / APDU 腳本 ────────────────────
     private EditText editHceAid, editHceApduScript, editHceApduTest;
     private Button btnHceApduSave, btnHceApduTest, btnHceApduClearHit;
-    private TextView txtHceApduStatus, txtHceApduTestResult, txtHceApduLastHit;
+    private TextView txtHceApduStatus, txtHceApduTestResult, txtHceApduLastHit, txtHceApduRuleStats;
 
     private String lastScannedUid = "";
     private String lastScannedAtqa = "";
@@ -96,6 +97,7 @@ public class HceActivity extends BaseNfcActivity {
         btnHceApduTest = findViewById(R.id.btnHceApduTest);
         txtHceApduTestResult = findViewById(R.id.txtHceApduTestResult);
         txtHceApduLastHit = findViewById(R.id.txtHceApduLastHit);
+        txtHceApduRuleStats = findViewById(R.id.txtHceApduRuleStats);
         btnHceApduClearHit = findViewById(R.id.btnHceApduClearHit);
         editHceAid.setText(HceSimulationService.getCustomAid(this));
         editHceApduScript.setText(HceSimulationService.getApduScript(this));
@@ -112,13 +114,19 @@ public class HceActivity extends BaseNfcActivity {
         refreshApduHitStatus();
     }
 
-    /** 方向 AC／AE：顯示實機 APDU 命中／未命中計數與最近 10 筆歷史（onCreate／onResume 更新） */
+    /** 方向 AC／AE／AG：顯示實機 APDU 計數、最近 10 筆歷史與熱門規則前 5（onCreate／onResume 更新） */
     private void refreshApduHitStatus() {
         int hitCount = HceSimulationService.getApduHitCount(this);
         int missCount = HceSimulationService.getApduMissCount(this);
         List<ApduHitLog.Entry> history = HceSimulationService.getApduHistory(this);
         if (history == null) history = new ArrayList<>();
         txtHceApduLastHit.setText(ApduHitLog.formatSummary(hitCount, missCount, history, null));
+        Map<String,Integer> stats = HceSimulationService.getApduRuleStats(this);
+        if (stats == null || stats.isEmpty()) {
+            txtHceApduRuleStats.setText("尚無規則命中統計");
+        } else {
+            txtHceApduRuleStats.setText("熱門規則（前 5）：\n" + ApduRuleStats.formatTop(stats, 5));
+        }
     }
 
     /** 方向 AA：用編輯區目前腳本（不必先儲存）即時測試一筆 APDU，結果顯示在下方文字 */

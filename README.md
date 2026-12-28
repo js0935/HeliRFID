@@ -96,7 +96,7 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 - **儲存前驗證**：錯誤行會以「第 N 行：原因」列出（最多 10 行，超過加「…其餘 K 行」），可選「仍要儲存」（狀態列加註「已略過 N 行錯誤」）或「取消」
 - **App 內即時測試**：在編輯區下方輸入 APDU 按「測試 APDU（用上方目前腳本）」，直接以編輯區目前內容（不必先儲存）顯示「命中第 N 行規則（前綴 …）→ 回應 …」、「未命中任何規則 → 服務會回 6D00」或「APDU 格式錯誤（需為非空、偶數長度的 hex）」
 - **AID 驗證**：需 5–16 bytes 的 hex（10–32 碼，可含空白／冒號）；留空使用預設 `A0000002471001`；輸入其他 AID 按儲存會嘗試 `CardEmulation.registerAidsForService()`，失敗會提示只能用預設 AID
-- **實機 APDU 命中紀錄**：`HceApduService` 每次被外部讀卡機／另一支手機打到都會記錄命中／未命中（時間、命中第 N 行、前綴、回應、APDU，存於 `hce_v5` 的 `apdu_last_hit`／`apdu_hit_count`／`apdu_miss_count`／`apdu_history`）；`HceSimulationService` 保留最近 10 筆歷史（`recordApduHit` 同步 push、`getApduHistory` 讀取、`clearApduHitStats` 一併清除）；`HceActivity` 下方顯示「實機 APDU 紀錄：命中 X · 未命中 Y」＋編號清單 `#1`～`#10`（最新在上，`onCreate`／`onResume` 更新，不必看 logcat），按「清除實機紀錄」清除歷史與計數
+- **實機 APDU 命中紀錄**：`HceApduService` 每次被外部讀卡機／另一支手機打到都會記錄命中／未命中（時間、命中第 N 行、前綴、回應、APDU，存於 `hce_v5` 的 `apdu_last_hit`／`apdu_hit_count`／`apdu_miss_count`／`apdu_history`／`apdu_rule_stats`）；`HceSimulationService` 保留最近 10 筆歷史（`recordApduHit` 同步 push、`getApduHistory` 讀取）與規則命中統計（僅命中計入、`ApduRuleStats.bump` 上限 20 條前綴、`getApduRuleStats` 讀取），`clearApduHitStats` 一併清除歷史、計數與統計；`HceActivity` 下方顯示「實機 APDU 紀錄：命中 X · 未命中 Y」＋編號清單 `#1`～`#10`（最新在上）＋「熱門規則（前 5）：」規則命中統計排行（依命中次數排序、同次數依前綴字母升冪，`onCreate`／`onResume` 更新，不必看 logcat），按「清除實機紀錄」清除歷史、計數與規則統計
 
 ### 功能特點
 
@@ -181,7 +181,8 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 ### master（v4.13.0 之後，尚未發佈）
 
 - **HCE 實機紀錄擴充為最近 10 筆（方向 AE）**：`ApduHitLog` 新增 `DEFAULT_HISTORY_LIMIT = 10`、`pushEntry`（回傳新清單不改動傳入清單、最新在 index 0、超過 limit 截掉最舊、`limit <= 0` 回空、`e == null` 仍套用 limit）、`encodeHistory`（`\n` 連接 `toStorage`、略過 null／空清單回空字串）、`decodeHistory`（`\r?\n` 切行、非法／空行略過、維持最新在前、`limit > 0` 只取前 limit 筆）、`toDisplayList`（`#N` 編號＋`toDisplay`、跳過 null 且編號連續、`max > 0` 截斷、空清單「尚無實機 APDU 紀錄」）、多筆 `formatSummary(int, int, List<Entry>, TimeZone)`（計數行＋`#1` 最新清單、最多顯示 10 筆）；既有單筆 `formatSummary` 保留「最近：」格式；`HceSimulationService` 新增 `KEY_APDU_HISTORY = "apdu_history"`、`recordApduHit` 同步 push 歷史、`getApduHistory`、`clearApduHitStats` 一併移除歷史；`HceActivity` 實機紀錄改顯示最近 10 筆（`txtHceApduLastHit` 可多行，`onCreate`／`onResume` 刷新），清除鈕同時清歷史與計數
-- **測試**：`ApduHitLogTest` 13 → 25 → 合計 **212 tests**
+- **APDU 規則命中統計（方向 AG）**：新純邏輯 `ApduRuleStats`（key 為大寫正規化前綴 hex、value 為命中次數）——`bump`（回傳新 `LinkedHashMap` 不改動傳入 map、前綴去空白／冒號轉大寫、非法前綴原樣回新 map、既有 key +1（null 視 0）、新 key 為 1、`maxRules > 0` 超過上限先淘汰次數最少者（同次數取最早加入者）再放入新 key、既有 key 遞增不觸發淘汰、`maxRules <= 0` 不限制）、`encode`（`前綴=次數` 依次數 desc、同次數前綴 asc，略過 null／空 key 或非正數）、`decode`（`\r?\n` 切行、前綴正規化、次數需正整數、重複前綴相加、非法行略過、不丟例外）、`formatTop`（`1. 前綴 · N 次` 排名、`max` 截斷、空 map「尚無規則命中統計」）、`totalHits`（總和、null／負數視 0）；`HceSimulationService` 新增 `KEY_APDU_RULE_STATS = "apdu_rule_stats"`、`DEFAULT_RULE_STATS_LIMIT = 20`，`recordApduHit`（synchronized）僅在命中時更新統計、新增 `getApduRuleStats`、`clearApduHitStats` 一併移除規則統計；`HceActivity`／`activity_hce.xml` 新增 `txtHceApduRuleStats`（小字 monospace、多行、`maxLines=12`、預設「尚無規則命中統計」），`refreshApduHitStatus` 顯示「熱門規則（前 5）：」＋`formatTop(stats, 5)`，清除鈕同時清規則統計
+- **測試**：`ApduHitLogTest` 13 → 25、`ApduRuleStatsTest`（21）→ 合計 **233 tests**
 
 ### v4.13.0 (2026-12-28) - APDU 腳本模擬專精與實機命中紀錄
 
@@ -326,7 +327,7 @@ keyPassword=***
 
 ### 專案規模
 
-- Java 檔案：156 個（另 18 個單元測試檔）
+- Java 檔案：157 個（另 19 個單元測試檔）
 - Activities：96 個（manifest 宣告 95 個）
 - Services：5 個
 - Receivers/Providers：2 個（1＋1）
@@ -340,8 +341,8 @@ keyPassword=***
 
 ```bash
 export JAVA_HOME=<JDK 17>
-./gradlew test     # 212 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample /
-                   #   KeyDictionary / KeyTester / KeyCandidates / NdefCodec / ApduScript / ApduHitLog / ProfileStore /
+./gradlew test     # 233 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample /
+                   #   KeyDictionary / KeyTester / KeyCandidates / NdefCodec / ApduScript / ApduHitLog / ApduRuleStats / ProfileStore /
                    #   ProfileArchive / WritePlan / WriteDiff / WriteBackFlow / DumpView / ToolCatalog / WriteUi）
 ```
 
@@ -357,6 +358,7 @@ export JAVA_HOME=<JDK 17>
 | `NdefCodecTest`（10） | NDEF 多筆編解碼（TNF、語言碼、URI 前綴表）、prefs 往返 |
 | `ApduScriptTest`（26） | APDU 腳本解析、最長前綴、未命中 null、hex 工具；行尾 `#`／`//` 註解不進回應；`validate` 六類錯誤原因與行號（缺少 `=`／空前綴／前綴非 hex／前綴奇數／回應非 hex／回應奇數）、多行行號、合法腳本與 parse 行數一致；嚴格分隔（只允許空白／冒號）；`isValidApduHex`；`explainHex`（命中行號／前綴／回應、空回應、無行號舊 Entry、未命中 6D00、格式錯誤）；`Entry.line` 原始行號與舊建構子 line=0；`matchEntry`（最長前綴命中 Entry 的 line／prefix／response、短前綴、未命中／空腳本／null 回 null）
 | `ApduHitLogTest`（25） | 實機 APDU 命中紀錄純邏輯：matched／missed 儲存往返與 hex 正規化（小寫／空白／冒號轉大寫去分隔）、`fromStorage` 非法輸入（null／空／欄位不足或過多／數字格式錯／matched 非 0／1／hex 欄位非法）回 null、小寫 hex 正規化、`toStorage(null)` 空字串、`toDisplay`（命中含時間／行號／前綴／回應＋第二行 APDU、空回應「（空，僅回狀態字）」、line≤0 省略行號、未命中 6D00、null「尚無實機 APDU 紀錄」）、`formatSummary`（無紀錄／計數＋最近）、`formatTime`（指定 GMT+8／GMT 與預設時區）；方向 AE 最近 10 筆歷史：`pushEntry`（最新在 index 0、不改動傳入清單、limit 截斷最舊、`limit <= 0` 回空、`e == null` 原樣套 limit、略過 null）、`encodeHistory`／`decodeHistory`（多筆順序往返、非法／空行略過、limit 截斷、null／空字串、略過 null）、`toDisplayList`（空清單「尚無實機 APDU 紀錄」、`#N` 編號、跳過 null 且編號連續、max 截斷、max≤0 不截）、多筆 `formatSummary`（空清單／計數＋`#1` 最新、最多 10 筆）；單筆 `formatSummary` 保留「最近：」格式 |
+| `ApduRuleStatsTest`（21） | APDU 規則命中統計純邏輯：`bump`（新 key 為 1、既有 +1、不改動傳入 map、前綴正規化小寫／空白／冒號、null／空／非 hex 原樣回新 map、超過 maxRules 淘汰次數最少者、同次數淘汰最早加入者、既有 key 遞增不淘汰、maxRules ≤ 0 不限制、null 值視 0）、`encode`／`decode`（次數 desc＋前綴 asc 排序、round trip、前綴正規化與重複相加、非法行略過、null／空字串、encode 略過 null／空 key 與非正數）、`formatTop`（空 map「尚無規則命中統計」、名次格式 `1. 前綴 · N 次`、max 截斷、max ≤ 0 全部）、`totalHits`（加總、null／負數視 0、空 map） |
 | `ProfileStoreTest`（10） | `CardProfile` JSON round-trip、`ProfileStore` save/load/list/delete、備份槽、有 dump profile 篩選（≥16 bytes）、載入清單項目文字（UID／卡型／扇區數／金鑰數／dump bytes／更新時間）、存回 profile 更新 dump |
 | `ProfileArchiveTest`（6） | 整庫 zip 匯出/匯入 round-trip、同名覆蓋、壞 zip、zip-slip |
 | `WritePlanTest`（12） | 寫卡計畫（trailer 排除／含 trailer、keyA/keyB 選擇、4K 版面）、驗證比對、備份／還原計畫 |

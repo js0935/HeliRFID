@@ -263,6 +263,19 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"/>
 
+    <!-- 方向 AG：規則命中統計（熱門規則前 5） -->
+    <TextView
+        android:id="@+id/txtHceApduRuleStats"
+        android:text="尚無規則命中統計"
+        android:textSize="12sp"
+        android:fontFamily="monospace"
+        android:textColor="@color/text_secondary"
+        android:singleLine="false"
+        android:maxLines="12"
+        android:layout_marginTop="4dp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"/>
+
     <Button
         android:id="@+id/btnHceApduClearHit"
         android:text="清除實機紀錄"

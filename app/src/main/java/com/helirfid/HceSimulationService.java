@@ -10,6 +10,7 @@ import android.os.Bundle;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 public class HceSimulationService extends HostApduService {
 
@@ -37,6 +38,8 @@ public class HceSimulationService extends HostApduService {
     public static final String KEY_APDU_HIT_COUNT = "apdu_hit_count";
     public static final String KEY_APDU_MISS_COUNT = "apdu_miss_count";
     public static final String KEY_APDU_HISTORY = "apdu_history";
+    public static final String KEY_APDU_RULE_STATS = "apdu_rule_stats";
+    public static final int DEFAULT_RULE_STATS_LIMIT = 20;
 
     private static final byte[] NDEF_AID = Converter.hexToBytes("D2760000850101");
     private static final byte[] SELECT_AID_HEAD_00 = {0x00, (byte)0xA4, 0x04, 0x00};
@@ -449,7 +452,7 @@ public class HceSimulationService extends HostApduService {
 
     // ── 方向 AC：實機 APDU 命中紀錄存取 ──
 
-    /** 記錄一次實機 APDU（最近一次＋命中／未命中計數＋最近 10 筆歷史），存於 PREF "hce_v5" */
+    /** 記錄一次實機 APDU（最近一次＋命中／未命中計數＋最近 10 筆歷史＋規則命中統計），存於 PREF "hce_v5" */
     public static synchronized void recordApduHit(Context context, ApduHitLog.Entry e) {
         if (context == null || e == null) return;
         SharedPreferences sp = context.getSharedPreferences(PREF, Context.MODE_PRIVATE);
@@ -459,11 +462,17 @@ public class HceSimulationService extends HostApduService {
         String history = ApduHitLog.encodeHistory(
                 ApduHitLog.pushEntry(ApduHitLog.decodeHistory(existing, 0), e,
                         ApduHitLog.DEFAULT_HISTORY_LIMIT));
-        sp.edit()
+        SharedPreferences.Editor editor = sp.edit()
                 .putString(KEY_APDU_LAST_HIT, ApduHitLog.toStorage(e))
                 .putString(KEY_APDU_HISTORY, history)
-                .putInt(key, count + 1)
-                .apply();
+                .putInt(key, count + 1);
+        if (e.matched) {
+            String rawStats = sp.getString(KEY_APDU_RULE_STATS, "");
+            String stats = ApduRuleStats.encode(ApduRuleStats.bump(
+                    ApduRuleStats.decode(rawStats), e.prefixHex, DEFAULT_RULE_STATS_LIMIT));
+            editor.putString(KEY_APDU_RULE_STATS, stats);
+        }
+        editor.apply();
     }
 
     public static ApduHitLog.Entry getLastApduHit(Context context) {
@@ -476,6 +485,13 @@ public class HceSimulationService extends HostApduService {
         String raw = context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
                 .getString(KEY_APDU_HISTORY, "");
         return ApduHitLog.decodeHistory(raw, ApduHitLog.DEFAULT_HISTORY_LIMIT);
+    }
+
+    /** 方向 AG：規則命中統計（前綴 hex → 命中次數）；沒有紀錄回空 map */
+    public static Map<String,Integer> getApduRuleStats(Context context) {
+        String raw = context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+                .getString(KEY_APDU_RULE_STATS, "");
+        return ApduRuleStats.decode(raw);
     }
 
     public static int getApduHitCount(Context context) {
@@ -492,6 +508,7 @@ public class HceSimulationService extends HostApduService {
                 .remove(KEY_APDU_HIT_COUNT)
                 .remove(KEY_APDU_MISS_COUNT)
                 .remove(KEY_APDU_HISTORY)
+                .remove(KEY_APDU_RULE_STATS)
                 .apply();
     }
 
