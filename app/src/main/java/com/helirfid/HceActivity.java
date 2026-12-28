@@ -112,12 +112,13 @@ public class HceActivity extends BaseNfcActivity {
         refreshApduHitStatus();
     }
 
-    /** 方向 AC：顯示實機 APDU 命中／未命中計數與最近一次紀錄（onCreate／onResume 更新） */
+    /** 方向 AC／AE：顯示實機 APDU 命中／未命中計數與最近 10 筆歷史（onCreate／onResume 更新） */
     private void refreshApduHitStatus() {
         int hitCount = HceSimulationService.getApduHitCount(this);
         int missCount = HceSimulationService.getApduMissCount(this);
-        ApduHitLog.Entry last = HceSimulationService.getLastApduHit(this);
-        txtHceApduLastHit.setText(ApduHitLog.formatSummary(hitCount, missCount, last, null));
+        List<ApduHitLog.Entry> history = HceSimulationService.getApduHistory(this);
+        if (history == null) history = new ArrayList<>();
+        txtHceApduLastHit.setText(ApduHitLog.formatSummary(hitCount, missCount, history, null));
     }
 
     /** 方向 AA：用編輯區目前腳本（不必先儲存）即時測試一筆 APDU，結果顯示在下方文字 */

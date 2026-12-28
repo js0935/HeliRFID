@@ -249,13 +249,16 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"/>
 
-    <!-- 方向 AC：實機 APDU 命中紀錄 -->
+    <!-- 方向 AC／AE：實機 APDU 命中紀錄（最近 10 筆，最新在上） -->
     <TextView
         android:id="@+id/txtHceApduLastHit"
         android:text="尚無實機 APDU 紀錄"
         android:textSize="12sp"
         android:fontFamily="monospace"
         android:textColor="@color/text_secondary"
+        android:singleLine="false"
+        android:minLines="1"
+        android:maxLines="24"
         android:layout_marginTop="4dp"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"/>

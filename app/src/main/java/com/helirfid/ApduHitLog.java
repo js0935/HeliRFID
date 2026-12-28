@@ -1,7 +1,9 @@
 package com.helirfid;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
 
@@ -30,6 +32,9 @@ public class ApduHitLog {
             this.apduHex = apduHex;
         }
     }
+
+    /** 方向 AE：實機歷史預設保留筆數（最新在前） */
+    public static final int DEFAULT_HISTORY_LIMIT = 10;
 
     private static final TimeZone DEFAULT_TZ = null; // 佔位說明：tz 為 null 時用系統預設時區
 
@@ -112,11 +117,91 @@ public class ApduHitLog {
         return time + " 未命中（回 6D00）\nAPDU " + e.apduHex;
     }
 
-    /** 摘要：計數＋最近一次；last 為 null 回「尚無實機 APDU 紀錄」 */
+    /** 摘要：計數＋最近一次；last 為 null 回「尚無實機 APDU 紀錄」（保留「最近：」格式） */
     public static String formatSummary(int matchedCount, int missedCount, Entry last, TimeZone tz) {
         if (last == null) return "尚無實機 APDU 紀錄";
         return "實機 APDU 紀錄：命中 " + matchedCount + " · 未命中 " + missedCount
                 + "\n最近：" + toDisplay(last, tz);
+    }
+
+    // ── 方向 AE：最近 N 筆歷史（環狀佇列，最新在 index 0） ──
+
+    /**
+     * 把 e 推到歷史最前面（最新在 index 0），回傳新清單、不改動傳入清單。
+     * history 為 null 視為空；e 為 null 時不新增（仍套用 limit）；limit <= 0 回空清單；超過 limit 截掉最舊。
+     */
+    public static List<Entry> pushEntry(List<Entry> history, Entry e, int limit) {
+        List<Entry> out = new ArrayList<>();
+        if (limit <= 0) return out;
+        if (e != null) out.add(e);
+        if (history != null) {
+            for (Entry old : history) {
+                if (out.size() >= limit) break;
+                if (old != null) out.add(old);
+            }
+        }
+        return out;
+    }
+
+    /** 把清單（最新在前）以 \n 連接 toStorage(entry)；null／空清單回空字串，略過 null entry */
+    public static String encodeHistory(List<Entry> entries) {
+        if (entries == null || entries.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder();
+        for (Entry e : entries) {
+            if (e == null) continue;
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(toStorage(e));
+        }
+        return sb.toString();
+    }
+
+    /**
+     * 以 \r?\n 切行、逐行 fromStorage；非法／空行略過，維持原順序（最新在前）。
+     * limit > 0 只取前 limit 筆；limit <= 0 不截；null／空字串回空清單，不丟例外。
+     */
+    public static List<Entry> decodeHistory(String text, int limit) {
+        List<Entry> out = new ArrayList<>();
+        if (text == null || text.isEmpty()) return out;
+        String[] lines = text.split("\\r?\\n", -1);
+        for (String line : lines) {
+            if (limit > 0 && out.size() >= limit) break;
+            Entry e = fromStorage(line);
+            if (e != null) out.add(e);
+        }
+        return out;
+    }
+
+    /**
+     * 把清單（最新在前）格式化為 "#1 " + toDisplay(...) 等以 \n 連接；跳過 null entry，編號依實際顯示順序從 1 起算。
+     * max > 0 最多顯示 max 筆；清單空或全 null 回「尚無實機 APDU 紀錄」。
+     */
+    public static String toDisplayList(List<Entry> entries, TimeZone tz, int max) {
+        if (entries == null || entries.isEmpty()) return "尚無實機 APDU 紀錄";
+        StringBuilder sb = new StringBuilder();
+        int shown = 0;
+        for (Entry e : entries) {
+            if (e == null) continue;
+            if (max > 0 && shown >= max) break;
+            if (shown > 0) sb.append('\n');
+            shown++;
+            sb.append('#').append(shown).append(' ').append(toDisplay(e, tz));
+        }
+        return shown == 0 ? "尚無實機 APDU 紀錄" : sb.toString();
+    }
+
+    /** 摘要（多筆歷史）：entries 空或全 null 回「尚無實機 APDU 紀錄」；否則計數行＋最近 10 筆編號清單 */
+    public static String formatSummary(int matchedCount, int missedCount, List<Entry> entries, TimeZone tz) {
+        if (entries == null || entries.isEmpty()) return "尚無實機 APDU 紀錄";
+        boolean hasEntry = false;
+        for (Entry e : entries) {
+            if (e != null) {
+                hasEntry = true;
+                break;
+            }
+        }
+        if (!hasEntry) return "尚無實機 APDU 紀錄";
+        return "實機 APDU 紀錄：命中 " + matchedCount + " · 未命中 " + missedCount
+                + "\n" + toDisplayList(entries, tz, DEFAULT_HISTORY_LIMIT);
     }
 
     private static String normalizeHex(String s) {

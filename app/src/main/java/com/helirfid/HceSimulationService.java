@@ -36,6 +36,7 @@ public class HceSimulationService extends HostApduService {
     public static final String KEY_APDU_LAST_HIT = "apdu_last_hit";
     public static final String KEY_APDU_HIT_COUNT = "apdu_hit_count";
     public static final String KEY_APDU_MISS_COUNT = "apdu_miss_count";
+    public static final String KEY_APDU_HISTORY = "apdu_history";
 
     private static final byte[] NDEF_AID = Converter.hexToBytes("D2760000850101");
     private static final byte[] SELECT_AID_HEAD_00 = {0x00, (byte)0xA4, 0x04, 0x00};
@@ -448,14 +449,19 @@ public class HceSimulationService extends HostApduService {
 
     // ── 方向 AC：實機 APDU 命中紀錄存取 ──
 
-    /** 記錄一次實機 APDU（最近一次＋命中／未命中計數），存於 PREF "hce_v5" */
+    /** 記錄一次實機 APDU（最近一次＋命中／未命中計數＋最近 10 筆歷史），存於 PREF "hce_v5" */
     public static synchronized void recordApduHit(Context context, ApduHitLog.Entry e) {
         if (context == null || e == null) return;
         SharedPreferences sp = context.getSharedPreferences(PREF, Context.MODE_PRIVATE);
         String key = e.matched ? KEY_APDU_HIT_COUNT : KEY_APDU_MISS_COUNT;
         int count = sp.getInt(key, 0);
+        String existing = sp.getString(KEY_APDU_HISTORY, "");
+        String history = ApduHitLog.encodeHistory(
+                ApduHitLog.pushEntry(ApduHitLog.decodeHistory(existing, 0), e,
+                        ApduHitLog.DEFAULT_HISTORY_LIMIT));
         sp.edit()
                 .putString(KEY_APDU_LAST_HIT, ApduHitLog.toStorage(e))
+                .putString(KEY_APDU_HISTORY, history)
                 .putInt(key, count + 1)
                 .apply();
     }
@@ -463,6 +469,13 @@ public class HceSimulationService extends HostApduService {
     public static ApduHitLog.Entry getLastApduHit(Context context) {
         return ApduHitLog.fromStorage(
                 context.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(KEY_APDU_LAST_HIT, null));
+    }
+
+    /** 方向 AE：最近 10 筆實機 APDU 歷史（最新在前）；沒有紀錄回空清單 */
+    public static List<ApduHitLog.Entry> getApduHistory(Context context) {
+        String raw = context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+                .getString(KEY_APDU_HISTORY, "");
+        return ApduHitLog.decodeHistory(raw, ApduHitLog.DEFAULT_HISTORY_LIMIT);
     }
 
     public static int getApduHitCount(Context context) {
@@ -478,6 +491,7 @@ public class HceSimulationService extends HostApduService {
                 .remove(KEY_APDU_LAST_HIT)
                 .remove(KEY_APDU_HIT_COUNT)
                 .remove(KEY_APDU_MISS_COUNT)
+                .remove(KEY_APDU_HISTORY)
                 .apply();
     }
 
