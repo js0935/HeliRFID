@@ -6,7 +6,7 @@
 
 一款 Android NFC／RFID 工具箱應用程式：門禁卡讀取與格式轉換、MIFARE Classic 金鑰字典測試／金鑰庫、金鑰恢復（nested / darkside / hardnested）、寫回卡片安全流程、Dump 編輯器、HCE 標籤模擬（多筆 NDEF／自訂 AID・APDU）
 
-[![Version](https://img.shields.io/badge/version-v4.14.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
+[![Version](https://img.shields.io/badge/version-v4.15.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Android](https://img.shields.io/badge/android-6.0%2B-green.svg)](https://developer.android.com/)
 
@@ -44,9 +44,9 @@ HeliRFID 是一款為 Android 設計的 NFC／RFID 工具箱，主打 **門禁�
 
 ### 下載 APK
 
-**最新版本：v4.14.0** (2026-12-28)
+**最新版本：v4.15.0** (2026-12-28)
 
-[📥 下載 v4.14.0 Release APK](https://github.com/js0935/HeliRFID/releases/tag/v4.14.0)（asset：`app-release.apk`）
+[📥 下載 v4.15.0 Release APK](https://github.com/js0935/HeliRFID/releases/tag/v4.15.0)（asset：`app-release.apk`）
 
 ### 安裝步驟
 
@@ -119,7 +119,7 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 
 ---
 
-## 金鑰模組（v4.14.0）
+## 金鑰模組（v4.15.0）
 
 | 工具 | 說明 |
 |---|---|
@@ -178,11 +178,11 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 
 ## 版本資訊
 
-### master（v4.14.0 之後，尚未發佈）
+### v4.15.0 (2026-12-28) - 金鑰恢復整合金鑰庫、keyB 與 DumpSync
 
 - **KeyRecoveryActivity 字典掃描對齊方向 N（方向 AI）**：`KeyCandidates` 新增 `sourceMap(hexKeys, labels)`（合法金鑰正規化 → 第一個來源標籤；非法／null 略過；labels 不足或 null 用 `""`；不改動傳入清單）與 `labelFor(sources, candidateHex, fallback)`（命中且非空白回該 label，否則回 fallback，fallback null → `""`）；`KeyRecoveryActivity.recoverKeys` 在 UI 執行緒先讀 `editPattern` 並建構候選：既有 `knownKeys`（內建＋605 常見＋檔案金鑰）＋`KeyManager.loadAutoKeys`（非法值略過，來源「MIFARE 自動金鑰」）＋暴力金鑰（來源「自訂暴力破解」，排最後），以 `sourceMap` 建來源表；每扇區用 `KeyCandidates.forSector(profile, sector, lastGoodKeyHex, base)`（金鑰庫同扇區 keyA／keyB → 金鑰庫其他扇區 → 上一扇區成功金鑰 → 常見／內建／檔案 → 自動金鑰 → 暴力），每把先 `authenticateSectorWithKeyA` 失敗再 `authenticateSectorWithKeyB`，成功才讀 trailer 並標示來源與「命中方式：keyA／keyB」、更新 `lastGoodKeyHex`；掃描結束以 `DumpSync.apply` 寫回金鑰庫（`rr.keyA`／`rr.keyB` 取自 trailer、只把已讀 trailer 放進 `readBlocks`、不加入 `completeSectors`；既有 dump 僅更新已讀 trailer block、全新 profile dump 保持 0 bytes、不產生零填充假 dump），完成狀態加「已更新金鑰庫」；`KeyCandidatesTest` 11 → 18（sourceMap／labelFor 7 個新測試）
 - **KeyRecoveryActivity Nested／Darkside／hardnested 統一走 DumpSync（方向 AJ）**：`DumpSync` 新增 `trailerBlockIndex(sector)`（0–31 → `sector * 4 + 3`、32–39 → `128 + (sector - 32) * 16 + 15`、超出回 -1）與 `singleKeyResult(sectorCount, totalBlocks, sector, keyHex, isKeyA, trailerBytes)`（`KeyCandidates.normalize`；只設 keyA 或 keyB 單邊、不覆蓋既有另一側金鑰；trailer 16 bytes clone 進 `readBlocks`、不加入 `completeSectors`；非法參數回 null）；`KeyRecoveryActivity.recordKey(uid, sector, keyHex, isKeyA, trailerBytes)` 改用 `DumpSync.singleKeyResult`＋`DumpSync.apply` 寫回金鑰庫（成功時結果附加「（已更新金鑰庫）」；uid 空或寫入失敗仍更新畫面），移除舊 `saveProfileKey`；Nested／Darkside 以 `KeyTester.readSectorWithKey` 讀扇區取出 trailer block（讀不到只更新金鑰、不影響結果）；hardnested 貼卡驗證成功直接由驗證 dump 取 trailer、離線樣本以 `sample.uid` 寫入；既有 profile 只更新該扇區 trailer block 與單側金鑰、全新 profile 不產生零填充假 dump；新增 `DumpSyncSingleKeyTest`（11）
-- **文件（AI＋AJ）**：`activity_help.xml` 金鑰恢復段落（Nested／Darkside／hardnested 統一 `DumpSync` 寫回、trailer 更新、離線 `sample.uid`）、`README.md` 金鑰模組／金鑰恢復列與版本資訊、`docs/TESTING.md` 3.7 金鑰恢復手動驗收同步；版本維持 v4.14.0（versionCode 23）；測試 233 → 240（AI）→ **251 tests**（AJ；`DumpSyncSingleKeyTest` 11）；Java 主檔 157 個、測試檔 19 → 20 個
+- **文件與測試（AI＋AJ）**：`activity_help.xml` 金鑰恢復段落（候選順序、keyA／keyB、來源與命中方式、`DumpSync` 寫回、Nested／Darkside／hardnested 統一寫回、trailer 更新、離線 `sample.uid`）、`README.md` 金鑰模組／金鑰恢復列與版本資訊、`docs/TESTING.md` 3.7 金鑰恢復手動驗收同步；版本 4.14.0（versionCode 23）→ **4.15.0（versionCode 24）**；`KeyCandidatesTest` 11 → 18、新增 `DumpSyncSingleKeyTest`（11）；測試 233 → 240（AI）→ **251 tests**（AJ）；Java 主檔 157 個、測試檔 19 → 20 個
 
 ### v4.14.0 (2026-12-28) - HCE 實機紀錄歷史與規則命中統計
 

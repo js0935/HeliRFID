@@ -14,6 +14,28 @@
 
 ## 📅 版本歷史
 
+### [4.15.0] - 2026-12-28 - 金鑰恢復整合金鑰庫、keyB 與 DumpSync
+
+#### 新增
+
+- **KeyRecoveryActivity 字典掃描對齊方向 N（方向 AI）**：`KeyCandidates` 新增 `sourceMap(hexKeys, labels)`（合法金鑰正規化 → 第一個來源標籤；非法／null 略過；labels 不足或 null 用 `""`；重複金鑰保留先出現 label；不改動傳入清單）與 `labelFor(sources, candidateHex, fallback)`（命中且非空白回該 label，否則回 fallback，fallback null → `""`）；`KeyRecoveryActivity.recoverKeys` 在 UI 執行緒先讀 `editPattern` 並建構候選：既有 `knownKeys`（內建＋605 常見＋檔案金鑰）＋`KeyManager.loadAutoKeys`（非法值略過，來源「MIFARE 自動金鑰」）＋暴力金鑰（來源「自訂暴力破解」，排最後），以 `sourceMap` 建來源表；每扇區用 `KeyCandidates.forSector(profile, sector, lastGoodKeyHex, base)`（金鑰庫同扇區 keyA／keyB → 金鑰庫其他扇區 → 上一扇區成功金鑰 → 常見／內建／檔案 → 自動金鑰 → 暴力），每把先 `authenticateSectorWithKeyA` 失敗再 `authenticateSectorWithKeyB`，成功才讀 trailer 並標示來源與「命中方式：keyA／keyB」、更新 `lastGoodKeyHex`；掃描結束以 `DumpSync.apply` 寫回金鑰庫（`rr.keyA`／`rr.keyB` 取自 trailer、只把已讀 trailer 放進 `readBlocks`、不加入 `completeSectors`；既有 dump 僅更新已讀 trailer block、全新 profile dump 保持 0 bytes、不產生零填充假 dump），完成狀態加「已更新金鑰庫」
+- **KeyRecoveryActivity Nested／Darkside／hardnested 統一走 DumpSync（方向 AJ）**：`DumpSync` 新增 `trailerBlockIndex(sector)`（0–31 → `sector * 4 + 3`、32–39 → `128 + (sector - 32) * 16 + 15`、超出回 -1）與 `singleKeyResult(sectorCount, totalBlocks, sector, keyHex, isKeyA, trailerBytes)`（`KeyCandidates.normalize`；只設 keyA 或 keyB 單邊、不覆蓋既有另一側金鑰；trailer 16 bytes clone 進 `readBlocks`、不加入 `completeSectors`；非法參數回 null）；`KeyRecoveryActivity.recordKey(uid, sector, keyHex, isKeyA, trailerBytes)` 改用 `DumpSync.singleKeyResult`＋`DumpSync.apply` 寫回金鑰庫（成功時結果附加「（已更新金鑰庫）」；uid 空或寫入失敗仍更新畫面），移除舊 `saveProfileKey`；Nested／Darkside 以 `KeyTester.readSectorWithKey` 讀扇區取出 trailer block（讀不到只更新金鑰、不影響結果）；hardnested 貼卡驗證成功直接由驗證 dump 取 trailer、離線樣本以 `sample.uid` 寫入；既有 profile 只更新該扇區 trailer block 與單側金鑰、全新 profile 不產生零填充假 dump
+- **測試**：`KeyCandidatesTest` 11 → 18（方向 AI：`sourceMap`／`labelFor` 7 個新測試）；新增 `DumpSyncSingleKeyTest`（11，方向 AJ：`trailerBlockIndex` 邊界、`singleKeyResult` 單邊設定／trailer clone／非法參數／4K、`DumpSync.apply` 搭配）；合計 233 → 240 → **251 tests**
+
+#### 變更
+
+- **版本**：versionName 4.14.0 → **4.15.0**、versionCode 23 → **24**
+- **KeyRecoveryActivity 字典掃描**：候選順序改為金鑰庫優先、每把自動嘗試 keyA／keyB、加入 `auto_keys` 與自訂暴力金鑰（排最後）；結果多一行「命中方式：keyA／keyB」；寫回統一改走 `DumpSync.apply`（更新 keyA／keyB 與已讀 trailer block、不覆蓋其他既有 dump、全新卡不留零填充假 dump）
+- **KeyRecoveryActivity Nested／Darkside／hardnested 寫回**：統一改走 `DumpSync.singleKeyResult`＋`DumpSync.apply`，移除舊 `saveProfileKey`；Nested／Darkside 嘗試讀取扇區 trailer 同步更新既有 dump、hardnested 貼卡由驗證 dump 取 trailer、離線樣本以 `sample.uid` 寫入；成功寫入時結果附加「（已更新金鑰庫）」
+
+#### 文件
+
+- **`activity_help.xml`**：金鑰恢復段落更新為候選順序（金鑰庫同扇區 keyA／keyB → 金鑰庫其他扇區 → 上一扇區成功金鑰 → 常見／內建／檔案 → auto_keys → 暴力）、keyA 失敗自動試 keyB、來源與命中方式、`DumpSync` 寫回（更新 keyA／keyB 與已讀 trailer block、不覆蓋其他既有 dump、全新卡不產生假 dump）；Nested／Darkside／hardnested 統一 `DumpSync` 寫回、trailer 更新、離線 `sample.uid`
+- **`README.md`**：金鑰模組／金鑰恢復列、版本資訊新增 v4.15.0 條目（方向 AI＋AJ）、測試章節 251 tests（`KeyCandidatesTest` 18、`DumpSyncSingleKeyTest` 11）、專案規模（Java 157 個、測試檔 20 個）
+- **`docs/TESTING.md`**：3.7 金鑰恢復手動驗收補候選順序、keyB、上一扇區提前、auto_keys／暴力順序、`DumpSync` 寫回、既有 dump 只更新 trailer block、全新卡不產生假 dump、Nested／Darkside 寫回與 trailer 更新、hardnested 離線樣本、keyB 單邊更新；版本更新至 v4.15.0（versionCode 24）／251 tests
+
+---
+
 ### [4.14.0] - 2026-12-28 - HCE 實機紀錄歷史與規則命中統計
 
 #### 新增
@@ -829,6 +851,7 @@
 
 ## 🔗 版本比較連結
 
+[4.15.0]: https://github.com/js0935/HeliRFID/compare/v4.14.0...v4.15.0
 [4.14.0]: https://github.com/js0935/HeliRFID/compare/v4.13.0...v4.14.0
 [4.13.0]: https://github.com/js0935/HeliRFID/compare/v4.12.0...v4.13.0
 [4.12.0]: https://github.com/js0935/HeliRFID/compare/v4.11.0...v4.12.0
