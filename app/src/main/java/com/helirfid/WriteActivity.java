@@ -22,6 +22,9 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class WriteActivity extends AppCompatActivity {
 
     private NfcAdapter nfcAdapter;
@@ -181,9 +184,30 @@ public class WriteActivity extends AppCompatActivity {
                 }
 
                 byte[] data = hexStringToByteArray(hexData);
-                String result = NFCWriter.writeMifareBlock(currentTag, sector, block, data);
-                txtWriteResult.setText(result);
-                Toast.makeText(this, result, Toast.LENGTH_SHORT).show();
+                // 候選金鑰：金鑰庫同 UID 同扇區 keyA／keyB → 其他 profile 金鑰 → 605 常見＋內建＋auto_keys
+                final String uid = NfcUid.hex(currentTag.getId());
+                final ProfileStore store = ProfileStore.forContext(this);
+                CardProfile profile = store.load(uid);
+                List<String> base = new ArrayList<>();
+                base.addAll(KeyManager.loadKnownKeys(this));
+                base.addAll(KeyDictionary.builtin());
+                base.addAll(KeyManager.loadAutoKeys(this, uid));
+                List<String> candidates = KeyCandidates.forSector(profile, sector, null, base);
+                String result = NFCWriter.writeMifareBlock(currentTag, sector, block, data,
+                        KeyCandidates.toByteKeys(candidates));
+
+                String shown = result;
+                if (result.equals("區塊 " + block + " 寫入成功")) {
+                    if (profile == null) {
+                        shown = result + "\n金鑰庫沒有這張卡（僅寫入）";
+                    } else if (CardProfile.updateProfileBlock(profile, block, data) && store.save(profile)) {
+                        shown = result + "\n已更新金鑰庫 dump";
+                    } else {
+                        shown = result + "\n金鑰庫 dump 未更新（缺少 dump 或 block 超出範圍）";
+                    }
+                }
+                txtWriteResult.setText(shown);
+                Toast.makeText(this, shown, Toast.LENGTH_SHORT).show();
             } catch (NumberFormatException e) {
                 Toast.makeText(this, "請輸入有效的磁區和區塊編號", Toast.LENGTH_SHORT).show();
             }
@@ -336,7 +360,15 @@ public class WriteActivity extends AppCompatActivity {
                 || NfcAdapter.ACTION_TECH_DISCOVERED.equals(intent.getAction())
                 || NfcAdapter.ACTION_NDEF_DISCOVERED.equals(intent.getAction())) {
             currentTag = intent.getParcelableExtra(NfcAdapter.EXTRA_TAG);
-            txtWriteResult.setText("已偵測到卡片，可以進行寫入操作");
+            CardProfile profile = currentTag == null ? null
+                    : ProfileStore.forContext(this).load(NfcUid.hex(currentTag.getId()));
+            if (profile != null) {
+                int dumpLen = profile.dump == null ? 0 : profile.dump.length;
+                txtWriteResult.setText("金鑰庫：UID " + profile.uid + " · " + profile.keyCount()
+                        + " 把金鑰 · dump " + dumpLen + " bytes");
+            } else {
+                txtWriteResult.setText("已偵測到卡片，可以進行寫入操作");
+            }
             Toast.makeText(this, "卡片已偵測", Toast.LENGTH_SHORT).show();
         }
     }

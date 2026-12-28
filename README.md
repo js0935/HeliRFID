@@ -164,6 +164,8 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 
 **主頁入口（`MainActivity`，不受影響）**：讀取、寫入（`WriteActivity`）、記憶體 Dump、標籤資訊、工具、說明
 
+**金鑰庫整合（Memory Dump／NFC 寫入）**：`MemoryDumpActivity` 背景讀卡（按鈕停用防重入），候選金鑰順序為金鑰庫同扇區 keyA／keyB → 其他金鑰庫金鑰 → 上一扇區成功 key → 605 常見＋內建＋auto_keys（每把先試 keyA 再試 keyB、標「keyA／keyB 命中」）；全扇區讀到寫完整 dump 進金鑰庫，部分讀到只更新金鑰／既有 dump 已讀 block。`WriteActivity` 寫 block 使用同套候選金鑰（keyA 再 keyB），成功後更新同 UID profile dump 並註明「已更新金鑰庫 dump」；偵測卡片時顯示金鑰庫 UID／金鑰數／dump 大小
+
 **v4.4.0 起不從工具箱進入（Activity 與 manifest 都保留，可從程式或其他入口開啟）**
 
 - 舊分類整批移除（50 個入口）：NDEF 與 QR 工具、標籤讀寫、金融卡與識別、任務自動化、NFC 生活工具
@@ -310,8 +312,8 @@ keyPassword=***
 
 ```bash
 export JAVA_HOME=<JDK 17>
-./gradlew test     # 133 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample /
-                   #   KeyDictionary / KeyTester / NdefCodec / ApduScript / ProfileStore /
+./gradlew test     # 144 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample /
+                   #   KeyDictionary / KeyTester / KeyCandidates / NdefCodec / ApduScript / ProfileStore /
                    #   ProfileArchive / WritePlan / WriteDiff / WriteBackFlow / DumpView）
 ```
 
@@ -323,6 +325,7 @@ export JAVA_HOME=<JDK 17>
 | `HardnestedSampleTest`（14） | 樣本 parse/serialize round-trip、壞輸入、統計 |
 | `KeyDictionaryTest`（7） | 內建字典、MCT `.keys`、M1T `.mfd`（1K/4K）、auto_keys 檔名規則、`res/raw/keys_known.txt` |
 | `KeyTesterTest`（13） | 進度文字、舊 `KEY_ENTRIES` 表完整性；候選排序（上一扇區 key→快取→字典）、快速模式前 20 把、`promoteKey`、`runCandidates`（keyA/keyB 命中、取消、進度回呼）、`buildResultSummary`（完成／取消摘要、排序與 keyA/keyB 標記） |
+| `KeyCandidatesTest`（11） | `KeyCandidates.forSector`（金鑰庫同扇區→其他→上一扇區→base 順序、大寫去重、非法金鑰略過、hex→bytes）、`CardProfile.updateProfileBlock` 邊界、`DumpSync`（完整 dump 建立／覆蓋、部分讀取只更新已讀 block 與金鑰、不覆蓋殘缺 dump、無金鑰不建檔、小 profile 擴充 4K） |
 | `NdefCodecTest`（10） | NDEF 多筆編解碼（TNF、語言碼、URI 前綴表）、prefs 往返 |
 | `ApduScriptTest`（7） | APDU 腳本解析、最長前綴、未命中 null、hex 工具 |
 | `ProfileStoreTest`（6） | `CardProfile` JSON round-trip、`ProfileStore` save/load/list/delete、備份槽 |

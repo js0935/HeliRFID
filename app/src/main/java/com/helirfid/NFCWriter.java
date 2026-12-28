@@ -15,6 +15,8 @@ import android.nfc.tech.NdefFormatable;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 public class NFCWriter {
 
@@ -49,7 +51,22 @@ public class NFCWriter {
         }
     }
 
+    /** 舊簽章：保留給既有呼叫端，候選金鑰 fallback 到內建 KeyTester 清單（每把先試 keyA 再試 keyB） */
     public static String writeMifareBlock(Tag tag, int sectorIndex, int blockIndex, byte[] data) {
+        List<byte[]> legacy = new ArrayList<>();
+        for (int k = 0; k < KeyTester.getKeyCount(); k++) {
+            byte[] key = KeyTester.getKeyByKeyIndex(k);
+            if (key != null) legacy.add(key);
+        }
+        return writeMifareBlock(tag, sectorIndex, blockIndex, data, legacy);
+    }
+
+    /**
+     * 以候選金鑰清單寫 MIFARE Classic block：每把 key 先試 keyA，失敗再試 keyB；
+     * 認證成功後 writeBlock，其餘行為（回傳字串）與舊方法相同。
+     */
+    public static String writeMifareBlock(Tag tag, int sectorIndex, int blockIndex, byte[] data,
+                                          List<byte[]> keys) {
         try {
             MifareClassic mfc = MifareClassic.get(tag);
             if (mfc == null) {
@@ -59,15 +76,26 @@ public class NFCWriter {
             mfc.connect();
 
             boolean authenticated = false;
-            for (int k = 0; k < KeyTester.getKeyCount(); k++) {
-                byte[] key = KeyTester.getKeyByKeyIndex(k);
-                if (key == null) continue;
-                try {
-                    mfc.authenticateSectorWithKeyA(sectorIndex, key);
-                    authenticated = true;
-                    break;
-                } catch (Exception e) {
-                    // try next key
+            if (keys != null) {
+                for (byte[] key : keys) {
+                    if (key == null || key.length != 6) continue;
+                    boolean ok = false;
+                    try {
+                        ok = mfc.authenticateSectorWithKeyA(sectorIndex, key);
+                    } catch (Exception ignored) {
+                        // 換 keyB／下一把
+                    }
+                    if (!ok) {
+                        try {
+                            ok = mfc.authenticateSectorWithKeyB(sectorIndex, key);
+                        } catch (Exception ignored) {
+                            // try next key
+                        }
+                    }
+                    if (ok) {
+                        authenticated = true;
+                        break;
+                    }
                 }
             }
 

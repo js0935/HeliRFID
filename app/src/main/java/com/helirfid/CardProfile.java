@@ -70,6 +70,17 @@ public class CardProfile {
         System.arraycopy(data, 0, dump, 0, Math.min(data.length, dump.length));
     }
 
+    /**
+     * 更新 profile dump 的單一 block（純邏輯，方向 N）：
+     * dump 為 null、長度不足、block < 0 或 data 不是 16 bytes 時回 false 且不改動。
+     */
+    public static boolean updateProfileBlock(CardProfile p, int block, byte[] data) {
+        if (p == null || data == null || data.length != 16 || block < 0) return false;
+        if (p.dump == null || (block + 1) * 16 > p.dump.length) return false;
+        System.arraycopy(data, 0, p.dump, block * 16, 16);
+        return true;
+    }
+
     public int keyCount() {
         int n = 0;
         if (keyA != null) for (String s : keyA) if (s != null && !s.isEmpty()) n++;
