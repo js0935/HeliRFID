@@ -6,7 +6,7 @@
 
 一款 Android NFC／RFID 工具箱應用程式：門禁卡讀取與格式轉換、MIFARE Classic 金鑰字典測試／金鑰庫、金鑰恢復（nested / darkside / hardnested）、寫回卡片安全流程、Dump 編輯器、HCE 標籤模擬（多筆 NDEF／自訂 AID・APDU）
 
-[![Version](https://img.shields.io/badge/version-v4.11.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
+[![Version](https://img.shields.io/badge/version-v4.12.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Android](https://img.shields.io/badge/android-6.0%2B-green.svg)](https://developer.android.com/)
 
@@ -25,7 +25,7 @@ HeliRFID 是一款為 Android 設計的 NFC／RFID 工具箱，主打 **門禁�
 - **金鑰模組**：字典測試（605 常見金鑰＋83 內建＋M1T auto_keys＋自訂 `.keys`/`.mfd`；加速、快速模式前 20 把、取消鈕、自動存金鑰庫）、金鑰庫（列表／載入／刪除／整庫 zip 匯出匯入）、金鑰恢復（nested／darkside／hardnested 樣本）、驗證地圖、進階金鑰檔案（Std／Extended／Hotel 模板）
 - **寫回卡片的安全流程**：差異預覽 → 確認（含 trailer 需二次確認 UID／`WRITE TRAILER`）→ 寫前備份 → 寫入＋讀回驗證 → 失敗還原；由金鑰檔案管理與 Dump 編輯器共用
 - **Dump 編輯器**：block hex＋ASCII、value block／sector trailer 解碼與權限文字、編輯 32 hex、**從金鑰庫載入**／**存回金鑰庫**、匯入匯出與寫回卡片（1K／4K）
-- **Memory Dump／NFC 寫入金鑰庫整合**：同 UID profile 金鑰優先（keyA 再 keyB）、Memory Dump 背景讀取並在完成後更新金鑰庫 dump；NFC 寫入 block 成功後更新同 UID profile dump
+- **Memory Dump／NFC 寫入金鑰庫整合**：同 UID profile 金鑰優先（keyA 再 keyB）、Memory Dump 背景讀取並在完成後更新金鑰庫 dump；NFC 寫入 block 成功後更新同 UID profile dump；WriteActivity 所有寫入動作（Classic 區塊／NDEF／UL 頁面／UID clone／Block 0／NTAG 密碼・解除・鎖定・格式化）都在背景執行並共用進度列／取消鈕
 - **HCE 標籤模擬**：將手機模擬為 NDEF Type 4 Tag（**多筆**文字／網址／電話／簡訊、外部 0xD6 寫入回寫清單）；自訂 AID／APDU 腳本（預設 `A0000002471001`，未命中回 `6D00`）
 - **標籤資訊與安全**：進階標籤資訊（TagInfo）、NTAG 密碼／簽章／原廠檢查、魔術卡偵測、標籤安全檢查
 - **App 內使用說明**：主頁「說明」依目前版本顯示完整功能、工具箱 28 項與已知限制
@@ -44,9 +44,9 @@ HeliRFID 是一款為 Android 設計的 NFC／RFID 工具箱，主打 **門禁�
 
 ### 下載 APK
 
-**最新版本：v4.11.0** (2026-12-28)
+**最新版本：v4.12.0** (2026-12-28)
 
-[📥 下載 v4.11.0 Release APK](https://github.com/js0935/HeliRFID/releases/tag/v4.11.0)（asset：`app-release.apk`）
+[📥 下載 v4.12.0 Release APK](https://github.com/js0935/HeliRFID/releases/tag/v4.12.0)（asset：`app-release.apk`）
 
 ### 安裝步驟
 
@@ -114,7 +114,7 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 
 ---
 
-## 金鑰模組（v4.11.0）
+## 金鑰模組（v4.12.0）
 
 | 工具 | 說明 |
 |---|---|
@@ -172,6 +172,13 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 ---
 
 ## 版本資訊
+
+### v4.12.0 (2026-12-28) - WriteActivity 全流程背景化與可取消寫入
+
+- **WriteActivity 寫入區塊背景化＋進度＋取消（方向 S）**：`NFCWriter` 新增 `KeyAttemptListener` 與可取消重載 `writeMifareBlock(..., AtomicBoolean cancel, KeyAttemptListener)`（每把 key 前、keyA→keyB 間、認證成功 `writeBlock` 前檢查取消，取消回「已取消（未寫入）」）；`activity_write.xml` 新增 `pbWriteBlock`／`txtWriteBlockStatus`／`btnWriteBlockCancel`；`WriteActivity` 寫入區塊改背景執行緒＋進度「嘗試金鑰 N/M」（節流第 1／每 5／最後一把）＋取消鈕「取消中…」＋成功才更新金鑰庫 dump；`WriteUi`（`formatProgress`／`resultText`）＋`WriteUiTest` 10
+- **WriteActivity 全流程共用背景 runner（方向 X）**：`startWriteTask(initialStatus, Callable<String>, longToast)`（防重入「寫入進行中，請稍候」、進行中停用 9 顆寫入鈕、共用進度／狀態／取消、完成恢復、`Throwable` 轉「寫入失敗: …」、`onDestroy` 取消）；NDEF／UL 頁面／UID clone／Block 0／NTAG 設定密碼・解除密碼・鎖定・格式化 8 流程全部背景化；`NFCWriter.writeManufacturerBlock` 可取消重載；`NfcUltralightUtils.formatUltralight` 可取消重載（逐頁檢查、部分寫入時回「已取消（已部分寫入 N 頁，請重新讀取確認）」）；`WriteUi.formatSteps`；`WriteUiTest` 10 → 15
+- **文件**：`docs/TESTING.md` 驗收項擴充（所有寫入動作背景執行、共用進度與取消、進行中停用按鈕）；版本更新至 v4.12.0（versionCode 21）
+- **測試**：合計 **168 tests**
 
 ### v4.11.0 (2026-12-28) - 金鑰庫整合收尾與說明更新
 
@@ -302,7 +309,7 @@ keyPassword=***
 
 ### 專案規模
 
-- Java 檔案：154 個（另 17 個單元測試檔）
+- Java 檔案：155 個（另 17 個單元測試檔）
 - Activities：96 個（manifest 宣告 95 個）
 - Services：5 個
 - Receivers/Providers：2 個（1＋1）

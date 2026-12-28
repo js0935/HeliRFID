@@ -14,6 +14,30 @@
 
 ## 📅 版本歷史
 
+### [4.12.0] - 2026-12-28 - WriteActivity 全流程背景化與可取消寫入
+
+#### 新增
+
+- **WriteActivity 寫入區塊背景化＋進度＋取消（方向 S）**：`NFCWriter` 新增 `KeyAttemptListener`（`onAttempt(tried, total)`）與可取消重載 `writeMifareBlock(Tag, int, int, byte[], AtomicBoolean cancel, KeyAttemptListener)`（每把合法 6-byte key 嘗試前、keyA 失敗試 keyB 前、認證成功 `writeBlock` 前檢查取消，取消時關閉連線回「已取消（未寫入）」；既有 4／5 參數簽章保留 delegate）；`activity_write.xml` 新增 `pbWriteBlock`（水平 indeterminate）、`txtWriteBlockStatus`、`btnWriteBlockCancel`（MaterialButton「取消」，預設 `gone`）；`WriteActivity.btnWriteBlock` 改背景執行緒（同步驗證不變、互斥防重入、候選金鑰 `ProfileStore.load`／`KeyCandidates.forSector`／`toByteKeys` 與寫入全在背景、進度「嘗試金鑰 N/M」節流第 1／每 5／最後一把、取消鈕「取消中…」、成功才 `CardProfile.updateProfileBlock`＋`save`、`onDestroy` 設取消）；新增 `WriteUi`（`formatProgress`／`resultText`，純 Java）與 `WriteUiTest`（10）
+- **WriteActivity 全流程共用背景 runner（方向 X）**：`startWriteTask(initialStatus, Callable<String>, longToast)` 共用 runner——防重入 Toast「寫入進行中，請稍候」、進行中停用 9 顆寫入鈕（NDEF／Classic 區塊／UL 頁面／UID clone／Block 0／NTAG 設定密碼・解除密碼・鎖定・格式化）、共用 `pbWriteBlock`／`txtWriteBlockStatus`／`btnWriteBlockCancel`、開始前已取消不呼叫 API、任何 `Throwable` 轉「寫入失敗: …」、完成隱藏進度並恢復按鈕（`isFinishing`／`isDestroyed` 僅收尾狀態）、`onDestroy` 進行中設取消；其餘 8 流程全部背景化：`btnWriteNdef`（記錄建立留 UI）、`btnWriteULPage`、`btnWriteUidClone`、`btnWriteBlock0`、`btnSetNtagPassword`／`btnRemoveNtagPassword`／`btnLockNtag`／`btnFormatNtag`（UI 驗證與 Toast 順序不變；NTAG／UID clone／Block 0 維持 `LONG`，其餘 `SHORT`）；`btnWriteBlock` 改用同一 runner（行為與文字完全維持）
+- **可取消重載（方向 X）**：`NFCWriter.writeManufacturerBlock(Tag, byte[], AtomicBoolean cancel, KeyAttemptListener)`（每把 key 前檢查並回報 `(tried, total)`、認證成功 `writeBlock` 前再檢查，舊 2 參數簽章保留 delegate）；`NfcUltralightUtils.ProgressListener` 與 `formatUltralight(Tag, AtomicBoolean cancel, ProgressListener)`（`connect` 後與每頁 `writePage` 前檢查取消、每頁前回報 `(done, total)`；已寫入 > 0 頁才取消回「已取消（已部分寫入 N 頁，請重新讀取確認）」，尚未寫入回「已取消（未寫入）」；舊 1 參數簽章保留 delegate）
+- **`WriteUi.formatSteps(label, done, total)`**：label 為 null／空 →「進度」；`total <= 0` → `label + "…"`；否則 `label done/total`（done 夾在 0..total，例「格式化頁面 5/40」）
+- **測試**：`WriteUiTest` 10 → 15（方向 X 補 `formatSteps` 5 個測試）→ 合計 153 → **168 tests**
+
+#### 變更
+
+- **版本**：versionName 4.11.0 → **4.12.0**、versionCode 20 → **21**
+- **WriteActivity 寫入流程**：Classic 區塊、NDEF、UL 頁面、UID clone、Block 0、NTAG 密碼／解除／鎖定／格式化全部在背景執行緒執行，UI 不再被數百把候選金鑰或 NFC I/O 阻塞；取消採合作式檢查（每把 key／每頁寫入前與 `writeBlock` 前）
+- **格式化進度**：`btnFormatNtag` 狀態列以「格式化頁面 done/total」顯示已寫入頁數
+
+#### 文件
+
+- **`docs/TESTING.md`**：版本更新至 v4.12.0（versionCode 21）／168 tests；WriteActivity 驗收項擴充為所有寫入動作共用背景進度列／狀態文字／取消鈕、進行中停用按鈕、取消顯示「已取消（未寫入）」（格式化部分寫入顯示已部分寫入 N 頁）、完成後按鈕恢復；說明頁預期版本同步 v4.12.0
+- **`README.md`**：版本標記與最新版本更新至 v4.12.0（APK 連到 v4.12.0 release）；版本資訊新增 v4.12.0 條目（方向 S＋X）；測試章節 168 tests 與 `WriteUiTest`（15）；專案規模 Java 檔案 155 個
+- 版本 4.12.0（versionCode 21）
+
+---
+
 ### [4.11.0] - 2026-12-28 - 金鑰庫整合收尾與說明更新
 
 #### 新增
@@ -754,5 +778,6 @@
 
 ## 🔗 版本比較連結
 
+[4.12.0]: https://github.com/js0935/HeliRFID/compare/v4.11.0...v4.12.0
 [4.11.0]: https://github.com/js0935/HeliRFID/compare/v4.10.0...v4.11.0
 [4.10.0]: https://github.com/js0935/HeliRFID/compare/v4.9.0...v4.10.0
