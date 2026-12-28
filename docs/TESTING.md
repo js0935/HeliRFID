@@ -1,6 +1,6 @@
 # HeliRFID v4.11.0 真機測試清單（QA）
 
-本文件是 **真機驗收** 清單：照順序打勾即可。單元測試（`./gradlew test`，153 tests）覆蓋純邏輯，
+本文件是 **真機驗收** 清單：照順序打勾即可。單元測試（`./gradlew test`，163 tests）覆蓋純邏輯，
 這裡只列 **需要實機／實卡／讀卡器** 的項目。
 
 版本：v4.11.0（`versionCode 20`），分支 `master`
@@ -31,7 +31,7 @@
 
 ```bash
 export JAVA_HOME=<JDK 17>          # JDK 21 與 Gradle 8.0 不相容
-./gradlew test                     # 153 tests, 0 failures
+./gradlew test                     # 163 tests, 0 failures
 ./gradlew assembleDebug
 ./gradlew assembleRelease          # 需 keystore.properties
 ```
@@ -61,6 +61,7 @@ export JAVA_HOME=<JDK 17>          # JDK 21 與 Gradle 8.0 不相容
 - [ ] Memory Dump 全部扇區讀到 → 金鑰庫同 UID profile 更新完整 dump 與金鑰；只有部分扇區讀到 → 只更新讀到的金鑰與既有 dump 已讀 block（不覆蓋其他 block）
 - [ ] 「**NFC 寫入**」→ 進 `WriteActivity`，可寫 block（需已知金鑰）；偵測到金鑰庫有同 UID profile 的卡時，狀態列顯示「金鑰庫：UID … · N 把金鑰 · dump X bytes」
 - [ ] WriteActivity 寫入 block 成功且金鑰庫有同 UID profile → 狀態列多一行「已更新金鑰庫 dump」；沒有 profile → 「金鑰庫沒有這張卡（僅寫入）」
+- [ ] 寫入區塊時顯示進度條／狀態＋取消鈕、按取消立即回「已取消（未寫入）」（write 前）、按鈕與畫面恢復正常；未掃卡或格式錯誤仍即時 Toast
 - [ ] 「**進階標籤資訊**」→ 進 `TagInfoActivity`，顯示 UID/ATQA/SAK/技術/記憶體
 - [ ] 「**工具箱**」→ 進 `ToolsActivity`
 - [ ] 「**說明**」→ 進 `HelpActivity`；標題列與頁首顯示「HeliRFID v4.11.0 使用說明」、頁尾「HeliRFID v4.11.0 | 禾秝軟體開發團隊」（皆由 `BuildConfig.VERSION_NAME` 動態填入，不是寫死的版本）

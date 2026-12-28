@@ -163,6 +163,37 @@
                     app:backgroundTint="@color/btn_orange"
                     app:cornerRadius="8dp"/>
 
+                <ProgressBar
+                    android:id="@+id/pbWriteBlock"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:indeterminate="true"
+                    android:indeterminateTint="@color/accent"
+                    android:visibility="gone"/>
+
+                <TextView
+                    android:id="@+id/txtWriteBlockStatus"
+                    android:text=""
+                    android:textSize="12sp"
+                    android:textColor="@color/text_secondary"
+                    android:fontFamily="monospace"
+                    android:layout_marginTop="4dp"
+                    android:visibility="gone"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"/>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnWriteBlockCancel"
+                    android:text="取消"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:visibility="gone"
+                    app:backgroundTint="@color/btn_red"
+                    app:cornerRadius="8dp"/>
+
             </LinearLayout>
 
         </com.google.android.material.card.MaterialCardView>

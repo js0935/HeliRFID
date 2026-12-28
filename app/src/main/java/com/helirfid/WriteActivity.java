@@ -5,6 +5,7 @@
 package com.helirfid;
 
 import android.app.PendingIntent;
+import android.content.Context;
 import android.content.Intent;
 import android.nfc.NdefRecord;
 import android.nfc.NfcAdapter;
@@ -12,10 +13,12 @@ import android.nfc.Tag;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ProgressBar;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -24,6 +27,7 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class WriteActivity extends AppCompatActivity {
 
@@ -36,8 +40,13 @@ public class WriteActivity extends AppCompatActivity {
     Button btnWriteNdef, btnWriteBlock, btnWriteULPage, btnReadUidSource, btnWriteUidClone, btnWriteBlock0;
     Button btnSetNtagPassword, btnRemoveNtagPassword, btnLockNtag, btnFormatNtag;
     Spinner spinnerNdefType;
+    ProgressBar pbWriteBlock;
+    TextView txtWriteBlockStatus;
+    Button btnWriteBlockCancel;
 
     private String storedUid = null;
+    private final AtomicBoolean blockWriting = new AtomicBoolean(false);
+    private final AtomicBoolean blockWriteCancel = new AtomicBoolean(false);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -67,6 +76,15 @@ public class WriteActivity extends AppCompatActivity {
         btnRemoveNtagPassword = findViewById(R.id.btnRemoveNtagPassword);
         btnLockNtag = findViewById(R.id.btnLockNtag);
         btnFormatNtag = findViewById(R.id.btnFormatNtag);
+        pbWriteBlock = findViewById(R.id.pbWriteBlock);
+        txtWriteBlockStatus = findViewById(R.id.txtWriteBlockStatus);
+        btnWriteBlockCancel = findViewById(R.id.btnWriteBlockCancel);
+
+        btnWriteBlockCancel.setOnClickListener(v -> {
+            blockWriteCancel.set(true);
+            txtWriteBlockStatus.setText("取消中…");
+            btnWriteBlockCancel.setEnabled(false);
+        });
 
         nfcAdapter = NfcAdapter.getDefaultAdapter(this);
 
@@ -184,30 +202,76 @@ public class WriteActivity extends AppCompatActivity {
                 }
 
                 byte[] data = hexStringToByteArray(hexData);
-                // 候選金鑰：金鑰庫同 UID 同扇區 keyA／keyB → 其他 profile 金鑰 → 605 常見＋內建＋auto_keys
-                final String uid = NfcUid.hex(currentTag.getId());
-                final ProfileStore store = ProfileStore.forContext(this);
-                CardProfile profile = store.load(uid);
-                List<String> base = new ArrayList<>();
-                base.addAll(KeyManager.loadKnownKeys(this));
-                base.addAll(KeyDictionary.builtin());
-                base.addAll(KeyManager.loadAutoKeys(this, uid));
-                List<String> candidates = KeyCandidates.forSector(profile, sector, null, base);
-                String result = NFCWriter.writeMifareBlock(currentTag, sector, block, data,
-                        KeyCandidates.toByteKeys(candidates));
+                if (!blockWriting.compareAndSet(false, true)) return;
+                blockWriteCancel.set(false);
+                final Tag tag = currentTag;
+                final String uid = NfcUid.hex(tag.getId());
+                final int fSector = sector;
+                final int fBlock = block;
+                final byte[] fData = data;
+                final Context appCtx = getApplicationContext();
 
-                String shown = result;
-                if (result.equals("區塊 " + block + " 寫入成功")) {
-                    if (profile == null) {
-                        shown = result + "\n金鑰庫沒有這張卡（僅寫入）";
-                    } else if (CardProfile.updateProfileBlock(profile, block, data) && store.save(profile)) {
-                        shown = result + "\n已更新金鑰庫 dump";
-                    } else {
-                        shown = result + "\n金鑰庫 dump 未更新（缺少 dump 或 block 超出範圍）";
+                pbWriteBlock.setVisibility(View.VISIBLE);
+                txtWriteBlockStatus.setVisibility(View.VISIBLE);
+                txtWriteBlockStatus.setText("準備候選金鑰…");
+                btnWriteBlockCancel.setVisibility(View.VISIBLE);
+                btnWriteBlockCancel.setEnabled(true);
+                btnWriteBlockCancel.setText("取消");
+                btnWriteBlock.setEnabled(false);
+                txtWriteResult.setText("寫入中…");
+
+                new Thread(() -> {
+                    String raw;
+                    boolean profileExists = false;
+                    boolean profileUpdated = false;
+                    try {
+                        // 背景：候選金鑰（金鑰庫同 UID 同扇區 keyA／keyB → 其他 profile 金鑰 → 605 常見＋內建＋auto_keys）
+                        ProfileStore store = ProfileStore.forContext(appCtx);
+                        CardProfile profile = store.load(uid);
+                        profileExists = profile != null;
+                        List<String> base = new ArrayList<>();
+                        base.addAll(KeyManager.loadKnownKeys(appCtx));
+                        base.addAll(KeyDictionary.builtin());
+                        base.addAll(KeyManager.loadAutoKeys(appCtx, uid));
+                        List<String> candidates = KeyCandidates.forSector(profile, fSector, null, base);
+                        List<byte[]> byteKeys = KeyCandidates.toByteKeys(candidates);
+                        raw = NFCWriter.writeMifareBlock(tag, fSector, fBlock, fData, byteKeys,
+                                blockWriteCancel, (tried, total) -> {
+                                    if (tried == 1 || tried == total || tried % 5 == 0) {
+                                        final String msg = WriteUi.formatProgress(tried, total);
+                                        runOnUiThread(() -> {
+                                            if (blockWriting.get() && !blockWriteCancel.get()
+                                                    && !isFinishing() && !isDestroyed()) {
+                                                txtWriteBlockStatus.setText(msg);
+                                            }
+                                        });
+                                    }
+                                });
+                        if (raw != null && raw.equals("區塊 " + fBlock + " 寫入成功") && profile != null) {
+                            profileUpdated = CardProfile.updateProfileBlock(profile, fBlock, fData) && store.save(profile);
+                        }
+                    } catch (Throwable t) {
+                        String msg = t.getMessage();
+                        raw = "寫入失敗: " + (msg == null ? t.toString() : msg);
                     }
-                }
-                txtWriteResult.setText(shown);
-                Toast.makeText(this, shown, Toast.LENGTH_SHORT).show();
+                    final String rawResult = raw;
+                    final boolean exists = profileExists;
+                    final boolean updated = profileUpdated;
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) {
+                            blockWriting.set(false);
+                            return;
+                        }
+                        String shown = WriteUi.resultText(rawResult, fBlock, exists, updated);
+                        txtWriteResult.setText(shown);
+                        Toast.makeText(this, shown, Toast.LENGTH_SHORT).show();
+                        pbWriteBlock.setVisibility(View.GONE);
+                        txtWriteBlockStatus.setVisibility(View.GONE);
+                        btnWriteBlockCancel.setVisibility(View.GONE);
+                        btnWriteBlock.setEnabled(true);
+                        blockWriting.set(false);
+                    });
+                }, "write-block").start();
             } catch (NumberFormatException e) {
                 Toast.makeText(this, "請輸入有效的磁區和區塊編號", Toast.LENGTH_SHORT).show();
             }
@@ -351,6 +415,12 @@ public class WriteActivity extends AppCompatActivity {
         super.onPause();
         if (nfcAdapter != null)
             nfcAdapter.disableForegroundDispatch(this);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (blockWriting.get()) blockWriteCancel.set(true);
+        super.onDestroy();
     }
 
     @Override

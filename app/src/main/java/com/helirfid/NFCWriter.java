@@ -17,8 +17,14 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class NFCWriter {
+
+    /** 候選金鑰嘗試回呼：每把合法金鑰嘗試前回報（tried 從 1 起算、total 為合法 6-byte key 數） */
+    public interface KeyAttemptListener {
+        void onAttempt(int tried, int total);
+    }
 
     public static String writeNdefMessage(Tag tag, String text) {
         try {
@@ -67,18 +73,57 @@ public class NFCWriter {
      */
     public static String writeMifareBlock(Tag tag, int sectorIndex, int blockIndex, byte[] data,
                                           List<byte[]> keys) {
+        return writeMifareBlock(tag, sectorIndex, blockIndex, data, keys, null, null);
+    }
+
+    /**
+     * 候選金鑰清單 + 取消 + 進度回呼的重載（方向 S）：
+     * 每把 key 嘗試前檢查 cancel 並回報 listener.onAttempt(tried, total)；
+     * keyA 失敗、試 keyB 前以及認證成功、writeBlock 前都會再檢查取消；
+     * 取消時關閉連線並回傳「已取消（未寫入）」。
+     */
+    public static String writeMifareBlock(Tag tag, int sectorIndex, int blockIndex, byte[] data,
+                                          List<byte[]> keys, AtomicBoolean cancel,
+                                          KeyAttemptListener listener) {
+        MifareClassic mfc = null;
         try {
-            MifareClassic mfc = MifareClassic.get(tag);
+            if (isCancelled(cancel)) return "已取消（未寫入）";
+            mfc = MifareClassic.get(tag);
             if (mfc == null) {
                 return "不支援 MIFARE Classic";
             }
 
             mfc.connect();
 
+            if (isCancelled(cancel)) {
+                mfc.close();
+                return "已取消（未寫入）";
+            }
+
+            int total = 0;
+            if (keys != null) {
+                for (byte[] key : keys) {
+                    if (key != null && key.length == 6) total++;
+                }
+            }
+
             boolean authenticated = false;
+            int tried = 0;
             if (keys != null) {
                 for (byte[] key : keys) {
                     if (key == null || key.length != 6) continue;
+                    if (isCancelled(cancel)) {
+                        mfc.close();
+                        return "已取消（未寫入）";
+                    }
+                    tried++;
+                    if (listener != null) {
+                        try {
+                            listener.onAttempt(tried, total);
+                        } catch (RuntimeException ignored) {
+                            // 回呼失敗不影響寫入流程
+                        }
+                    }
                     boolean ok = false;
                     try {
                         ok = mfc.authenticateSectorWithKeyA(sectorIndex, key);
@@ -86,6 +131,11 @@ public class NFCWriter {
                         // 換 keyB／下一把
                     }
                     if (!ok) {
+                        // keyA 失敗、試 keyB 前再檢查取消
+                        if (isCancelled(cancel)) {
+                            mfc.close();
+                            return "已取消（未寫入）";
+                        }
                         try {
                             ok = mfc.authenticateSectorWithKeyB(sectorIndex, key);
                         } catch (Exception ignored) {
@@ -99,9 +149,20 @@ public class NFCWriter {
                 }
             }
 
+            if (isCancelled(cancel)) {
+                mfc.close();
+                return "已取消（未寫入）";
+            }
+
             if (!authenticated) {
                 mfc.close();
                 return "無法認證磁區 " + sectorIndex + " (無可用金鑰)";
+            }
+
+            // 認證成功後、writeBlock 前再檢查一次取消（取消就不寫入）
+            if (isCancelled(cancel)) {
+                mfc.close();
+                return "已取消（未寫入）";
             }
 
             mfc.writeBlock(blockIndex, data);
@@ -111,6 +172,14 @@ public class NFCWriter {
             return "I/O 錯誤: " + e.getMessage();
         } catch (Exception e) {
             return "寫入失敗: " + e.getMessage();
+        }
+    }
+
+    private static boolean isCancelled(AtomicBoolean cancel) {
+        try {
+            return cancel != null && cancel.get();
+        } catch (RuntimeException e) {
+            return false;
         }
     }
 
