@@ -8,6 +8,8 @@ import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.net.Uri;
+import android.nfc.NfcAdapter;
+import android.nfc.Tag;
 import android.os.Bundle;
 import android.text.InputFilter;
 import android.text.InputType;
@@ -17,6 +19,7 @@ import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ListView;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -25,6 +28,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.util.ArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class DumpEditorActivity extends BaseNfcActivity {
 
@@ -33,6 +37,16 @@ public class DumpEditorActivity extends BaseNfcActivity {
     ListView listBlocks;
     Button btnSave, btnImport, btnClear;
     TextView txtDumpInfo;
+
+    // ── 寫回卡片（方向 M，共用 WriteBackFlow）────────────
+    Button btnWriteBackDump, btnWriteCancelDump;
+    ProgressBar pbWriteDump;
+    TextView txtDumpWriteStatus;
+    private final AtomicBoolean dumpWriteCancel = new AtomicBoolean(false);
+    private volatile boolean writing = false;
+    private boolean waitingWriteTag = false;
+    private ProfileStore profileStore;
+    private WriteBackFlow writeController;
 
     BlockAdapter adapter;
     ArrayList<byte[]> blocks = new ArrayList<>();
@@ -48,6 +62,25 @@ public class DumpEditorActivity extends BaseNfcActivity {
         btnImport = findViewById(R.id.btnImportDump);
         btnClear = findViewById(R.id.btnClearDump);
         txtDumpInfo = findViewById(R.id.txtDumpInfo);
+        btnWriteBackDump = findViewById(R.id.btnWriteBackDump);
+        btnWriteCancelDump = findViewById(R.id.btnWriteCancelDump);
+        pbWriteDump = findViewById(R.id.pbWriteDump);
+        txtDumpWriteStatus = findViewById(R.id.txtDumpWriteStatus);
+
+        profileStore = ProfileStore.forContext(this);
+        writeController = new WriteBackFlow(new WriteBackFlow.Listener() {
+            @Override public android.app.Activity activity() { return DumpEditorActivity.this; }
+            @Override public ProfileStore profileStore() { return profileStore; }
+            @Override public AtomicBoolean cancelFlag() { return dumpWriteCancel; }
+            @Override public void runOnUi(Runnable r) { runOnUiThread(r); }
+            @Override public void setWriting(boolean busy) { DumpEditorActivity.this.setWriting(busy); }
+            @Override public void progress(String msg, int percent) { dumpWriteProgress(msg, percent); }
+            @Override public void status(String msg) { txtDumpWriteStatus.setText(msg); }
+            @Override public void toast(String msg, boolean longToast) {
+                Toast.makeText(DumpEditorActivity.this, msg,
+                        longToast ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show();
+            }
+        });
 
         adapter = new BlockAdapter();
         listBlocks.setAdapter(adapter);
@@ -90,6 +123,128 @@ public class DumpEditorActivity extends BaseNfcActivity {
             adapter.notifyDataSetChanged();
             txtDumpInfo.setText("已清除");
             DumpStore.clearDump();
+        });
+
+        btnWriteBackDump.setOnClickListener(v -> beginWriteBackDump());
+        btnWriteCancelDump.setOnClickListener(v -> {
+            if (waitingWriteTag) {
+                endWaitingUi();
+                txtDumpWriteStatus.setText("已取消等待貼卡");
+                return;
+            }
+            if (!writing) return;
+            dumpWriteCancel.set(true);
+            btnWriteCancelDump.setText("取消中…");
+            btnWriteCancelDump.setEnabled(false);
+        });
+    }
+
+    // ── 寫回卡片（方向 M：DumpEditorActivity → 共用 WriteBackFlow）──────
+
+    /** 寫回按鈕：檢查 dump 大小（只支援 1K/4K）→ 等待貼卡（顯示取消鈕、停用按鈕） */
+    private void beginWriteBackDump() {
+        if (writing || waitingWriteTag) return;
+        if (blocks.isEmpty()) {
+            Toast.makeText(this, "沒有 dump 可寫", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        int sectors = WriteBackFlow.sectorsForBlocks(blocks.size());
+        if (sectors < 0) {
+            Toast.makeText(this, "只支援 1K（64 blocks）或 4K（256 blocks）的 dump（目前 "
+                    + blocks.size() + " blocks）", Toast.LENGTH_LONG).show();
+            return;
+        }
+        waitingWriteTag = true;
+        dumpWriteCancel.set(false);
+        btnWriteBackDump.setEnabled(false);
+        btnImport.setEnabled(false);
+        btnSave.setEnabled(false);
+        btnClear.setEnabled(false);
+        btnWriteCancelDump.setText("取消");
+        btnWriteCancelDump.setEnabled(true);
+        btnWriteCancelDump.setVisibility(View.VISIBLE);
+        txtDumpWriteStatus.setText("請把要寫入的 MIFARE Classic 卡片靠近手機…");
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (NfcAdapter.ACTION_TAG_DISCOVERED.equals(intent.getAction())
+                || NfcAdapter.ACTION_TECH_DISCOVERED.equals(intent.getAction())
+                || NfcAdapter.ACTION_NDEF_DISCOVERED.equals(intent.getAction())) {
+            Tag tag = intent.getParcelableExtra(NfcAdapter.EXTRA_TAG);
+            if (tag == null) return;
+            if (waitingWriteTag) {
+                waitingWriteTag = false;
+                handleWriteTag(tag);
+            }
+        }
+    }
+
+    /** 等待中貼到卡：取 UID → 金鑰庫找 keyA/keyB → 用目前編輯中的 dump 進入共用寫回流程 */
+    private void handleWriteTag(final Tag tag) {
+        final String uid = NfcUid.hex(tag.getId());
+        final int sectors = WriteBackFlow.sectorsForBlocks(blocks.size());
+        final int blockCount = blocks.size();
+        CardProfile p = profileStore == null ? null : profileStore.load(uid);
+        String[] ka = new String[Math.max(sectors, 0)];
+        String[] kb = new String[Math.max(sectors, 0)];
+        int keyCount = 0;
+        if (p != null && sectors > 0) {
+            for (int s = 0; s < sectors; s++) {
+                if (p.keyA != null && s < p.keyA.length) ka[s] = p.keyA[s];
+                if (p.keyB != null && s < p.keyB.length) kb[s] = p.keyB[s];
+                if (ka[s] != null && !ka[s].isEmpty()) keyCount++;
+                if (kb[s] != null && !kb[s].isEmpty()) keyCount++;
+            }
+        }
+        if (p == null || keyCount == 0 || sectors < 0) {
+            endWaitingUi();
+            txtDumpWriteStatus.setText("金鑰庫沒有這張卡的金鑰（先到金鑰管理做字典測試）");
+            return;
+        }
+        byte[] dump = dumpBytes();
+        // 沒有可寫 block 時 WriteBackFlow.start 會 Toast「沒有可寫的 block（缺金鑰）」並回 false
+        if (!writeController.start(tag, uid, dump, sectors, blockCount, ka, kb)) {
+            endWaitingUi();
+            txtDumpWriteStatus.setText("沒有可寫的 block（缺金鑰）");
+        }
+    }
+
+    /** 取消等待貼卡／提前結束：收起取消鈕、恢復按鈕 */
+    private void endWaitingUi() {
+        waitingWriteTag = false;
+        btnWriteCancelDump.setVisibility(View.GONE);
+        btnWriteCancelDump.setText("取消");
+        btnWriteCancelDump.setEnabled(true);
+        if (!writing) {
+            btnWriteBackDump.setEnabled(true);
+            btnImport.setEnabled(true);
+            btnSave.setEnabled(true);
+            btnClear.setEnabled(true);
+        }
+    }
+
+    /** 寫入／備份／還原中：進度條＋取消鈕可見、按鈕停用；結束（成功／失敗／取消／例外）一律收尾恢復 */
+    private void setWriting(boolean busy) {
+        writing = busy;
+        runOnUiThread(() -> {
+            pbWriteDump.setVisibility(busy ? View.VISIBLE : View.GONE);
+            btnWriteCancelDump.setVisibility(busy ? View.VISIBLE : View.GONE);
+            btnWriteCancelDump.setText("取消");
+            btnWriteCancelDump.setEnabled(true);
+            btnWriteBackDump.setEnabled(!busy && !waitingWriteTag);
+            btnImport.setEnabled(!busy);
+            btnSave.setEnabled(!busy);
+            btnClear.setEnabled(!busy);
+            if (!busy) pbWriteDump.setProgress(0);
+        });
+    }
+
+    private void dumpWriteProgress(String msg, int percent) {
+        runOnUiThread(() -> {
+            txtDumpWriteStatus.setText(msg);
+            if (percent >= 0 && percent <= 100) pbWriteDump.setProgress(percent);
         });
     }
 

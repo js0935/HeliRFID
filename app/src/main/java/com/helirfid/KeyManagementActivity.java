@@ -56,8 +56,7 @@ public class KeyManagementActivity extends BaseNfcActivity {
     private final java.util.concurrent.atomic.AtomicBoolean writeCancel =
             new java.util.concurrent.atomic.AtomicBoolean(false);
     private volatile boolean writing = false;
-    private volatile CardWriter.Backup preWriteBackup;
-    private String writeUid = "";
+    private WriteBackFlow writeController;
 
     // ── 字典測試（方向 A）──────────────────────────────
     Button btnScanDictTest, btnDictCancel, btnLoadDictFile, btnExportMfd, btnExportKeys;
@@ -103,6 +102,19 @@ public class KeyManagementActivity extends BaseNfcActivity {
         btnWriteCancel.setOnClickListener(v -> {
             writeCancel.set(true);
             txtDictTestResult.setText("取消寫入中…");
+        });
+        writeController = new WriteBackFlow(new WriteBackFlow.Listener() {
+            @Override public android.app.Activity activity() { return KeyManagementActivity.this; }
+            @Override public ProfileStore profileStore() { return profileStore; }
+            @Override public java.util.concurrent.atomic.AtomicBoolean cancelFlag() { return writeCancel; }
+            @Override public void runOnUi(Runnable r) { runOnUiThread(r); }
+            @Override public void setWriting(boolean busy) { KeyManagementActivity.this.setWriting(busy); }
+            @Override public void progress(String msg, int percent) { writeProgress(msg, percent); }
+            @Override public void status(String msg) { txtDictTestResult.setText(msg); }
+            @Override public void toast(String msg, boolean longToast) {
+                Toast.makeText(KeyManagementActivity.this, msg,
+                        longToast ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show();
+            }
         });
         txtDictTestResult.setText("按「掃描卡片 · 字典測試」後把卡片靠近手機（金鑰庫 " + profileStore.count() + " 張）");
 
@@ -440,146 +452,8 @@ public class KeyManagementActivity extends BaseNfcActivity {
                 }
             }
         }
-        final WritePlan.Plan noTrailer = WritePlan.build(dump, sectors, blocks, ka, kb, false);
-        final WritePlan.Plan withTrailer = WritePlan.build(dump, sectors, blocks, ka, kb, true);
-        final int extra = withTrailer.ops.size() - noTrailer.ops.size();
-        if (noTrailer.ops.isEmpty()) {
-            Toast.makeText(this, "沒有可寫的 block（缺金鑰）", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        writeUid = uid;
-        writeCancel.set(false);
-        setWriting(true);
-        writeProgress("讀取卡片內容以計算差異…", 0);
-        final Tag tag = currentTag;
-        new Thread(() -> {
-            CardWriter.Backup bk = CardWriter.backup(tag, sectors, blocks, ka, kb, writeCancel,
-                    m -> writeProgress("讀取：" + m, -1));
-            preWriteBackup = bk;
-            WriteDiff.Diff diff = WriteDiff.compute(bk.blocksRead > 0 ? bk.dump : null, noTrailer);
-            StringBuilder dt = new StringBuilder(WriteDiff.describe(diff, 20));
-            if (bk.blocksRead > 0 && bk.sectorsSkipped > 0) {
-                dt.append("\n（有 ").append(bk.sectorsSkipped).append(" 個扇區讀不到，其 block 差異可能不準）");
-            }
-            final String diffText = dt.toString();
-            setWriting(false);
-            runOnUiThread(() -> showWriteConfirmDialog(dump, sectors, blocks, ka, kb,
-                    noTrailer.ops.size(), extra, diffText));
-        }).start();
-    }
-
-    private void showWriteConfirmDialog(final byte[] dump, final int sectors, final int blocks,
-                                        final String[] ka, final String[] kb,
-                                        final int opCount, final int extra, final String diffText) {
-        final android.widget.CheckBox cbTrailer = new android.widget.CheckBox(this);
-        cbTrailer.setText("含 sector trailer（key / access bits，風險高）");
-        String msg = "會覆蓋卡片內容（共 " + opCount + " 個 block），無法復原。"
-                + (extra > 0 ? "\n（含 trailer 會再加 " + extra + " 個 block）" : "")
-                + "\n\n差異預覽：\n" + diffText;
-        new android.app.AlertDialog.Builder(this)
-                .setTitle("寫回卡片？")
-                .setMessage(msg)
-                .setView(cbTrailer)
-                .setPositiveButton("寫入", (d, w) -> {
-                    if (cbTrailer.isChecked()) {
-                        confirmTrailerThenWrite(dump, sectors, blocks, ka, kb);
-                    } else {
-                        runWrite(dump, sectors, blocks, ka, kb, false);
-                    }
-                })
-                .setNegativeButton("取消", (d, w) -> preWriteBackup = null)
-                .show();
-    }
-
-    /** 勾了「含 sector trailer」→ 二次確認：輸入卡片 UID 或 WRITE TRAILER */
-    private void confirmTrailerThenWrite(final byte[] dump, final int sectors, final int blocks,
-                                         final String[] ka, final String[] kb) {
-        final String uid = writeUid;
-        final android.widget.EditText ed = new android.widget.EditText(this);
-        ed.setHint("UID 或 WRITE TRAILER");
-        ed.setTypeface(android.graphics.Typeface.MONOSPACE);
-        new android.app.AlertDialog.Builder(this)
-                .setTitle("寫入 trailer 二次確認")
-                .setMessage("將覆蓋 sector trailer（key / access bits），可能導致卡片無法再讀取。\n\n"
-                        + "請輸入卡片 UID（" + uid + "）或輸入 WRITE TRAILER 才能繼續。")
-                .setView(ed)
-                .setPositiveButton("繼續", (d, w) -> {
-                    String in = ed.getText().toString().trim();
-                    if (in.equalsIgnoreCase(uid) || in.equalsIgnoreCase("WRITE TRAILER")) {
-                        runWrite(dump, sectors, blocks, ka, kb, true);
-                    } else {
-                        Toast.makeText(this, "輸入不符，已取消", Toast.LENGTH_SHORT).show();
-                        preWriteBackup = null;
-                    }
-                })
-                .setNegativeButton("取消", (d, w) -> preWriteBackup = null)
-                .show();
-    }
-
-    private void runWrite(final byte[] dump, final int sectors, final int blocks,
-                          final String[] ka, final String[] kb, final boolean includeTrailer) {
-        writeCancel.set(false);
-        setWriting(true);
-        writeProgress("寫回卡片中…" + (includeTrailer ? "（含 trailer）" : "（不含 trailer）"), 0);
-        final Tag tag = currentTag;
-        new Thread(() -> {
-            // 1) 寫前備份（沿用確認前那次讀取；沒有才重讀）
-            CardWriter.Backup cached = preWriteBackup;
-            preWriteBackup = null;
-            CardWriter.Backup bk = cached != null ? cached
-                    : CardWriter.backup(tag, sectors, blocks, ka, kb, writeCancel,
-                    m -> writeProgress("備份：" + m, -1));
-            if (bk.dump != null && bk.blocksRead > 0 && profileStore != null) {
-                CardProfile bp = new CardProfile(writeUid, sectors, blocks);
-                bp.putDump(bk.dump);
-                for (int s = 0; s < sectors; s++) bp.putKey(s, ka[s], kb[s]);
-                profileStore.saveBackup(bp);
-            }
-            final String backupMsg = bk.message;
-            writeProgress(backupMsg, -1);
-
-            // 2) 寫入 + 讀回驗證
-            CardWriter.Result r = CardWriter.write(tag, dump, sectors, blocks, ka, kb, includeTrailer,
-                    writeCancel, m -> writeProgress("寫入：" + m, -1));
-            final String out = r.ok ? (backupMsg + "；" + r.message)
-                    : ("寫入失敗（" + r.code + "）：" + r.message);
-            setWriting(false);
-            runOnUiThread(() -> {
-                txtDictTestResult.setText(out);
-                Toast.makeText(this, r.ok ? "寫入完成" : "寫入有問題：" + r.code, Toast.LENGTH_LONG).show();
-                if (!r.ok && !r.cancelled && bk.dump != null && bk.blocksRead > 0) {
-                    askRestore(tag, bk, sectors, blocks, ka, kb, includeTrailer);
-                }
-            });
-        }).start();
-    }
-
-    private void askRestore(final Tag tag, final CardWriter.Backup bk, final int sectors, final int blocks,
-                            final String[] ka, final String[] kb, final boolean includeTrailer) {
-        new android.app.AlertDialog.Builder(this)
-                .setTitle("要用備份還原嗎？")
-                .setMessage(bk.message + "\n\n會用備份的 block 寫回卡片（"
-                        + (includeTrailer ? "含 trailer" : "不含 trailer") + "）")
-                .setPositiveButton("還原", (d, w) -> runRestore(tag, bk.dump, sectors, blocks, ka, kb, includeTrailer))
-                .setNegativeButton("不用", null)
-                .show();
-    }
-
-    private void runRestore(final Tag tag, final byte[] backupDump, final int sectors, final int blocks,
-                            final String[] ka, final String[] kb, final boolean includeTrailer) {
-        writeCancel.set(false);
-        setWriting(true);
-        writeProgress("還原中…", 0);
-        new Thread(() -> {
-            CardWriter.Result rr = CardWriter.write(tag, backupDump, sectors, blocks, ka, kb, includeTrailer,
-                    writeCancel, m -> writeProgress("還原：" + m, -1));
-            setWriting(false);
-            final String out = rr.ok ? ("還原完成：" + rr.message) : ("還原失敗（" + rr.code + "）：" + rr.message);
-            runOnUiThread(() -> {
-                txtDictTestResult.setText(out);
-                Toast.makeText(this, rr.ok ? "還原完成" : "還原失敗：" + rr.code, Toast.LENGTH_LONG).show();
-            });
-        }).start();
+        // 差異預覽／確認框／trailer 二次確認／備份／寫入／還原 → 共用 WriteBackFlow
+        writeController.start(currentTag, uid, dump, sectors, blocks, ka, kb);
     }
 
     // ── 字典測試（方向 A）──────────────────────────────

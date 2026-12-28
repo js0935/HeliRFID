@@ -1,6 +1,6 @@
 # HeliRFID v4.8.0 真機測試清單（QA）
 
-本文件是 **真機驗收** 清單：照順序打勾即可。單元測試（`./gradlew test`，126 tests）覆蓋純邏輯，
+本文件是 **真機驗收** 清單：照順序打勾即可。單元測試（`./gradlew test`，133 tests）覆蓋純邏輯，
 這裡只列 **需要實機／實卡／讀卡器** 的項目。
 
 版本：v4.8.0（`versionCode 17`），分支 `master`
@@ -31,7 +31,7 @@
 
 ```bash
 export JAVA_HOME=<JDK 17>          # JDK 21 與 Gradle 8.0 不相容
-./gradlew test                     # 126 tests, 0 failures
+./gradlew test                     # 133 tests, 0 failures
 ./gradlew assembleDebug
 ./gradlew assembleRelease          # 需 keystore.properties
 ```
@@ -231,6 +231,23 @@ source=PN532
 - [ ] 4K dump（40 扇區 / 256 block）→ sector 32 以後的 block 編號與 trailer 高亮位置正確
 - [ ] 離開再進入／切換畫面 → 編輯結果有保留（同步 `DumpStore`）
 
+### 4.1 寫回卡片（`DumpEditorActivity`，共用 `WriteBackFlow`）
+
+> 請用可弄壞的卡；預設**不寫 sector trailer**。流程與 3.5 相同，差別是寫入來源為「目前編輯中的 dump」。
+
+- [ ] 沒有 dump 時按「**寫回卡片**」→ Toast「沒有 dump 可寫」，不進入等待
+- [ ] 匯入非 64／256 block 的 dump（例：32 block）按「寫回卡片」→ Toast 拒絕（只支援 1K／4K），不進入等待
+- [ ] 1K（64 block）或 4K（256 block）dump 按「**寫回卡片**」→ 出現「取消」鈕並停用寫回鈕，狀態列顯示「請把要寫入的 MIFARE Classic 卡片靠近手機…」
+- [ ] 等待貼卡時按「取消」→ 狀態列「已取消等待貼卡」、取消鈕隱藏、按鈕恢復
+- [ ] 等待貼卡時貼一張金鑰庫沒有 profile 的卡 → 狀態列「金鑰庫沒有這張卡的金鑰（先到金鑰管理做字典測試）」，取消鈕隱藏、按鈕恢復
+- [ ] 貼金鑰庫有金鑰的同 UID 卡 → 背景讀卡（進度條＋可取消）→ 跳確認框：會寫 N 個 block／含 trailer 再加 M 個、差異預覽（最多 20 筆）、勾「含 sector trailer（key / access bits，風險高）」
+- [ ] 讀卡途中按取消 → 不跳確認框，狀態列「已取消讀取卡片內容」，UI 收尾
+- [ ] 未勾 trailer 按「寫入」→ 寫前備份存 `<uid>.backup.json` → 逐 block 寫入＋讀回驗證；成功顯示結果並 Toast；重新讀取卡片與編輯中的 dump 一致、**trailer 維持原樣**
+- [ ] 勾 trailer 按「寫入」→ 二次確認需輸入該卡 UID 或 `WRITE TRAILER`（輸入錯誤不寫），成功後 trailer 也更新
+- [ ] 寫入中進度條＋取消鈕可見、寫回鈕停用；按取消 → 文字「取消中…」並停用，結果為已取消、不彈還原
+- [ ] 故意讓讀回驗證失敗（錯誤金鑰／不可寫卡）→ 狀態列顯示失敗原因，彈「要用備份還原嗎？」→ 按「還原」用備份寫回並顯示還原結果；按「不用」只顯示失敗
+- [ ] 金鑰庫的「寫回卡片（金鑰庫 dump）」流程（3.5）行為不變
+
 ---
 
 ## 5. 卡片模擬（HCE）
@@ -314,7 +331,7 @@ App：v4.8.0 (17)
 - 工具箱：PASS / FAIL（…）
 - 金鑰（字典／快速模式／金鑰庫／驗證地圖／恢復）：PASS / FAIL（…）
 - Dump 檢視／編輯（DumpView）：PASS / FAIL（…）
-- 寫回卡片（WritePlan／CardWriter／WriteDiff）：PASS / FAIL（…）
+- 寫回卡片（WritePlan／CardWriter／WriteDiff／WriteBackFlow；金鑰管理＋Dump 編輯器）：PASS / FAIL（…）
 - 卡片模擬：PASS / FAIL（…）
 備註：<logcat / 截圖 / 失敗訊息>
 ```

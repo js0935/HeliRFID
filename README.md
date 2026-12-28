@@ -125,8 +125,8 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 | 驗證地圖（`AuthMapActivity`） | 逐扇區顯示 `S00 ✓ A=… B=…`（`KeyTester.test`）；**進度條＋取消鈕**，掃描中鎖按鈕 |
 | 金鑰恢復（`KeyRecoveryActivity`） | 字典掃描（進度：`sector x/y · 已試 N 把金鑰 · 找到 M`）→ **Nested 攻擊**／**Darkside 攻擊**／**hardnested 樣本**（選檔 → `HardnestedCore.solve` → 顯示 key，貼卡時驗證）；**進度條＋取消鈕**（取消顯示「已取消（已驗證 N）」）；找到的 key 自動寫入金鑰庫 |
 | 進階金鑰檔案（`AdvancedKeyManagerActivity`） | 建立 Std/Extended/Hotel 模板 `.keys`；**從檔案載入 `.mfd`/`.keys`**（顯示金鑰數）並匯出 `.keys` |
-| **寫回卡片**（`WritePlan`／`CardWriter`／`WriteDiff`） | `KeyManagementActivity` 按「寫回卡片（金鑰庫 dump）」：差異預覽（前 20 筆 block 舊→新 hex）→ 確認 →（勾 trailer 需再輸入 UID 或 `WRITE TRAILER`）→ **寫前備份**（存 `ProfileStore` 備份槽）→ 逐 block 寫入（進度＋取消）→ **讀回驗證** → 失敗問「要用備份還原嗎？」；**預設跳過 sector trailer** |
-| **Dump 檢視／編輯**（`DumpView`） | `DumpEditorActivity` 每個 block 顯示 hex＋ASCII，下方解碼：value block（value／addr）、trailer（Key A／Access bits＋補數／GPB／Key B）、`C1C2C3` 與 MF1S50 權限文字；點 block 可編輯（驗證 32 hex） |
+| **寫回卡片**（`WritePlan`／`CardWriter`／`WriteDiff`／`WriteBackFlow`） | `KeyManagementActivity` 按「寫回卡片（金鑰庫 dump）」、`DumpEditorActivity` 按「寫回卡片」（用目前編輯中的 dump，1K／4K；同 UID 金鑰庫帶入 keyA／keyB）：差異預覽（前 20 筆 block 舊→新 hex）→ 確認 →（勾 trailer 需再輸入 UID 或 `WRITE TRAILER`）→ **寫前備份**（存 `ProfileStore` 備份槽）→ 逐 block 寫入（進度＋取消）→ **讀回驗證** → 失敗問「要用備份還原嗎？」；**預設跳過 sector trailer** |
+| **Dump 檢視／編輯**（`DumpView`） | `DumpEditorActivity` 每個 block 顯示 hex＋ASCII，下方解碼：value block（value／addr）、trailer（Key A／Access bits＋補數／GPB／Key B）、`C1C2C3` 與 MF1S50 權限文字；點 block 可編輯（驗證 32 hex）；可把編輯後的 dump **寫回卡片**（等待貼卡可取消、金鑰取自金鑰庫同 UID profile） |
 | 核心 | `Crapto1`（Crypto1 / LFSR recovery 32·64 / rollback）、`NestedAttack`、`DarksideAttack`+`DarksideCore`+`DarksideSample`、`HardnestedSample`+`HardnestedCore`、`KeyDictionary`、`KeyTester`（含 cancel 重載）、`NfcUid` |
 
 **字典來源優先序**：常見金鑰（raw）→ `KeyDictionary.builtin()` → `auto_keys/<uid>.key.mfd`（`Downloads/HeliRFID/auto_keys` 或 `Downloads/auto_keys`）→ 使用者自訂（`.keys` 一行一把 / `.mfd` 讀 sector trailer 的 keyA・keyB）→ `Downloads/HeliRFID/keys/*.keys`
@@ -140,7 +140,8 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 3. **寫前備份**：`CardWriter.backup()` 讀回可讀扇區 → `ProfileStore.saveBackup()`（`filesDir/profiles/<uid>.backup.json`，單一槽）
 4. **讀回驗證**：全部寫完後逐 block 讀回比對，不一致列 block 編號（`VERIFY_MISMATCH`）
 5. **失敗還原**：`VERIFY_MISMATCH`／`WRITE_FAILED` 且備份存在 → 跳「要用備份還原嗎？」→ 用備份 dump 再寫一次
-6. **可取消**：每 block 檢查 `AtomicBoolean`，取消回 `CANCELLED`（訊息含已寫數量）
+6. **可取消**：每 block 檢查 `AtomicBoolean`，取消回 `CANCELLED`（訊息含已寫數量）；讀卡計算差異時也可取消
+7. **共用流程**：`WriteBackFlow` 收斂差異預覽／確認框／trailer 二次確認／備份／寫入／還原，`KeyManagementActivity` 與 `DumpEditorActivity` 共用（Dump 編輯器只支援 1K 64 block／4K 256 block，其餘拒絕）
 
 ---
 
@@ -301,9 +302,9 @@ keyPassword=***
 
 ```bash
 export JAVA_HOME=<JDK 17>
-./gradlew test     # 126 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample /
+./gradlew test     # 133 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample /
                    #   KeyDictionary / KeyTester / NdefCodec / ApduScript / ProfileStore /
-                   #   ProfileArchive / WritePlan / WriteDiff / DumpView）
+                   #   ProfileArchive / WritePlan / WriteDiff / WriteBackFlow / DumpView）
 ```
 
 | 測試類別 | 內容 |
@@ -320,6 +321,7 @@ export JAVA_HOME=<JDK 17>
 | `ProfileArchiveTest`（6） | 整庫 zip 匯出/匯入 round-trip、同名覆蓋、壞 zip、zip-slip |
 | `WritePlanTest`（12） | 寫卡計畫（trailer 排除／含 trailer、keyA/keyB 選擇、4K 版面）、驗證比對、備份／還原計畫 |
 | `WriteDiffTest`（8） | 寫卡前差異預覽（相同／不同 block、trailer 比對、null／長度不足、空計畫） |
+| `WriteBackFlowTest`（7） | 共用寫回流程純邏輯：`sectorsForBlocks`（只收 1K 64／4K 256）、確認框訊息、trailer 二次確認（UID／`WRITE TRAILER` 忽略大小寫）、差異預覽提醒、備份 profile、寫入／還原結果與「是否詢問備份還原」規則 |
 | `DumpViewTest`（9） | block hex/ascii、`setBlockHex`、value block 解碼、trailer（keyA/access bits 補數/keyB）、權限文字、扇區版面 |
 
 **字典測試加速**：每扇區先試上一扇區成功的 keyA／keyB，再試已找到金鑰快取 → 完整字典；勾「快速模式」只試常見前 20 把（＋上一扇區成功的 key），適合先快速掃常見卡，找不到再取消勾選跑完整字典。
