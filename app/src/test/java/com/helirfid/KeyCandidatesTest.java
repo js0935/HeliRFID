@@ -13,9 +13,10 @@ import java.io.File;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 
-/** 方向 N 純邏輯：扇區候選金鑰順序（KeyCandidates）、profile dump 更新（CardProfile）、讀卡併入金鑰庫（DumpSync） */
+/** 方向 N／AI 純邏輯：扇區候選金鑰順序（KeyCandidates）、來源標籤、profile dump 更新（CardProfile）、讀卡併入金鑰庫（DumpSync） */
 public class KeyCandidatesTest {
 
     private static File tempDir() throws Exception {
@@ -85,6 +86,107 @@ public class KeyCandidatesTest {
         assertArrayEquals(new byte[]{(byte) 0xFF, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF, (byte) 0xFF}, keys.get(0));
         assertArrayEquals(new byte[6], keys.get(1));
         assertTrue(KeyCandidates.toByteKeys(null).isEmpty());
+    }
+
+    // ── 方向 AI：來源標籤（sourceMap／labelFor）────────
+
+    @Test
+    public void sourceMapNormalizesAndKeepsFirstLabel() {
+        List<String> keys = new ArrayList<>(Arrays.asList(" aabbccddeeff ", "001122334455"));
+        List<String> labels = new ArrayList<>(Arrays.asList("常見金鑰", "自訂檔案"));
+
+        LinkedHashMap<String, String> map = KeyCandidates.sourceMap(keys, labels);
+
+        assertEquals(2, map.size());
+        assertEquals("常見金鑰", map.get("AABBCCDDEEFF"));
+        assertEquals("自訂檔案", map.get("001122334455"));
+        assertEquals(Arrays.asList("AABBCCDDEEFF", "001122334455"), new ArrayList<>(map.keySet()));
+        // 不改動傳入清單
+        assertEquals(Arrays.asList(" aabbccddeeff ", "001122334455"), keys);
+        assertEquals(Arrays.asList("常見金鑰", "自訂檔案"), labels);
+    }
+
+    @Test
+    public void sourceMapDuplicateKeyKeepsFirstLabelEvenIfEmpty() {
+        LinkedHashMap<String, String> map = KeyCandidates.sourceMap(
+                Arrays.asList("AABBCCDDEEFF", " aabbccddeeff ", "001122334455", "001122334455"),
+                Arrays.asList("第一個標籤", "第二個標籤", "", "後來的標籤"));
+
+        assertEquals(2, map.size());
+        assertEquals("第一個標籤", map.get("AABBCCDDEEFF"));
+        // 重複金鑰保留先出現的 label，即使先出現的是空字串
+        assertEquals("", map.get("001122334455"));
+    }
+
+    @Test
+    public void sourceMapSkipsNullAndInvalidKeys() {
+        List<String> keys = Arrays.asList(
+                null, "XYZ", "12345", "GGGGGGGGGGGG", " AABBCCDDEEFF ", "", "001122334455");
+        List<String> labels = Arrays.asList("a", "b", "c", "d", "合法", "e", "f");
+
+        LinkedHashMap<String, String> map = KeyCandidates.sourceMap(keys, labels);
+
+        assertEquals(2, map.size());
+        assertEquals("合法", map.get("AABBCCDDEEFF"));
+        assertEquals("f", map.get("001122334455"));
+        assertTrue(KeyCandidates.sourceMap(null, null).isEmpty());
+        assertTrue(KeyCandidates.sourceMap(new ArrayList<>(), labels).isEmpty());
+    }
+
+    @Test
+    public void sourceMapMissingOrNullLabelsUseEmptyString() {
+        List<String> keys = Arrays.asList("AABBCCDDEEFF", "001122334455", "112233445566");
+
+        LinkedHashMap<String, String> shortLabels = KeyCandidates.sourceMap(keys, Arrays.asList("有標籤", null));
+        assertEquals("有標籤", shortLabels.get("AABBCCDDEEFF"));
+        assertEquals("", shortLabels.get("001122334455"));
+        assertEquals("", shortLabels.get("112233445566"));
+
+        LinkedHashMap<String, String> noLabels = KeyCandidates.sourceMap(keys, null);
+        assertEquals(3, noLabels.size());
+        assertEquals("", noLabels.get("AABBCCDDEEFF"));
+        assertEquals("", noLabels.get("001122334455"));
+        assertEquals("", noLabels.get("112233445566"));
+    }
+
+    @Test
+    public void labelForHitAndFallback() {
+        LinkedHashMap<String, String> map = KeyCandidates.sourceMap(
+                Arrays.asList("AABBCCDDEEFF", "001122334455"),
+                Arrays.asList("常見金鑰", "自訂檔案"));
+
+        assertEquals("常見金鑰", KeyCandidates.labelFor(map, " aabbccddeeff ", "備援"));
+        assertEquals("自訂檔案", KeyCandidates.labelFor(map, "001122334455", "備援"));
+        // 找不到 → fallback
+        assertEquals("備援", KeyCandidates.labelFor(map, "112233445566", "備援"));
+        // sources 為 null 也安全
+        assertEquals("備援", KeyCandidates.labelFor(null, "AABBCCDDEEFF", "備援"));
+        // fallback 為 null → ""
+        assertEquals("", KeyCandidates.labelFor(map, "112233445566", null));
+        assertEquals("", KeyCandidates.labelFor(null, "AABBCCDDEEFF", null));
+    }
+
+    @Test
+    public void labelForInvalidHexUsesFallback() {
+        LinkedHashMap<String, String> map = KeyCandidates.sourceMap(
+                Arrays.asList("AABBCCDDEEFF"), Arrays.asList("常見金鑰"));
+
+        assertEquals("備援", KeyCandidates.labelFor(map, "XYZ", "備援"));
+        assertEquals("備援", KeyCandidates.labelFor(map, "12345", "備援"));
+        assertEquals("備援", KeyCandidates.labelFor(map, null, "備援"));
+        assertEquals("", KeyCandidates.labelFor(map, "GGGGGGGGGGGG", null));
+    }
+
+    @Test
+    public void labelForBlankLabelUsesFallback() {
+        LinkedHashMap<String, String> spaces = KeyCandidates.sourceMap(
+                Arrays.asList("AABBCCDDEEFF"), Arrays.asList("   "));
+        assertEquals("備援", KeyCandidates.labelFor(spaces, "AABBCCDDEEFF", "備援"));
+        assertEquals("", KeyCandidates.labelFor(spaces, "AABBCCDDEEFF", null));
+
+        LinkedHashMap<String, String> empty = KeyCandidates.sourceMap(
+                Arrays.asList("AABBCCDDEEFF"), Arrays.asList(""));
+        assertEquals("上一扇區金鑰", KeyCandidates.labelFor(empty, "AABBCCDDEEFF", "上一扇區金鑰"));
     }
 
     // ── CardProfile.updateProfileBlock ────────────────

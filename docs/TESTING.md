@@ -1,6 +1,6 @@
 # HeliRFID v4.14.0 真機測試清單（QA）
 
-本文件是 **真機驗收** 清單：照順序打勾即可。單元測試（`./gradlew test`，233 tests）覆蓋純邏輯，
+本文件是 **真機驗收** 清單：照順序打勾即可。單元測試（`./gradlew test`，240 tests）覆蓋純邏輯，
 這裡只列 **需要實機／實卡／讀卡器** 的項目。
 
 版本：v4.14.0（`versionCode 23`），分支 `master`
@@ -31,7 +31,7 @@
 
 ```bash
 export JAVA_HOME=<JDK 17>          # JDK 21 與 Gradle 8.0 不相容
-./gradlew test                     # 233 tests, 0 failures
+./gradlew test                     # 240 tests, 0 failures
 ./gradlew assembleDebug
 ./gradlew assembleRelease          # 需 keystore.properties
 ```
@@ -185,7 +185,15 @@ export JAVA_HOME=<JDK 17>          # JDK 21 與 Gradle 8.0 不相容
 ### 3.7 金鑰恢復（`KeyRecoveryActivity`）
 
 - [ ] 進入後狀態列顯示「內建 N 組字典金鑰 + 檔案金鑰，請掃描 MIFARE Classic 卡片」（N ≈ 161 + 605 + 檔案金鑰）
-- [ ] 貼卡 → 自動字典掃描：狀態列 `進度: x/16 sectors · 已試 N 把金鑰`、進度條推進、下方逐扇區結果
+- [ ] 貼卡 → 自動字典掃描：狀態列 `進度: x/16 sectors · 已試 N 把金鑰`、進度條推進、下方逐扇區結果；每把候選先試 keyA，失敗才試 keyB，成功結果顯示 `命中方式：keyA` 或 `命中方式：keyB`
+- [ ] **候選順序（金鑰庫優先）**：金鑰庫同扇區 keyA／keyB → 金鑰庫其他扇區 → 上一扇區成功金鑰 → 常見／內建／檔案金鑰 → MIFARE 自動金鑰（`auto_keys`）→ 自訂暴力破解（`??` 排最後）
+- [ ] **金鑰庫已有金鑰的扇區最快命中**：金鑰庫 profile 已存某扇區 keyA／keyB 時，該扇區應第一個命中，結果 `[...]` 來源標示「金鑰庫」（或該金鑰的已知來源標籤）
+- [ ] **只設 keyB 的扇區也能認證**：profile 只填 keyB（keyA 空白）→ 仍可掃到，結果顯示 `命中方式：keyB`；keyA 命中則顯示 `命中方式：keyA`
+- [ ] **上一扇區成功 key 會提前嘗試**：上一扇區成功的 key 在下一扇區候選中排在常見／內建／檔案之前（非字典金鑰時來源標示「上一扇區金鑰」）
+- [ ] **auto_keys 與暴力破解**：只有 `auto_keys/<uid>.key.mfd` 才有的金鑰命中時來源顯示「MIFARE 自動金鑰」；輸入含 `??` 的暴力格式（如 `A0A1??????FF`）時暴力金鑰固定排最後，命中來源顯示「自訂暴力破解」；格式錯誤（超過 2 個 `??`）顯示「暴力破解格式錯誤，最大支援 2 個 ??」
+- [ ] **DumpSync 寫回金鑰庫**：掃描成功後回金鑰庫可見同 UID profile，`keyA`／`keyB` 皆更新為 trailer 讀到的值；完成狀態顯示「完成! N 組金鑰嘗試，恢復 K/M 個金鑰 · 已更新金鑰庫」
+- [ ] **既有 dump 只更新已讀 trailer block**：原本有 dump 的 profile 掃描後，僅成功扇區的 trailer block（`sectorToBlock + blockCount - 1`）被更新，其他 block 與未成功扇區維持原樣
+- [ ] **全新卡片不產生零填充假 dump**：金鑰庫原本沒有該 UID → 掃描後建立 profile 且 dump 為 0 bytes（不寫入零填充假 dump，不加入 `completeSectors`）
 - [ ] 掃描中「**取消**」→ 狀態列「已取消（已驗證 N）」
 - [ ] 掃描中 Nested／Darkside／hardnested 按鈕被 disable
 - [ ] **Nested 攻擊**：字典已找到 ≥1 扇區後按 → 逐扇區嘗試，成功時結果多一行 `Sector x 找到金鑰（Key A）：xxxxxxxxxxxx`；按取消 → 「已取消（已驗證 N）」
@@ -193,7 +201,7 @@ export JAVA_HOME=<JDK 17>          # JDK 21 與 Gradle 8.0 不相容
 - [ ] **hardnested 樣本**：按 → 選一份樣本檔（格式見下）→ 狀態列顯示 uid / sector / 樣本數 / 不同 nt → 進度訊息「候選 N → parity 後 M → 交集 key K 把」→ 顯示 `key：xxxxxxxxxxxx`
 - [ ] 有貼卡時 hardnested 找到的 key 會顯示 `✓ 卡片驗證通過（Key A/B）` 或 `✗ 卡片驗證失敗`
 - [ ] hardnested 按取消 → 「已取消（已驗證 N）」
-- [ ] 找到的金鑰會自動寫入金鑰庫（回金鑰庫列表可見）
+- [ ] Nested／Darkside／hardnested 找到的金鑰仍會自動寫入金鑰庫（回金鑰庫列表可見）
 
 **hardnested 樣本檔格式（KEY=VALUE）**
 

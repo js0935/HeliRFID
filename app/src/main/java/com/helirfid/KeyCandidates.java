@@ -1,9 +1,11 @@
 package com.helirfid;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * 扇區候選金鑰純邏輯（方向 N，無 Android 相依，可單元測試）：
@@ -68,6 +70,39 @@ public class KeyCandidates {
         add(out, lastGoodKey);
         if (baseKeys != null) for (String k : baseKeys) add(out, k);
         return new ArrayList<>(out);
+    }
+
+    /**
+     * 金鑰 hex 清單與平行來源標籤 → 正規化金鑰 → 第一個 label（LinkedHashMap，依首次出現順序）。
+     * 非法金鑰（normalize 回 null）略過；labels 長度不足或 null 時 label 用 ""；重複金鑰保留先出現的 label。
+     * 不改動傳入清單。
+     */
+    public static LinkedHashMap<String,String> sourceMap(List<String> hexKeys, List<String> labels) {
+        LinkedHashMap<String,String> out = new LinkedHashMap<>();
+        if (hexKeys == null) return out;
+        for (int i = 0; i < hexKeys.size(); i++) {
+            String k = normalize(hexKeys.get(i));
+            if (k == null) continue;
+            String label = "";
+            if (labels != null && i < labels.size() && labels.get(i) != null) {
+                label = labels.get(i);
+            }
+            if (!out.containsKey(k)) out.put(k, label);
+        }
+        return out;
+    }
+
+    /**
+     * 查候選金鑰的來源標籤：candidateHex 正規化後查 sources；有且非空白回該 label，
+     * 找不到／非法 hex／label 空白回 fallback（fallback 為 null 時回 ""）。
+     */
+    public static String labelFor(Map<String,String> sources, String candidateHex, String fallback) {
+        String k = normalize(candidateHex);
+        if (k != null && sources != null) {
+            String label = sources.get(k);
+            if (label != null && !label.trim().isEmpty()) return label;
+        }
+        return fallback == null ? "" : fallback;
     }
 
     private static void add(LinkedHashSet<String> out, String key) {

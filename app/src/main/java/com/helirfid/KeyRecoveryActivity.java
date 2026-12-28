@@ -256,10 +256,49 @@ public class KeyRecoveryActivity extends AppCompatActivity {
         cancel.set(false);
         setBusy(true);
 
+        final Tag tag = currentTag;
+        final String uid = NfcUid.hex(tag.getId());
+        final String pattern = editPattern.getText().toString().trim();
+
+        // 方向 AI：掃描候選在 UI 執行緒建構，背景執行緒不再讀 UI 元件
+        List<String> baseHexKeys = new ArrayList<>();
+        List<String> baseLabels = new ArrayList<>();
+        for (int i = 0; i < knownKeys.size(); i++) {
+            byte[] kb = knownKeys.get(i);
+            baseHexKeys.add(kb == null ? null : bytesToHex(kb));
+            baseLabels.add(i < knownKeySources.size() ? knownKeySources.get(i) : "");
+        }
+        List<String> autoKeys = KeyManager.loadAutoKeys(this, uid);
+        if (autoKeys != null) {
+            for (String k : autoKeys) {
+                String n = KeyCandidates.normalize(k);
+                if (n == null) continue;
+                baseHexKeys.add(n);
+                baseLabels.add("MIFARE 自動金鑰");
+            }
+        }
+        if (!pattern.isEmpty()) {
+            List<byte[]> bruteKeys = generateBruteForceKeys(pattern);
+            if (bruteKeys != null) {
+                for (byte[] k : bruteKeys) {
+                    if (k == null || k.length != 6) continue;
+                    baseHexKeys.add(bytesToHex(k));
+                    baseLabels.add("自訂暴力破解");
+                }
+            } else {
+                txtResult.setText("暴力破解格式錯誤，最大支援 2 個 ??\n");
+            }
+        }
+        final List<String> baseKeys = new ArrayList<>(baseHexKeys);
+        final LinkedHashMap<String, String> baseSources = KeyCandidates.sourceMap(baseHexKeys, baseLabels);
+        final ProfileStore store = ProfileStore.forContext(this);
+        final CardProfile profile = store.load(uid);
+        final int totalToTry = baseKeys.size();
+
         new Thread(() -> {
             int totalTried = 0;
             try {
-                final MifareClassic mfc = MifareClassic.get(currentTag);
+                final MifareClassic mfc = MifareClassic.get(tag);
                 if (mfc == null) {
                     runOnUiThread(() -> txtStatus.setText("不支援 MIFARE Classic"));
                     setBusy(false);
@@ -272,7 +311,7 @@ public class KeyRecoveryActivity extends AppCompatActivity {
                 final int sectorCount = mfc.getSectorCount();
                 lastSectorCount = sectorCount;
                 StringBuilder uidSb = new StringBuilder("UID: ");
-                for (byte b : currentTag.getId()) uidSb.append(String.format("%02X", b));
+                for (byte b : tag.getId()) uidSb.append(String.format("%02X", b));
 
                 runOnUiThread(() -> txtStatus.setText(uidSb.toString() + "\n掃描中... 共 " + sectorCount + " 個 Sector"));
 
@@ -281,23 +320,13 @@ public class KeyRecoveryActivity extends AppCompatActivity {
                 authKeyHex.clear();
                 authIsKeyA.clear();
 
-                List<byte[]> tryKeys = new ArrayList<>(knownKeys);
-                List<String> trySources = new ArrayList<>(knownKeySources);
+                DumpSync.ReadResult rr = new DumpSync.ReadResult();
+                rr.sectorCount = sectorCount;
+                rr.totalBlocks = mfc.getBlockCount();
+                rr.keyA = new String[sectorCount];
+                rr.keyB = new String[sectorCount];
 
-                String pattern = editPattern.getText().toString().trim();
-                if (!pattern.isEmpty()) {
-                    List<byte[]> bruteKeys = generateBruteForceKeys(pattern);
-                    if (bruteKeys != null) {
-                        tryKeys.addAll(bruteKeys);
-                        for (int i = 0; i < bruteKeys.size(); i++) {
-                            trySources.add("(暴力破解)");
-                        }
-                    } else {
-                        runOnUiThread(() -> txtResult.setText("暴力破解格式錯誤，最大支援 2 個 ??\n"));
-                    }
-                }
-
-                final int totalToTry = tryKeys.size();
+                String lastGoodKeyHex = null;
 
                 for (int sector = 0; sector < sectorCount; sector++) {
                     if (cancel.get()) break;
@@ -305,42 +334,64 @@ public class KeyRecoveryActivity extends AppCompatActivity {
                     int trailerBlock = mfc.sectorToBlock(sector) + blocksPerSector - 1;
                     boolean found = false;
 
-                    for (int ki = 0; ki < totalToTry; ki++) {
+                    List<String> candidates = KeyCandidates.forSector(profile, sector, lastGoodKeyHex, baseKeys);
+                    for (String candidateHex : candidates) {
                         if (cancel.get()) break;
-                        byte[] key = tryKeys.get(ki);
-                        if (key.length != 6) continue;
+                        byte[] key = KeyCandidates.hexToBytes(candidateHex);
+                        if (key == null) continue;
                         totalTried++;
 
-                        if (mfc.authenticateSectorWithKeyA(sector, key)) {
-                            byte[] trailer = mfc.readBlock(trailerBlock);
-                            byte[] keyA = new byte[6];
-                            byte[] keyB = new byte[6];
-                            System.arraycopy(trailer, 0, keyA, 0, 6);
-                            System.arraycopy(trailer, 10, keyB, 0, 6);
-
-                            String keyAHex = bytesToHex(keyA);
-                            String keyBHex = bytesToHex(keyB);
-
-                            StringBuilder sb = new StringBuilder();
-                            sb.append("Sector ").append(sector)
-                                    .append(" (Block ").append(trailerBlock).append(")\n");
-                            sb.append("  Key A: ").append(keyAHex)
-                                    .append("  [").append(trySources.get(ki)).append("]\n");
-                            sb.append("  Key B: ").append(keyBHex).append("\n");
-                            String bCheck = keyBHex.replace("0", "").replace("F", "");
-                            if (!bCheck.isEmpty()) {
-                                sb.append("  Key B 可讀取\n");
-                            } else {
-                                sb.append("  Key B 受限\n");
-                            }
-
-                            recoveryDetails.put(sector, sb.toString());
-                            recoveredKeys.put(sector, keyA);
-                            authKeyHex.put(sector, bytesToHex(tryKeys.get(ki)));
-                            authIsKeyA.put(sector, true);
-                            found = true;
-                            break;
+                        boolean usedKeyA = false;
+                        boolean authenticated = false;
+                        try {
+                            authenticated = mfc.authenticateSectorWithKeyA(sector, key);
+                        } catch (Exception ignored) {
                         }
+                        if (authenticated) {
+                            usedKeyA = true;
+                        } else {
+                            try {
+                                authenticated = mfc.authenticateSectorWithKeyB(sector, key);
+                            } catch (Exception ignored) {
+                            }
+                        }
+                        if (!authenticated) continue;
+
+                        byte[] trailer = mfc.readBlock(trailerBlock);
+                        byte[] keyA = new byte[6];
+                        byte[] keyB = new byte[6];
+                        System.arraycopy(trailer, 0, keyA, 0, 6);
+                        System.arraycopy(trailer, 10, keyB, 0, 6);
+
+                        String keyAHex = bytesToHex(keyA);
+                        String keyBHex = bytesToHex(keyB);
+                        String source = KeyCandidates.labelFor(baseSources, candidateHex,
+                                candidateHex.equals(lastGoodKeyHex) ? "上一扇區金鑰" : "金鑰庫");
+
+                        StringBuilder sb = new StringBuilder();
+                        sb.append("Sector ").append(sector)
+                                .append(" (Block ").append(trailerBlock).append(")\n");
+                        sb.append("  Key A: ").append(keyAHex)
+                                .append("  [").append(source).append("]\n");
+                        sb.append("  Key B: ").append(keyBHex).append("\n");
+                        sb.append("  命中方式：").append(usedKeyA ? "keyA" : "keyB").append("\n");
+                        String bCheck = keyBHex.replace("0", "").replace("F", "");
+                        if (!bCheck.isEmpty()) {
+                            sb.append("  Key B 可讀取\n");
+                        } else {
+                            sb.append("  Key B 受限\n");
+                        }
+
+                        recoveryDetails.put(sector, sb.toString());
+                        recoveredKeys.put(sector, keyA);
+                        authKeyHex.put(sector, candidateHex);
+                        authIsKeyA.put(sector, usedKeyA);
+                        rr.keyA[sector] = keyAHex;
+                        rr.keyB[sector] = keyBHex;
+                        rr.readBlocks.put(trailerBlock, trailer);
+                        lastGoodKeyHex = candidateHex;
+                        found = true;
+                        break;
                     }
 
                     if (!found) {
@@ -356,16 +407,18 @@ public class KeyRecoveryActivity extends AppCompatActivity {
                 }
 
                 mfc.close();
-                buildResultText(sectorCount);
-                // 字典掃描結果也寫進金鑰庫
-                if (currentTag != null && !authKeyHex.isEmpty()) {
-                    String uid = NfcUid.hex(currentTag.getId());
-                    for (Map.Entry<Integer, String> e : authKeyHex.entrySet()) {
-                        saveProfileKey(uid, e.getKey(), e.getValue(), Boolean.TRUE.equals(authIsKeyA.get(e.getKey())));
+                // 掃描結果改用 DumpSync 寫回金鑰庫（只讀 trailer，不宣稱完整扇區）
+                CardProfile saved = null;
+                if (!authKeyHex.isEmpty()) {
+                    try {
+                        saved = DumpSync.apply(store, uid, rr);
+                    } catch (Exception ignored) {
                     }
                 }
+                buildResultText(sectorCount);
                 final boolean wasCancelled = cancel.get();
                 final int found = recoveredKeys.size();
+                final CardProfile savedProfile = saved;
                 runOnUiThread(() -> {
                     setBusy(false);
                     if (wasCancelled) {
@@ -373,7 +426,8 @@ public class KeyRecoveryActivity extends AppCompatActivity {
                     } else {
                         txtStatus.setText(uidSb.toString()
                                 + "\n完成! " + totalToTry + " 組金鑰嘗試，恢復 "
-                                + found + "/" + sectorCount + " 個金鑰");
+                                + found + "/" + sectorCount + " 個金鑰"
+                                + (savedProfile != null ? " · 已更新金鑰庫" : ""));
                     }
                 });
 
