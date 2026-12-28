@@ -6,7 +6,7 @@
 
 一款全功能 Android NFC 工具箱應用程式，整合門禁卡讀取、金鑰恢復（nested / darkside / hardnested）、HCE 模擬、標籤分析等工具
 
-[![Version](https://img.shields.io/badge/version-v4.8.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
+[![Version](https://img.shields.io/badge/version-v4.9.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Android](https://img.shields.io/badge/android-6.0%2B-green.svg)](https://developer.android.com/)
 
@@ -46,7 +46,7 @@ HeliRFID 是一款專為 Android 設計的全功能 NFC 工具箱，提供從基
 
 ### 下載 APK
 
-**最新版本：v4.8.0** (2026-12-28)
+**最新版本：v4.9.0** (2026-12-28)
 
 [📥 下載最新 Release APK](https://github.com/js0935/HeliRFID/releases/latest)（asset：`app-release.apk`）
 
@@ -116,7 +116,7 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 
 ---
 
-## 金鑰模組（v4.8.0）
+## 金鑰模組（v4.9.0）
 
 | 工具 | 說明 |
 |---|---|
@@ -171,6 +171,13 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 ---
 
 ## 版本資訊
+
+### v4.9.0 (2026-12-28) - 字典測試加速
+
+- **`KeyTester` 加速**：`buildCandidates()`（上一扇區成功 key → 已找到金鑰快取 → 完整字典／快速模式前 20 把，大寫去重）、`promoteKey()`、`runCandidates()`（cancel 檢查、keyA／keyB 命中即停、進度回呼）、`QUICK_LIMIT = 20`；`test()` 新增 5 參數 `quickMode` 重載（保留 3／4 參數），每扇區先試上一扇區成功的 keyA／keyB，再試快取＋字典，每 16 把節流回報進度
+- **`KeyManagementActivity`**：新增「快速模式（只試常見前 20 把＋上一扇區成功的 key）」勾選；進度顯示 `sector x/y · 本扇區 N 把 · 累計 M 把 · 找到 K`；完成結果依扇區排序並標「keyA 命中／keyB 命中」
+- **測試**：`KeyTesterTest` 3 → 10 → 合計 **123 tests**
+- **文件**：`docs/TESTING.md` 補字典測試加速／快速模式、寫回卡片、Dump 檢視編輯章節（勾選項 82 → 105）；README 同步
 
 ### v4.8.0 (2026-12-28) - Dump 檢視強化
 
@@ -314,6 +321,8 @@ export JAVA_HOME=<JDK 17>
 | `WritePlanTest`（12） | 寫卡計畫（trailer 排除／含 trailer、keyA/keyB 選擇、4K 版面）、驗證比對、備份／還原計畫 |
 | `WriteDiffTest`（8） | 寫卡前差異預覽（相同／不同 block、trailer 比對、null／長度不足、空計畫） |
 | `DumpViewTest`（9） | block hex/ascii、`setBlockHex`、value block 解碼、trailer（keyA/access bits 補數/keyB）、權限文字、扇區版面 |
+
+**字典測試加速**：每扇區先試上一扇區成功的 keyA／keyB，再試已找到金鑰快取 → 完整字典；勾「快速模式」只試常見前 20 把（＋上一扇區成功的 key），適合先快速掃常見卡，找不到再取消勾選跑完整字典。
 
 ---
 
