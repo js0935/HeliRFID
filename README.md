@@ -26,7 +26,7 @@ HeliRFID 是一款為 Android 設計的 NFC／RFID 工具箱，主打 **門禁�
 - **寫回卡片的安全流程**：差異預覽 → 確認（含 trailer 需二次確認 UID／`WRITE TRAILER`）→ 寫前備份 → 寫入＋讀回驗證 → 失敗還原；由金鑰檔案管理與 Dump 編輯器共用
 - **Dump 編輯器**：block hex＋ASCII、value block／sector trailer 解碼與權限文字、編輯 32 hex、**從金鑰庫載入**／**存回金鑰庫**、匯入匯出與寫回卡片（1K／4K）
 - **Memory Dump／NFC 寫入金鑰庫整合**：同 UID profile 金鑰優先（keyA 再 keyB）、Memory Dump 背景讀取並在完成後更新金鑰庫 dump；NFC 寫入 block 成功後更新同 UID profile dump；WriteActivity 所有寫入動作（Classic 區塊／NDEF／UL 頁面／UID clone／Block 0／NTAG 密碼・解除・鎖定・格式化）都在背景執行並共用進度列／取消鈕
-- **HCE 標籤模擬**：將手機模擬為 NDEF Type 4 Tag（**多筆**文字／網址／電話／簡訊、外部 0xD6 寫入回寫清單）；自訂 AID／APDU 腳本（預設 `A0000002471001`，未命中回 `6D00`）
+- **HCE 標籤模擬**：將手機模擬為 NDEF Type 4 Tag（**多筆**文字／網址／電話／簡訊、外部 0xD6 寫入回寫清單）；自訂 AID／APDU 腳本（預設 `A0000002471001`，未命中回 `6D00`；行首／行尾 `#`、`//` 註解、儲存前驗證錯誤行、App 內即時測試 APDU）
 - **標籤資訊與安全**：進階標籤資訊（TagInfo）、NTAG 密碼／簽章／原廠檢查、魔術卡偵測、標籤安全檢查
 - **App 內使用說明**：主頁「說明」依目前版本顯示完整功能、工具箱 28 項與已知限制
 
@@ -79,19 +79,23 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 5. **將手機靠近讀取器**：另一台 NFC 裝置或讀卡器靠近手機背面即可讀取
 6. **外部寫入（0xD6 UPDATE BINARY）**：讀卡器寫入後，回到模擬頁會顯示「已被外部寫入（時間）」並更新記錄清單
 
-### 自訂 AID / APDU 腳本（v4.5.0）
+### 自訂 AID / APDU 腳本（v4.5.0；v4.12.0 後強化）
 
 在 `HceActivity` 下方「自訂 AID / APDU 腳本」：
 
 ```
-# 每行 指令前綴hex=回應hex
+# 每行 指令前綴hex=回應hex；行首或行尾 #、// 為註解
 00A4040007A0000002471001=6F0A9000
-00A40400=9000
-00CA9F7F=9F7F029000
+00A40400=9000 # select
+00CA9F7F=9F7F029000 // get data
 ```
 
 - 最長前綴優先；未命中回 `6D00`
-- 預設 AID `A0000002471001`；輸入其他 AID 按儲存會嘗試 `CardEmulation.registerAidsForService()`，失敗會提示只能用預設 AID
+- **行內註解**：每行先切除第一個 `#` 或 `//` 之後的內容；行尾註解不會被吃進回應（`00A40400=9000 # select` → 回應 `9000`）
+- **嚴格解析**：只允許 hex 字元與空白／冒號 `:` 作為分隔；前綴需非空、偶數長度，回應可為空但需為偶數 hex
+- **儲存前驗證**：錯誤行會以「第 N 行：原因」列出（最多 10 行，超過加「…其餘 K 行」），可選「仍要儲存」（狀態列加註「已略過 N 行錯誤」）或「取消」
+- **App 內即時測試**：在編輯區下方輸入 APDU 按「測試 APDU（用上方目前腳本）」，直接以編輯區目前內容（不必先儲存）顯示「命中第 N 行規則（前綴 …）→ 回應 …」、「未命中任何規則 → 服務會回 6D00」或「APDU 格式錯誤（需為非空、偶數長度的 hex）」
+- **AID 驗證**：需 5–16 bytes 的 hex（10–32 碼，可含空白／冒號）；留空使用預設 `A0000002471001`；輸入其他 AID 按儲存會嘗試 `CardEmulation.registerAidsForService()`，失敗會提示只能用預設 AID
 
 ### 功能特點
 
@@ -172,6 +176,11 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 ---
 
 ## 版本資訊
+
+### master（v4.12.0 之後，尚未發佈）
+
+- **APDU 腳本模擬專精（方向 AA）**：`ApduScript` 行尾 `#`／`//` 註解不再被吃進回應；嚴格解析只允許 hex、空白、冒號；`validate` 以「第 N 行：原因」列出錯誤行（解析與驗證共用同一套規則）、`isValidApduHex`、`explainHex`（命中行號／前綴／回應、空回應、未命中 6D00、格式錯誤）、`Entry.line`（1-based 原始行號，舊建構子保留 line=0）；`HceActivity` 新增 APDU 即時測試（用編輯區目前腳本，不必先儲存）與儲存前錯誤行 `AlertDialog`（最多列 10 行＋「…其餘 K 行」，可「仍要儲存」或「取消」）；AID 嚴格驗證需 5–16 bytes hex（10–32 碼，可含空白／冒號）；`activity_help.xml` HCE 章節與 `docs/TESTING.md` 同步
+- **測試**：`ApduScriptTest` 7 → 24 → 合計 **185 tests**
 
 ### v4.12.0 (2026-12-28) - WriteActivity 全流程背景化與可取消寫入
 
@@ -323,7 +332,7 @@ keyPassword=***
 
 ```bash
 export JAVA_HOME=<JDK 17>
-./gradlew test     # 168 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample /
+./gradlew test     # 185 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample /
                    #   KeyDictionary / KeyTester / KeyCandidates / NdefCodec / ApduScript / ProfileStore /
                    #   ProfileArchive / WritePlan / WriteDiff / WriteBackFlow / DumpView / ToolCatalog / WriteUi）
 ```
@@ -338,7 +347,7 @@ export JAVA_HOME=<JDK 17>
 | `KeyTesterTest`（13） | 進度文字、舊 `KEY_ENTRIES` 表完整性；候選排序（上一扇區 key→快取→字典）、快速模式前 20 把、`promoteKey`、`runCandidates`（keyA/keyB 命中、取消、進度回呼）、`buildResultSummary`（完成／取消摘要、排序與 keyA/keyB 標記） |
 | `KeyCandidatesTest`（11） | `KeyCandidates.forSector`（金鑰庫同扇區→其他→上一扇區→base 順序、大寫去重、非法金鑰略過、hex→bytes）、`CardProfile.updateProfileBlock` 邊界、`DumpSync`（完整 dump 建立／覆蓋、部分讀取只更新已讀 block 與金鑰、不覆蓋殘缺 dump、無金鑰不建檔、小 profile 擴充 4K） |
 | `NdefCodecTest`（10） | NDEF 多筆編解碼（TNF、語言碼、URI 前綴表）、prefs 往返 |
-| `ApduScriptTest`（7） | APDU 腳本解析、最長前綴、未命中 null、hex 工具 |
+| `ApduScriptTest`（24） | APDU 腳本解析、最長前綴、未命中 null、hex 工具；行尾 `#`／`//` 註解不進回應；`validate` 六類錯誤原因與行號（缺少 `=`／空前綴／前綴非 hex／前綴奇數／回應非 hex／回應奇數）、多行行號、合法腳本與 parse 行數一致；嚴格分隔（只允許空白／冒號）；`isValidApduHex`；`explainHex`（命中行號／前綴／回應、空回應、無行號舊 Entry、未命中 6D00、格式錯誤）；`Entry.line` 原始行號與舊建構子 line=0 |
 | `ProfileStoreTest`（10） | `CardProfile` JSON round-trip、`ProfileStore` save/load/list/delete、備份槽、有 dump profile 篩選（≥16 bytes）、載入清單項目文字（UID／卡型／扇區數／金鑰數／dump bytes／更新時間）、存回 profile 更新 dump |
 | `ProfileArchiveTest`（6） | 整庫 zip 匯出/匯入 round-trip、同名覆蓋、壞 zip、zip-slip |
 | `WritePlanTest`（12） | 寫卡計畫（trailer 排除／含 trailer、keyA/keyB 選擇、4K 版面）、驗證比對、備份／還原計畫 |

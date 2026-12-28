@@ -1,5 +1,6 @@
 package com.helirfid;
 
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.nfc.NfcAdapter;
@@ -31,9 +32,9 @@ public class HceActivity extends BaseNfcActivity {
     private ListView listSavedCards;
 
     // ── 方向 B：自訂 AID / APDU 腳本 ────────────────────
-    private EditText editHceAid, editHceApduScript;
-    private Button btnHceApduSave;
-    private TextView txtHceApduStatus;
+    private EditText editHceAid, editHceApduScript, editHceApduTest;
+    private Button btnHceApduSave, btnHceApduTest;
+    private TextView txtHceApduStatus, txtHceApduTestResult;
 
     private String lastScannedUid = "";
     private String lastScannedAtqa = "";
@@ -91,32 +92,85 @@ public class HceActivity extends BaseNfcActivity {
         editHceApduScript = findViewById(R.id.editHceApduScript);
         btnHceApduSave = findViewById(R.id.btnHceApduSave);
         txtHceApduStatus = findViewById(R.id.txtHceApduStatus);
+        editHceApduTest = findViewById(R.id.editHceApduTest);
+        btnHceApduTest = findViewById(R.id.btnHceApduTest);
+        txtHceApduTestResult = findViewById(R.id.txtHceApduTestResult);
         editHceAid.setText(HceSimulationService.getCustomAid(this));
         editHceApduScript.setText(HceSimulationService.getApduScript(this));
         ApduScript parsed = ApduScript.parse(HceSimulationService.getApduScript(this));
         txtHceApduStatus.setText(parsed.size() == 0 ? "尚未儲存 APDU 腳本（預設 AID " + HceApduService.DEFAULT_AID + "）"
                 : "已儲存 " + parsed.size() + " 條規則");
         btnHceApduSave.setOnClickListener(v -> saveApduScript());
+        btnHceApduTest.setOnClickListener(v -> testApdu());
     }
 
-    /** 儲存 APDU 腳本 + 自訂 AID；AID 有改就嘗試動態註冊（失敗提示只能用預設 AID） */
+    /** 方向 AA：用編輯區目前腳本（不必先儲存）即時測試一筆 APDU，結果顯示在下方文字 */
+    private void testApdu() {
+        String apduHex = editHceApduTest.getText().toString().trim();
+        if (!ApduScript.isValidApduHex(apduHex)) {
+            txtHceApduTestResult.setText("APDU 格式錯誤（需為非空、偶數長度的 hex）");
+            return;
+        }
+        ApduScript script = ApduScript.parse(editHceApduScript.getText().toString());
+        txtHceApduTestResult.setText(script.explainHex(apduHex));
+    }
+
+    /** 儲存 APDU 腳本 + 自訂 AID：先驗證 AID（5–16 bytes hex，可留空），再驗證腳本錯誤行（可選仍要儲存） */
     private void saveApduScript() {
-        String aid = editHceAid.getText().toString().replaceAll("[^0-9A-Fa-f]", "").toUpperCase(java.util.Locale.US);
+        String aid = editHceAid.getText().toString().replaceAll("[\\s:]", "").toUpperCase(java.util.Locale.US);
+        if (!aid.isEmpty()) {
+            boolean validAid = aid.matches("[0-9A-F]+") && aid.length() % 2 == 0
+                    && aid.length() >= 10 && aid.length() <= 32;
+            if (!validAid) {
+                Toast.makeText(this, "AID 格式錯誤：需 5–16 bytes 的 hex（10–32 碼，可含空白／冒號）",
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
+        }
         String script = editHceApduScript.getText().toString();
+        final List<String> errors = ApduScript.validate(script);
+        if (errors.isEmpty()) {
+            doSaveApduScript(aid, script);
+            return;
+        }
+        StringBuilder detail = new StringBuilder();
+        int shown = Math.min(10, errors.size());
+        for (int i = 0; i < shown; i++) {
+            if (i > 0) detail.append('\n');
+            detail.append(errors.get(i));
+        }
+        if (errors.size() > shown) {
+            detail.append("\n…其餘 ").append(errors.size() - shown).append(" 行");
+        }
+        final String fAid = aid;
+        final String fScript = script;
+        new AlertDialog.Builder(this)
+                .setTitle("APDU 腳本有 " + errors.size() + " 行錯誤")
+                .setMessage(detail.toString())
+                .setPositiveButton("仍要儲存", (dialog, which) -> doSaveApduScript(fAid, fScript))
+                .setNegativeButton("取消", (dialog, which) ->
+                        txtHceApduStatus.setText("腳本有 " + errors.size() + " 行錯誤，未儲存"))
+                .show();
+    }
+
+    /** 實際儲存 AID／腳本、動態註冊 AID、更新狀態列；有錯誤行時加註「（已略過 N 行錯誤）」 */
+    private void doSaveApduScript(String aid, String script) {
         ApduScript parsed = ApduScript.parse(script);
+        int errorCount = ApduScript.validate(script).size();
         HceSimulationService.setCustomAid(this, aid);
         HceSimulationService.setApduScript(this, script);
 
         StringBuilder sb = new StringBuilder();
         sb.append("APDU 腳本已儲存：").append(parsed.size()).append(" 條規則");
-        if (!aid.isEmpty() && aid.length() % 2 == 0) {
+        if (errorCount > 0) {
+            sb.append("（已略過 ").append(errorCount).append(" 行錯誤）");
+        }
+        if (!aid.isEmpty()) {
             boolean reg = registerAid(aid);
             sb.append(" · AID ").append(aid)
                     .append(reg ? " 已註冊" : "（動態註冊失敗，只能用預設 AID " + HceApduService.DEFAULT_AID + "）");
-        } else if (aid.isEmpty()) {
-            sb.append(" · 使用預設 AID ").append(HceApduService.DEFAULT_AID);
         } else {
-            sb.append(" · AID 格式錯誤（需偶數個 hex）");
+            sb.append(" · 使用預設 AID ").append(HceApduService.DEFAULT_AID);
         }
         txtHceApduStatus.setText(sb.toString());
         Toast.makeText(this, "已儲存 APDU 腳本", Toast.LENGTH_SHORT).show();
