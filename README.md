@@ -6,7 +6,7 @@
 
 一款 Android NFC／RFID 工具箱應用程式：門禁卡讀取與格式轉換、MIFARE Classic 金鑰字典測試／金鑰庫、金鑰恢復（nested / darkside / hardnested）、寫回卡片安全流程、Dump 編輯器、HCE 標籤模擬（多筆 NDEF／自訂 AID・APDU）
 
-[![Version](https://img.shields.io/badge/version-v4.15.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
+[![Version](https://img.shields.io/badge/version-v4.16.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Android](https://img.shields.io/badge/android-6.0%2B-green.svg)](https://developer.android.com/)
 
@@ -44,9 +44,9 @@ HeliRFID 是一款為 Android 設計的 NFC／RFID 工具箱，主打 **門禁�
 
 ### 下載 APK
 
-**最新版本：v4.15.0** (2026-12-28)
+**最新版本：v4.16.0** (2026-12-28)
 
-[📥 下載 v4.15.0 Release APK](https://github.com/js0935/HeliRFID/releases/tag/v4.15.0)（asset：`app-release.apk`）
+[📥 下載 v4.16.0 Release APK](https://github.com/js0935/HeliRFID/releases/tag/v4.16.0)（asset：`app-release.apk`）
 
 ### 安裝步驟
 
@@ -178,12 +178,12 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 
 ## 版本資訊
 
-### master（v4.15.0 之後，尚未發佈）
+### v4.16.0 (2026-12-28) - Memory Dump 讀取進度取消與匯出匯入互通
 
 - **MemoryDumpActivity 讀卡加入進度列、狀態文字與取消鈕（方向 AL）**：新增純邏輯 `DumpReadUi`（不 import Android）：`percent(done, total)`（total <= 0 或 done <= 0 → 0、done >= total → 100、其餘以 long 計算避免溢位）、`formatProgress(sectorIndex, sectorCount, keyTried, keyTotal)`（sectorCount <= 0 →「準備讀取…」；扇區 1 起算並夾在 1..sectorCount、keyTried 夾在 0..keyTotal、keyTotal 負數視 0；格式「讀取 Sector x/y · 金鑰 a/b」）、`formatSummary(cancelled, okSectors, sectorCount, keyAHits, keyBHits, saved)`（「已取消：成功 x/y 扇區（keyA a · keyB b）」／「讀取完成：成功 x/y 扇區（keyA a · keyB b）」，saved 時尾接「 · 已更新金鑰庫」）、`formatFailure(message)`（null／空白 →「讀取失敗: 未知錯誤」，其餘 trim 後「讀取失敗: 」＋訊息）；`activity_memory_dump.xml` 新增 `pbDumpRead`（水平進度列、預設 max 100、預設隱藏）、`txtDumpReadStatus`（12sp monospace 多行、預設「準備讀取…」、預設隱藏）、`btnDumpReadCancel`（「取消」、預設隱藏）；`MemoryDumpActivity` 的 `startRead` 重設 `cancelRead` 並在背景以 `ProgressListener` 回呼（UI 執行緒且 `!isFinishing() && !isDestroyed() && reading.get()` 才更新；進度列 max 為扇區數、progress 為已完成扇區數），節流於每扇區開始（0/N）、`tried == 1`／`tried == candidates.size()`／`tried % 8 == 0` 與命中時；取消鈕按下後設 `cancelRead`、停用按鈕並顯示「取消中…」；扇區開始前、每把認證前、每 block 讀取前檢查取消（被取消扇區不加入 `completeSectors`）；取消後仍保留已讀 block 與已命中金鑰並照常 `DumpSync.apply` 寫回金鑰庫，摘要為「已取消：成功 x/y 扇區（keyA a · keyB b）」（有寫入時加「 · 已更新金鑰庫」）；例外改用 `DumpReadUi.formatFailure`（「不支援 MIFARE Classic」與 mfc == null 文案不變）；背景 `finally` 收尾 `reading`、完成回 UI 前檢查 `isFinishing() || isDestroyed()`，`onDestroy` 設定 `cancelRead` 自動取消；新增 `DumpReadUiTest`（15）→ 測試 251 → **266 tests**
-- **文件**：`activity_help.xml` Memory Dump 章節補進度列／「讀取 Sector x/y · 金鑰 a/b」／取消（保留已讀 block 與已命中金鑰、已取消摘要、離開畫面自動取消）；`README.md` 核心功能與金鑰庫整合段補進度列／取消鈕；`docs/TESTING.md` 1.2 Memory Dump 手動驗收與測試數 266 同步；版本維持 v4.15.0（versionCode 24）；Java 157 → 158 個、測試檔 20 → 21 個
+- **文件**：`activity_help.xml` Memory Dump 章節補進度列／「讀取 Sector x/y · 金鑰 a/b」／取消（保留已讀 block 與已命中金鑰、已取消摘要、離開畫面自動取消）；`README.md` 核心功能與金鑰庫整合段補進度列／取消鈕；`docs/TESTING.md` 1.2 Memory Dump 手動驗收與測試數 266 同步；Java 157 → 158 個、測試檔 20 → 21 個（方向 AL）
 - **Memory Dump 匯出格式修正與 Dump 編輯器匯入互通（方向 AM）**：新增純邏輯 `DumpExport`（不 import Android）：`parseHexBlock(data)`（移除空白與冒號後須為 32 碼 hex，大小寫皆可，否則 null）、`toBin(items)`（只取 sector >= 0／block >= 0／合法 16 bytes hex 的項目，以 block 索引定位，長度 (最大有效 block + 1) × 16，失敗／跳號位置補 0x00，重複 block 後者覆蓋，全無效回 0 bytes）、`toEml(items)`（有效 block 依扇區分組、block 升冪，每扇區 `+Sector: n`＋空行＋每個 block 一行 32 碼大寫 hex，一般扇區 4 行、4K 扇區 32–39 16 行，失敗／跳號位置補 32 個 0，扇區間空行）、`parseEml(content)`（容錯解析：略過空行、`+`／`#` 行與失敗文字；裸 hex 行去除空白後須為長度 >= 2 的偶數合法 hex；舊 `Block: HEX`／`0: HEX` 冒號後緊接空白者取後段 hex；非 hex／奇數略過；依序串接 bytes）、`hasExportableData(items)`；`MemoryDumpActivity.exportDump` 先以 `hasExportableData` 擋只有失敗列的情況（Toast「沒有可匯出的有效區塊」），`.bin` 改寫真正二進位（`toBin`，成功訊息加註「原始二進位 N bytes」）、`.eml` 改寫標準文字（`toEml`，UTF-8，成功訊息加註「標準 EML」），移除原手寫文字行迴圈；`DumpEditorActivity.importDumpFile` 的 .eml 分支改用 `DumpExport.parseEml`，解析為 0 bytes 時 Toast「匯入失敗: 檔案沒有可解析的區塊」且不清掉目前資料，非 .eml 維持 `loadDump(fileBytes)`；新增 `DumpExportTest`（16）→ 測試 266 → **282 tests**
-- **文件與規模（方向 AM）**：`activity_help.xml` Memory Dump 章節補 .bin 原始二進位／失敗補 00／不輸出失敗列、.eml 標準格式與 Dump 編輯器匯入互通，Dump 編輯器章節補匯入格式與空檔提示；`README.md` Dump 編輯器／Memory Dump／金鑰庫整合段落與測試章節（282 tests、`DumpExportTest`（16））更新；`docs/TESTING.md` 1.2 Memory Dump 手動驗收（完整卡 .bin 1024／4096 bytes、.eml 匯入 block 數一致、部分失敗補 0、無有效 block 擋下）與 4 Dump 編輯器（外部標準 .eml、空／無效 .eml 不清資料）更新；Java 158 → 159 個、測試檔 21 → 22 個（承接方向 AL）；版本維持 v4.15.0（versionCode 24）
+- **文件與規模（方向 AM）**：`activity_help.xml` Memory Dump 章節補 .bin 原始二進位／失敗補 00／不輸出失敗列、.eml 標準格式與 Dump 編輯器匯入互通，Dump 編輯器章節補匯入格式與空檔提示；`README.md` Dump 編輯器／Memory Dump／金鑰庫整合段落與測試章節（282 tests、`DumpExportTest`（16））更新；`docs/TESTING.md` 1.2 Memory Dump 手動驗收（完整卡 .bin 1024／4096 bytes、.eml 匯入 block 數一致、部分失敗補 0、無有效 block 擋下）與 4 Dump 編輯器（外部標準 .eml、空／無效 .eml 不清資料）更新；版本 4.15.0 → **4.16.0**（versionCode 24 → **25**）；Java 157 → 159 個、測試檔 20 → 22 個；合計 **282 tests**
 
 ### v4.15.0 (2026-12-28) - 金鑰恢復整合金鑰庫、keyB 與 DumpSync
 

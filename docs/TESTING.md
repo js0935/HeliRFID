@@ -1,9 +1,9 @@
-# HeliRFID v4.15.0 真機測試清單（QA）
+# HeliRFID v4.16.0 真機測試清單（QA）
 
 本文件是 **真機驗收** 清單：照順序打勾即可。單元測試（`./gradlew test`，282 tests）覆蓋純邏輯，
 這裡只列 **需要實機／實卡／讀卡器** 的項目。
 
-版本：v4.15.0（`versionCode 24`），分支 `master`
+版本：v4.16.0（`versionCode 25`），分支 `master`
 
 ---
 
@@ -74,7 +74,7 @@ export JAVA_HOME=<JDK 17>          # JDK 21 與 Gradle 8.0 不相容
 - [ ] 所有寫入動作（NDEF／Classic 區塊／UL 頁面／UID clone／Block 0／NTAG 密碼・解除・鎖定・格式化）都在背景執行並共用進度列／狀態文字／取消鈕；進行中其他寫入鈕停用；取消顯示「已取消（未寫入）」（write 前；格式化部分寫入時顯示「已取消（已部分寫入 N 頁，請重新讀取確認）」）；完成後按鈕恢復；未掃卡或格式錯誤仍即時 Toast
 - [ ] 「**進階標籤資訊**」→ 進 `TagInfoActivity`，顯示 UID/ATQA/SAK/技術/記憶體
 - [ ] 「**工具箱**」→ 進 `ToolsActivity`
-- [ ] 「**說明**」→ 進 `HelpActivity`；標題列與頁首顯示「HeliRFID v4.15.0 使用說明」、頁尾「HeliRFID v4.15.0 | 禾秝軟體開發團隊」（皆由 `BuildConfig.VERSION_NAME` 動態填入，不是寫死的版本）
+- [ ] 「**說明**」→ 進 `HelpActivity`；標題列與頁首顯示「HeliRFID v4.16.0 使用說明」、頁尾「HeliRFID v4.16.0 | 禾秝軟體開發團隊」（皆由 `BuildConfig.VERSION_NAME` 動態填入，不是寫死的版本）
 - [ ] 說明頁列出完整章節：基本操作、主畫面功能（含 Memory Dump／NFC 寫入金鑰庫整合）、工具箱 5 大類 28 項（含 4 張快速工具卡與貼卡快速選單 5 項、v4.4.0 起部分舊工具不從工具箱進入）、金鑰模組（字典測試／金鑰庫／金鑰恢復／驗證地圖／進階金鑰檔案）、寫回卡片、Dump 編輯器（含從金鑰庫載入／存回）、HCE（多筆 NDEF／自訂 AID・APDU）、已知限制、法律免責
 - [ ] GitHub README、「什麼是 HeliRFID？」、「核心功能一覽」、快速開始（5 大類 28 項）、專案規模、測試數與 GitHub About 描述一致，且不再主推已移除／不從工具箱進入的舊功能（EMV 信用卡、任務自動化、背景監控、NFC 生活工具）
 
@@ -376,7 +376,7 @@ source=PN532
 
 ```
 裝置：<型號> / Android <版本>
-App：v4.15.0 (24)
+App：v4.16.0 (25)
 測試卡：<UID> / <1K|4K> / key=<已知 key>
 結果：
 - 主頁：PASS / FAIL（失敗項：…）

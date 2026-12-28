@@ -14,6 +14,36 @@
 
 ## 📅 版本歷史
 
+### [4.16.0] - 2026-12-28 - Memory Dump 讀取進度取消與匯出匯入互通
+
+#### 新增
+
+- **MemoryDumpActivity 讀卡加入進度列、狀態文字與取消鈕（方向 AL）**：新增純邏輯 `DumpReadUi`（不 import Android）：`percent(done, total)`（total <= 0 或 done <= 0 → 0、done >= total → 100、其餘以 long 計算避免溢位）、`formatProgress(sectorIndex, sectorCount, keyTried, keyTotal)`（sectorCount <= 0 →「準備讀取…」；扇區 1 起算並夾在 1..sectorCount、keyTried 夾在 0..keyTotal、keyTotal 負數視 0；格式「讀取 Sector x/y · 金鑰 a/b」）、`formatSummary(cancelled, okSectors, sectorCount, keyAHits, keyBHits, saved)`（「已取消：成功 x/y 扇區（keyA a · keyB b）」／「讀取完成：成功 x/y 扇區（keyA a · keyB b）」，saved 時尾接「 · 已更新金鑰庫」）、`formatFailure(message)`（null／空白 →「讀取失敗: 未知錯誤」，其餘 trim 後「讀取失敗: 」＋訊息）；`activity_memory_dump.xml` 新增 `pbDumpRead`（水平進度列、預設 max 100、預設隱藏）、`txtDumpReadStatus`（12sp monospace 多行、預設「準備讀取…」、預設隱藏）、`btnDumpReadCancel`（「取消」、預設隱藏）；`MemoryDumpActivity` 的 `startRead` 重設 `cancelRead` 並在背景以節流 `ProgressListener` 更新進度（每扇區開始 0/N、`tried == 1`／`tried == candidates.size()`／`tried % 8 == 0`、命中時；UI 執行緒且 `!isFinishing() && !isDestroyed() && reading.get()` 才更新；進度列 max 為扇區數、progress 為已完成扇區數）；取消鈕按下後設 `cancelRead`、停用按鈕並顯示「取消中…」；扇區開始前、每把認證前、每 block 讀取前檢查取消（被取消扇區不加入 `completeSectors`）；取消後仍保留已讀 block 與已命中金鑰並照常 `DumpSync.apply` 寫回金鑰庫，摘要為「已取消：成功 x/y 扇區（keyA a · keyB b）」（有寫入時加「 · 已更新金鑰庫」）；例外改用 `DumpReadUi.formatFailure`；背景 `finally` 收尾 `reading`、完成回 UI 前檢查 `isFinishing() || isDestroyed()`，`onDestroy` 設定 `cancelRead` 自動取消；新增 `DumpReadUiTest`（15）
+- **Memory Dump 匯出格式修正與 Dump 編輯器匯入互通（方向 AM）**：新增純邏輯 `DumpExport`（不 import Android）：`parseHexBlock(data)`（移除空白與冒號後須為 32 碼 hex，大小寫皆可，否則 null）、`toBin(items)`（只取 sector >= 0／block >= 0／合法 16 bytes hex 的項目，真正原始二進位並以 block 索引對齊，長度 (最大有效 block + 1) × 16，失敗／跳號位置補 0x00、不輸出失敗文字列，重複 block 後者覆蓋，全無效回 0 bytes）、`toEml(items)`（有效 block 依扇區分組、block 升冪，每扇區 `+Sector: n`＋空行＋每 block 一行 32 碼大寫 hex，一般扇區 4 行、4K 扇區 32–39 16 行，失敗／跳號位置補 32 個 0，扇區間空行）、`parseEml(content)`（容錯不丟例外：略過空行、`+`／`#` 行與失敗文字；相容裸 hex 行（可含空白分組、小寫）與舊 `Block: HEX`／`0: HEX` 格式（冒號後緊接空白），非 hex／奇數長度略過，資料 bytes 依序串接）、`hasExportableData(items)`；`MemoryDumpActivity.exportDump` 改寫真二進位 `.bin`（`toBin`，成功訊息加註「原始二進位 N bytes」）／UTF-8 標準 `.eml`（`toEml`，成功訊息加註「標準 EML」），無有效 block 顯示「沒有可匯出的有效區塊」，不再輸出失敗文字列與舊 `S01 B02:` 文字行；`DumpEditorActivity.importDumpFile` 的 `.eml` 分支改用 `DumpExport.parseEml`，解析為 0 bytes 時提示「匯入失敗: 檔案沒有可解析的區塊」且不清掉目前資料，非 `.eml` 維持 `loadDump(fileBytes)`；新增 `DumpExportTest`（16）
+- **測試**：`DumpReadUiTest`（15）→ 測試 251 → 266；`DumpExportTest`（16）→ 測試 266 → **282 tests**
+
+#### 變更
+
+- **版本**：versionName 4.15.0 → **4.16.0**、versionCode 24 → **25**
+- **MemoryDumpActivity 讀取流程**：背景讀卡改為顯示進度列／狀態文字／取消鈕，取消後保留已讀 block 與已命中金鑰、已命中金鑰仍寫回金鑰庫，完成或取消後進度列／狀態文字／取消鈕自動隱藏並恢復按鈕；離開畫面自動取消，UI 更新前檢查 Activity 是否 finishing／destroyed
+- **MemoryDumpActivity 匯出**：`.bin` 改為原始二進位（每 block 16 bytes、維持 block 對齊，未讀到或失敗的 block 以 00 補齊）；`.eml` 改為標準文字（`+Sector:` 標頭＋每 block 一行 32 碼 hex），可直接被 Dump 編輯器重新匯入；匯出前先以 `hasExportableData` 檢查是否有有效 block
+- **DumpEditorActivity 匯入**：`.eml` 解析改走 `DumpExport.parseEml`，支援外部標準 `.eml` 裸 32 碼 hex 行、舊 `Block: HEX`／`0: HEX` 格式，空／無效 `.eml` 不再清掉目前資料
+
+#### 修復
+
+- **`.bin` 匯出實為文字行**：原本輸出 `S%02d B%02d: <hex>  <desc>` 文字，Dump 編輯器以原始 bytes 匯入無法互通；現已改為真正原始二進位，可用 Dump 編輯器匯入且 block 內容一致
+- **`.eml` 裸 hex 行被匯入解析丟棄**：原本匯入只接受含 `": "` 並 split 成兩段的行，標準 `.eml` 裸 hex 行全被丟掉導致 0 bytes；現已可正確解析標準格式與舊格式
+- **失敗列被當資料匯出**：原本未濾掉資料為「讀取失敗: …」的列，會把失敗文字寫進匯出檔；現已只採用合法 16 bytes hex 的 block，失敗／Error 列不輸出，失敗位置以 00／32 個 `0` 補齊
+
+#### 文件
+
+- **`activity_help.xml`**：Memory Dump 章節補進度列／「讀取 Sector x/y · 金鑰 a/b」／取消（保留已讀 block 與已命中金鑰、已取消摘要、離開畫面自動取消）、`.bin` 原始二進位／`.eml` 標準格式與 Dump 編輯器互通／失敗列不輸出／無有效 block 擋下；Dump 編輯器章節補 `.bin`／標準 `.eml` 匯入格式與空檔提示
+- **`README.md`**：Memory Dump／Dump 編輯器／金鑰庫整合段落補進度列、取消鈕與匯出匯入互通；版本資訊由 master 未發佈段改為正式 v4.16.0 條目（方向 AL＋AM）；測試章節 282 tests（`DumpReadUiTest` 15、`DumpExportTest` 16）；專案規模 Java 159 個、測試檔 22 個
+- **`docs/TESTING.md`**：1.2 Memory Dump 手動驗收（進度列／取消、`.bin` 1024／4096 bytes 可被 Dump 編輯器匯入、`.eml` 匯入 block 數一致、部分失敗補 0、只有失敗列時擋下）與 4 Dump 編輯器（外部標準 `.eml` 可匯入、空／無效 `.eml` 不清資料並提示失敗）更新；版本 v4.16.0（versionCode 25）／282 tests 同步
+- 版本 4.16.0（versionCode 25）
+
+---
+
 ### [4.15.0] - 2026-12-28 - 金鑰恢復整合金鑰庫、keyB 與 DumpSync
 
 #### 新增
@@ -851,6 +881,7 @@
 
 ## 🔗 版本比較連結
 
+[4.16.0]: https://github.com/js0935/HeliRFID/compare/v4.15.0...v4.16.0
 [4.15.0]: https://github.com/js0935/HeliRFID/compare/v4.14.0...v4.15.0
 [4.14.0]: https://github.com/js0935/HeliRFID/compare/v4.13.0...v4.14.0
 [4.13.0]: https://github.com/js0935/HeliRFID/compare/v4.12.0...v4.13.0
