@@ -11,8 +11,10 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content">
 
+        <!-- 版本字樣由 HelpActivity 以 BuildConfig.VERSION_NAME 動態填入 -->
         <TextView
-            android:text="HeliRFID v4.1.0 使用說明"
+            android:id="@+id/txtHelpTitle"
+            android:text="HeliRFID 使用說明"
             android:textSize="24sp"
             android:textStyle="bold"
             android:textColor="@color/text_primary"
@@ -30,7 +32,6 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"/>
 
-        <!-- ======== 一、基本操作 ======== -->
         <TextView
             android:text="一、基本操作"
             android:textSize="18sp"
@@ -53,7 +54,7 @@
                     android:textSize="16sp" android:textStyle="bold"
                     android:textColor="@color/text_highlight"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="將 NFC 卡靠近手機背面。主畫面自動顯示 UID、卡號、Wiegand 26/34 格式。若手機 NFC 未開啟，系統會提示前往設定。"
+                <TextView android:text="將 NFC 卡靠近手機背面。主畫面自動顯示 UID、10 碼／8 碼十進位卡號、Wiegand 26/32/34/37/40 格式與卡片類型；首次使用請確認手機 NFC 已開啟。"
                     android:textSize="14sp" android:textColor="@color/text_body"
                     android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
@@ -73,7 +74,7 @@
                     android:textSize="16sp" android:textStyle="bold"
                     android:textColor="@color/text_highlight"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="在主畫面底端輸入框手動輸入 UID（hex，可含 : 或空格），按「卡號轉換」查看 Wiegand 格式轉換結果。"
+                <TextView android:text="在主畫面底端輸入框手動輸入 UID（hex，可含 : 或空格），按「轉換卡號」查看 10 碼／8 碼／Wiegand 格式轉換結果，並寫入歷史紀錄。"
                     android:textSize="14sp" android:textColor="@color/text_body"
                     android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
@@ -89,722 +90,643 @@
             <LinearLayout android:orientation="vertical"
                 android:padding="14dp" android:layout_width="match_parent"
                 android:layout_height="wrap_content">
-                <TextView android:text="歷史記錄"
+                <TextView android:text="歷史記錄與匯出 CSV"
                     android:textSize="16sp" android:textStyle="bold"
                     android:textColor="@color/text_highlight"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="所有掃描過的卡片會自動存入歷史記錄，可點擊歷史項目重新查看卡號資訊。長按可刪除單筆記錄。"
+                <TextView android:text="掃描或轉換過的卡片會自動存入歷史紀錄，點擊項目可重新查看卡號資訊；按「匯出 CSV」匯出歷史紀錄，按「清除紀錄」清空。"
                     android:textSize="14sp" android:textColor="@color/text_body"
                     android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- ======== 二、主要功能 ======== -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            app:cardElevation="2dp" app:cardCornerRadius="10dp"
+            app:cardBackgroundColor="@color/card_bg">
+            <LinearLayout android:orientation="vertical"
+                android:padding="14dp" android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <TextView android:text="主畫面其他功能"
+                    android:textSize="16sp" android:textStyle="bold"
+                    android:textColor="@color/text_highlight"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                <TextView android:text="主畫面另有：複製風險分析、金鑰測試（單扇區／跨磁區）、Memory Dump、NFC 寫入、進階標籤資訊、工具箱、說明。各功能說明見下一節。"
+                    android:textSize="14sp" android:textColor="@color/text_body"
+                    android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <TextView
-            android:text="二、主要功能"
+            android:text="二、主畫面功能"
             android:textSize="18sp"
             android:textStyle="bold"
             android:textColor="@color/text_highlight"
             android:layout_marginTop="8dp" android:layout_marginBottom="8dp"
-            android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"/>
 
-        <!-- 進階標籤資訊 -->
         <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginBottom="10dp"
             app:cardElevation="2dp" app:cardCornerRadius="10dp"
             app:cardBackgroundColor="@color/card_bg">
             <LinearLayout android:orientation="vertical"
                 android:padding="14dp" android:layout_width="match_parent"
                 android:layout_height="wrap_content">
-                <TextView android:text="🔍 進階標籤資訊 (TagInfo)"
+                <TextView android:text="複製風險分析"
                     android:textSize="16sp" android:textStyle="bold"
                     android:textColor="@color/text_highlight"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="掃描後顯示 ATQA、SAK、Historical Bytes、IC 製造商、卡容量等技術細節。支援 MIFARE Classic、Ultralight、NTAG、DESFire、FeliCa、NFC-V。"
+                <TextView android:text="掃描卡片後按「分析複製風險」，依 UID 是否為常見預設值／連號等特徵評估複製風險，結果顯示在「分析結果」區。"
                     android:textSize="14sp" android:textColor="@color/text_body"
                     android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Memory Dump -->
         <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginBottom="10dp"
             app:cardElevation="2dp" app:cardCornerRadius="10dp"
             app:cardBackgroundColor="@color/card_bg">
             <LinearLayout android:orientation="vertical"
                 android:padding="14dp" android:layout_width="match_parent"
                 android:layout_height="wrap_content">
-                <TextView android:text="💾 Memory Dump 讀取"
+                <TextView android:text="金鑰測試（單扇區／跨磁區）"
                     android:textSize="16sp" android:textStyle="bold"
                     android:textColor="@color/text_highlight"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="讀取完整卡片記憶體內容。支援 MIFARE Classic（需金鑰驗證）、Ultralight/NTAG 直接讀取。可匯出 BIN（原始二進位）、EML（Hex 文字）、MFD（原始二進位）格式。"
+                <TextView android:text="以內建與常見金鑰字典測試目前卡片：「測試金鑰」測試單一扇區，「跨磁區測試」逐扇區顯示是否找到可用的 Key A／Key B；結果顯示在「金鑰測試結果」區。"
                     android:textSize="14sp" android:textColor="@color/text_body"
                     android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- 寫入功能 -->
         <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginBottom="10dp"
             app:cardElevation="2dp" app:cardCornerRadius="10dp"
             app:cardBackgroundColor="@color/card_bg">
             <LinearLayout android:orientation="vertical"
                 android:padding="14dp" android:layout_width="match_parent"
                 android:layout_height="wrap_content">
-                <TextView android:text="✏️ 寫入功能 (Write)"
+                <TextView android:text="Memory Dump"
                     android:textSize="16sp" android:textStyle="bold"
                     android:textColor="@color/text_highlight"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="NDEF 訊息寫入（TXT/URI 格式）、MIFARE Classic 區塊寫入（需金鑰驗證）、Ultralight/NTAG 頁面寫入、NTAG 密碼設定/移除/永久鎖卡/格式化。"
+                <TextView android:text="讀取 MIFARE Classic 卡片各扇區資料並匯出。已接入金鑰庫：金鑰庫同 UID profile 的 keyA／keyB 優先，接著其他 profile 金鑰、上一扇區成功的 key，最後是 605 常見金鑰＋內建字典＋auto_keys；每把金鑰先試 keyA 再試 keyB。
+・ 讀取在背景執行緒進行，讀取中按鈕停用防重入，完成後更新列表並以 Toast 顯示成功扇區數與 keyA／keyB 命中數
+・ 列表每列標示「keyA 命中」或「keyB 命中」
+・ 全部扇區讀到 → 在金鑰庫建立／更新同 UID profile 的完整 dump 與金鑰；部分扇區讀到 → 只更新讀到的金鑰與既有 dump 中已讀到的 block（不用殘缺 dump 覆蓋）"
                     android:textSize="14sp" android:textColor="@color/text_body"
                     android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- 拷貝卡片 -->
         <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginBottom="10dp"
             app:cardElevation="2dp" app:cardCornerRadius="10dp"
             app:cardBackgroundColor="@color/card_bg">
             <LinearLayout android:orientation="vertical"
                 android:padding="14dp" android:layout_width="match_parent"
                 android:layout_height="wrap_content">
-                <TextView android:text="📋 拷貝/克隆卡片 (Clone)"
+                <TextView android:text="NFC 寫入（WriteActivity）"
                     android:textSize="16sp" android:textStyle="bold"
                     android:textColor="@color/text_highlight"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="先掃描來源卡（讀取記憶體），再掃描目標卡（寫入）。支援 MIFARE Classic（需目標卡 Sector Trailer 已解鎖）和 UL/NTAG。使用 Dump Store 可跨工作階段作業。"
+                <TextView android:text="・ 寫入 NDEF 訊息：文字／網址／電話／簡訊等 NDEF 記錄
+・ 寫入 MIFARE 區塊：輸入扇區、區塊與 32 hex；候選金鑰為金鑰庫同 UID profile 的 keyA／keyB 優先，再試其他 profile 金鑰與常見＋內建＋auto_keys（每把先 keyA 後 keyB）；寫入成功且有同 UID profile 時以 updateProfileBlock 更新該卡 dump 並存檔，狀態列註明「已更新金鑰庫 dump」或「金鑰庫沒有這張卡（僅寫入）」
+・ 寫入 Ultralight 頁面：一次寫入 4 bytes（8 hex）
+・ 快速 UID 複製：先讀取來源卡 UID，再貼目標卡寫入（僅限支援的卡）
+・ 寫入 Block 0（製造商區塊）：僅適用 CUID/FUID 卡，需輸入 16 bytes（32 hex）
+・ NTAG 進階操作：設定密碼、移除密碼、永久鎖卡（唯讀）、格式化 NTAG
+偵測到卡片時，若金鑰庫有同 UID profile，會顯示「金鑰庫：UID … · N 把金鑰 · dump X bytes」"
                     android:textSize="14sp" android:textColor="@color/text_body"
                     android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- 卡片分析 -->
         <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginBottom="10dp"
             app:cardElevation="2dp" app:cardCornerRadius="10dp"
             app:cardBackgroundColor="@color/card_bg">
             <LinearLayout android:orientation="vertical"
                 android:padding="14dp" android:layout_width="match_parent"
                 android:layout_height="wrap_content">
-                <TextView android:text="📊 卡片分析 (CardAnalyzer)"
+                <TextView android:text="進階標籤資訊（TagInfo）"
                     android:textSize="16sp" android:textStyle="bold"
                     android:textColor="@color/text_highlight"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="自動偵測卡片類型（MIFARE Classic 1K/4K、Ultralight、NTAG 不同型號、DESFire、FeliCa、NFC-V）。顯示製造商、容量、支援技術。"
+                <TextView android:text="顯示卡片 UID、ATQA、SAK、技術類型、記憶體容量、歷史位元組等標籤細節，支援 MIFARE Classic、Ultralight／NTAG、DESFire、FeliCa、NFC-V 等。"
                     android:textSize="14sp" android:textColor="@color/text_body"
                     android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- ======== 三、工具箱 (22 項工具) ======== -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            app:cardElevation="2dp" app:cardCornerRadius="10dp"
+            app:cardBackgroundColor="@color/card_bg">
+            <LinearLayout android:orientation="vertical"
+                android:padding="14dp" android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <TextView android:text="工具箱與說明"
+                    android:textSize="16sp" android:textStyle="bold"
+                    android:textColor="@color/text_highlight"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                <TextView android:text="「工具箱」進入 5 大類 28 項工具的收納畫面（見下一節）；「說明」開啟本頁。"
+                    android:textSize="14sp" android:textColor="@color/text_body"
+                    android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <TextView
-            android:text="三、工具箱工具"
+            android:text="三、工具箱（5 大類 28 項）"
             android:textSize="18sp"
             android:textStyle="bold"
             android:textColor="@color/text_highlight"
             android:layout_marginTop="8dp" android:layout_marginBottom="8dp"
-            android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-
-        <!-- 金鑰管理 -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            app:cardElevation="1dp" app:cardCornerRadius="8dp"
-            app:cardBackgroundColor="@color/card_bg">
-            <LinearLayout android:orientation="vertical"
-                android:padding="12dp" android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <TextView android:text="1. 金鑰檔案管理"
-                    android:textSize="14sp" android:textStyle="bold"
-                    android:textColor="@color/text_highlight"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="管理 MIFARE 金鑰檔案（.keys）。新增檔案、手動加入金鑰、從外部檔案匯入金鑰。金鑰儲存於 Downloads/HeliRFID/keys/。"
-                    android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Dump 比對 -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            app:cardElevation="1dp" app:cardCornerRadius="8dp"
-            app:cardBackgroundColor="@color/card_bg">
-            <LinearLayout android:orientation="vertical"
-                android:padding="12dp" android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <TextView android:text="2. Dump 比對工具"
-                    android:textSize="14sp" android:textStyle="bold"
-                    android:textColor="@color/text_highlight"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="載入兩個 dump 檔案進行逐 byte 差異比較。支援 BIN/MFD/EML 格式。顯示差異位置、原始值、新值。"
-                    android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- LogViewer -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            app:cardElevation="1dp" app:cardCornerRadius="8dp"
-            app:cardBackgroundColor="@color/card_bg">
-            <LinearLayout android:orientation="vertical"
-                android:padding="12dp" android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <TextView android:text="3. 應用程式日誌"
-                    android:textSize="14sp" android:textStyle="bold"
-                    android:textColor="@color/text_highlight"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="查看應用程式內部運作日誌（錯誤訊息、除錯資訊）。支援重新整理、清除、匯出為檔案。"
-                    android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- APDU Console -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            app:cardElevation="1dp" app:cardCornerRadius="8dp"
-            app:cardBackgroundColor="@color/card_bg">
-            <LinearLayout android:orientation="vertical"
-                android:padding="12dp" android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <TextView android:text="4. APDU 命令控制台"
-                    android:textSize="14sp" android:textStyle="bold"
-                    android:textColor="@color/text_highlight"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="對 ISO-DEP（DESFire）卡片發送原始 APDU 命令。支援 hex 輸入、NFC 連接、回應顯示。進階用戶可使用 GET DATA/SELECT FILE 等標準命令。"
-                    android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Magic Card -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            app:cardElevation="1dp" app:cardCornerRadius="8dp"
-            app:cardBackgroundColor="@color/card_bg">
-            <LinearLayout android:orientation="vertical"
-                android:padding="12dp" android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <TextView android:text="5. 魔術卡偵測與配置"
-                    android:textSize="14sp" android:textStyle="bold"
-                    android:textColor="@color/text_highlight"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="自動偵測魔術卡類型（Gen1/Gen2/Gen3/Gen4）。透過寫入 Block 0、發送 0x40 指令、0xCF 指令等方式判斷。支援 UID 寫入（Gen2 以上可改 UID）。"
-                    android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Dump Editor -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            app:cardElevation="1dp" app:cardCornerRadius="8dp"
-            app:cardBackgroundColor="@color/card_bg">
-            <LinearLayout android:orientation="vertical"
-                android:padding="12dp" android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <TextView android:text="6. Dump 編輯器"
-                    android:textSize="14sp" android:textStyle="bold"
-                    android:textColor="@color/text_highlight"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="以區塊列表編輯 dump 資料。點擊區塊可編輯 hex。從 DumpStore 載入或從檔案匯入（BIN/MFD/EML）。儲存為 BIN 格式。支援 16 bytes/block 顯示。"
-                    android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- UID Generator -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            app:cardElevation="1dp" app:cardCornerRadius="8dp"
-            app:cardBackgroundColor="@color/card_bg">
-            <LinearLayout android:orientation="vertical"
-                android:padding="12dp" android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <TextView android:text="7. UID 隨機產生器"
-                    android:textSize="14sp" android:textStyle="bold"
-                    android:textColor="@color/text_highlight"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="產生隨機 UID（4/7/10 bytes）。自動計算 BCC（MIFARE 4-byte UID）。一鍵複製到剪貼簿。用於測試或魔術卡配置。"
-                    android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Share -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            app:cardElevation="1dp" app:cardCornerRadius="8dp"
-            app:cardBackgroundColor="@color/card_bg">
-            <LinearLayout android:orientation="vertical"
-                android:padding="12dp" android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <TextView android:text="8. 分享功能"
-                    android:textSize="14sp" android:textStyle="bold"
-                    android:textColor="@color/text_highlight"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="分享目前 DumpStore 中的 dump 資料、金鑰檔案、或應用程式日誌。透過系統分享選單發送（Email/藍牙/雲端等）。使用 FileProvider 安全共享。"
-                    android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Data Converter -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            app:cardElevation="1dp" app:cardCornerRadius="8dp"
-            app:cardBackgroundColor="@color/card_bg">
-            <LinearLayout android:orientation="vertical"
-                android:padding="12dp" android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <TextView android:text="9. 資料轉換器"
-                    android:textSize="14sp" android:textStyle="bold"
-                    android:textColor="@color/text_highlight"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="三種模式切換：Hex→ASCII、ASCII→Hex、Binary→Hex。支援大段資料轉換。適合 RFID dump 資料分析。"
-                    android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Scan Log -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            app:cardElevation="1dp" app:cardCornerRadius="8dp"
-            app:cardBackgroundColor="@color/card_bg">
-            <LinearLayout android:orientation="vertical"
-                android:padding="12dp" android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <TextView android:text="10. UID 掃描日誌"
-                    android:textSize="14sp" android:textStyle="bold"
-                    android:textColor="@color/text_highlight"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="記錄每次掃描的 UID、卡片技術類型、時間戳記。支援清除記錄、匯出為 TXT 檔案。記錄上限 200 筆。"
-                    android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Value Block -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            app:cardElevation="1dp" app:cardCornerRadius="8dp"
-            app:cardBackgroundColor="@color/card_bg">
-            <LinearLayout android:orientation="vertical"
-                android:padding="12dp" android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <TextView android:text="11. 數值區塊增減"
-                    android:textSize="14sp" android:textStyle="bold"
-                    android:textColor="@color/text_highlight"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="對 MIFARE Classic 數值區塊進行 Increment/Decrement/Read/Write 操作。需金鑰驗證。支援 Value Block 格式（值+反向+位址）。"
-                    android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Advanced Key -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            app:cardElevation="1dp" app:cardCornerRadius="8dp"
-            app:cardBackgroundColor="@color/card_bg">
-            <LinearLayout android:orientation="vertical"
-                android:padding="12dp" android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <TextView android:text="12. 進階金鑰檔案"
-                    android:textSize="14sp" android:textStyle="bold"
-                    android:textColor="@color/text_highlight"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="建立標準（16 金鑰）/ 擴展（40 金鑰）/ 飯店格式金鑰檔案模板。一鍵生成對應 MIFARE 1K/4K 的完整金鑰集。支援匯出。"
-                    android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- NFC-V -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            app:cardElevation="1dp" app:cardCornerRadius="8dp"
-            app:cardBackgroundColor="@color/card_bg">
-            <LinearLayout android:orientation="vertical"
-                android:padding="12dp" android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <TextView android:text="13. ISO 15693 (NFC-V)"
-                    android:textSize="14sp" android:textStyle="bold"
-                    android:textColor="@color/text_highlight"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="讀取 ISO 15693（NFC-V）卡片。顯示系統資訊（AFI、DSFID、IC 參考）、讀取單一區塊、完整 64 區塊 Dump。"
-                    android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- HCE -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            app:cardElevation="1dp" app:cardCornerRadius="8dp"
-            app:cardBackgroundColor="@color/card_bg">
-            <LinearLayout android:orientation="vertical"
-                android:padding="12dp" android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <TextView android:text="14. HCE 標籤模擬"
-                    android:textSize="14sp" android:textStyle="bold"
-                    android:textColor="@color/text_highlight"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="將手機模擬為 NFC 標籤（Host Card Emulation）。可設定 UID 和資料（僅框架 UI，實際 HCE 服務需 Android 5.0+ 且需註冊 HCE Service）。"
-                    android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- DESFire -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            app:cardElevation="1dp" app:cardCornerRadius="8dp"
-            app:cardBackgroundColor="@color/card_bg">
-            <LinearLayout android:orientation="vertical"
-                android:padding="12dp" android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <TextView android:text="15. DESFire NDEF 讀取"
-                    android:textSize="14sp" android:textStyle="bold"
-                    android:textColor="@color/text_highlight"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="讀取 DESFire 卡片資訊：GetVersion（硬體/軟體版本）、GetApplications（應用程式 ID）、UID 顯示、NDEF 訊息讀取（ISO-DEP 通訊）。"
-                    android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- FeliCa -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            app:cardElevation="1dp" app:cardCornerRadius="8dp"
-            app:cardBackgroundColor="@color/card_bg">
-            <LinearLayout android:orientation="vertical"
-                android:padding="12dp" android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <TextView android:text="16. FeliCa 讀取"
-                    android:textSize="14sp" android:textStyle="bold"
-                    android:textColor="@color/text_highlight"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="讀取 FeliCa (NfcF) 卡片 IDm/PMm。執行 Polling、Read Without Encryption 命令。顯示卡片製造商代碼和 IC 代碼。"
-                    android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Sector Select -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            app:cardElevation="1dp" app:cardCornerRadius="8dp"
-            app:cardBackgroundColor="@color/card_bg">
-            <LinearLayout android:orientation="vertical"
-                android:padding="12dp" android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <TextView android:text="17. 分區選取寫入"
-                    android:textSize="14sp" android:textStyle="bold"
-                    android:textColor="@color/text_highlight"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="以 Sector 為單位勾選要讀取或寫入的區塊。使用 DumpStore 資料寫入。支援全選/取消全選。支援 MIFARE Classic 1K/4K。需金鑰驗證。"
-                    android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Verify -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            app:cardElevation="1dp" app:cardCornerRadius="8dp"
-            app:cardBackgroundColor="@color/card_bg">
-            <LinearLayout android:orientation="vertical"
-                android:padding="12dp" android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <TextView android:text="18. BCC/SAK/ATQA 驗證"
-                    android:textSize="14sp" android:textStyle="bold"
-                    android:textColor="@color/text_highlight"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="手動輸入 hex 驗證 UID 的 BCC 正確性。掃描 NFC 卡自動顯示 ATQA/SAK 位元解碼。解讀卡片類型、UID 大小、協定資訊。"
-                    android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- ACR122U -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            app:cardElevation="1dp" app:cardCornerRadius="8dp"
-            app:cardBackgroundColor="@color/card_bg">
-            <LinearLayout android:orientation="vertical"
-                android:padding="12dp" android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <TextView android:text="19. ACR122U 外接讀卡器"
-                    android:textSize="14sp" android:textStyle="bold"
-                    android:textColor="@color/text_highlight"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="透過 USB OTG 連接 ACR122U 讀卡器。功能：取得韌體版本、讀取 UID、載入金鑰、驗證、讀寫區塊、完整 16 Sector Dump、格式化標籤。需 USB Host 支援。"
-                    android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Trace Viewer -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            app:cardElevation="1dp" app:cardCornerRadius="8dp"
-            app:cardBackgroundColor="@color/card_bg">
-            <LinearLayout android:orientation="vertical"
-                android:padding="12dp" android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <TextView android:text="20. Proxmark3 Trace 檢視器"
-                    android:textSize="14sp" android:textStyle="bold"
-                    android:textColor="@color/text_highlight"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="載入 Proxmark3 trace 記錄檔（.txt）。顏色區分：Rdr=藍色、Tag=綠色、CRC 錯誤=紅色、註解=灰色。適合分析卡片與讀卡器間的通訊流程。"
-                    android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Key Recovery -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            app:cardElevation="1dp" app:cardCornerRadius="8dp"
-            app:cardBackgroundColor="@color/card_bg">
-            <LinearLayout android:orientation="vertical"
-                android:padding="12dp" android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <TextView android:text="21. 金鑰恢復工具"
-                    android:textSize="14sp" android:textStyle="bold"
-                    android:textColor="@color/text_highlight"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="掃描卡片後自動嘗試內建字典（30 組常用金鑰）+ 金鑰檔案中的所有金鑰。驗證成功後讀取 Sector Trailer 抽取出 Key A 和 Key B。支援 ?? 暴力破解模式（最多 2 個未知 byte）。結果可儲存為 .keys 檔案。"
-                    android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- 工具箱內建工具 -->
-        <TextView
-            android:text="工具箱內建工具"
-            android:textSize="16sp" android:textStyle="bold"
-            android:textColor="@color/text_highlight"
-            android:layout_marginTop="8dp" android:layout_marginBottom="8dp"
-            android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"/>
 
         <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            app:cardElevation="1dp" app:cardCornerRadius="8dp"
-            app:cardBackgroundColor="@color/card_bg">
-            <LinearLayout android:orientation="vertical"
-                android:padding="12dp" android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <TextView android:text="Access Conditions 解碼"
-                    android:textSize="14sp" android:textStyle="bold"
-                    android:textColor="@color/text_highlight"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="輸入 Sector Trailer 的 6 bytes（12 hex 字元）或完整 16 bytes。解碼出 C1/C2/C3 權限位元，顯示 Key A、Access Bits、Key B 各區塊的讀/寫/加值/減值權限。"
-                    android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            app:cardElevation="1dp" app:cardCornerRadius="8dp"
-            app:cardBackgroundColor="@color/card_bg">
-            <LinearLayout android:orientation="vertical"
-                android:padding="12dp" android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <TextView android:text="Value Block 解碼/編碼"
-                    android:textSize="14sp" android:textStyle="bold"
-                    android:textColor="@color/text_highlight"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="解碼 16 bytes MIFARE 數值區塊為整數值。或輸入整數值與位址編碼為 Value Block 格式（值 + 反向值 + 位址 + 反向位址）。"
-                    android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            app:cardElevation="1dp" app:cardCornerRadius="8dp"
-            app:cardBackgroundColor="@color/card_bg">
-            <LinearLayout android:orientation="vertical"
-                android:padding="12dp" android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <TextView android:text="BCC 計算器"
-                    android:textSize="14sp" android:textStyle="bold"
-                    android:textColor="@color/text_highlight"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="輸入 4 bytes UID hex（可含 : 或空格），自動計算第 5 個 byte 的 BCC（XOR of 4 bytes）。用於驗證或魔術卡 UID 配置。"
-                    android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            app:cardElevation="1dp" app:cardCornerRadius="8dp"
-            app:cardBackgroundColor="@color/card_bg">
-            <LinearLayout android:orientation="vertical"
-                android:padding="12dp" android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <TextView android:text="Hex + ASCII 顯示"
-                    android:textSize="14sp" android:textStyle="bold"
-                    android:textColor="@color/text_highlight"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="輸入 hex bytes，同時顯示 Hex 及 ASCII 對照。適合分析 dump 資料中的文字內容。不可列印字元以點號代替。"
-                    android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- ======== 四、檔案管理 ======== -->
-        <TextView
-            android:text="四、檔案管理"
-            android:textSize="18sp" android:textStyle="bold"
-            android:textColor="@color/text_highlight"
-            android:layout_marginTop="8dp" android:layout_marginBottom="8dp"
-            android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginBottom="10dp"
             app:cardElevation="2dp" app:cardCornerRadius="10dp"
             app:cardBackgroundColor="@color/card_bg">
             <LinearLayout android:orientation="vertical"
                 android:padding="14dp" android:layout_width="match_parent"
                 android:layout_height="wrap_content">
-                <TextView android:text="Dump 檔案"
+                <TextView android:text="上方 4 張快速工具卡（不用進分類）"
                     android:textSize="16sp" android:textStyle="bold"
                     android:textColor="@color/text_highlight"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="匯出目錄: Android/data/com.helirfid/files/Dumps/（.bin/.mfd）\n格式: BIN（原始二進位，16 bytes/block）、EML（Hex 文字格式，相容 libnfc）、MFD（原始二進位，相容 mfcuk/mfoc）\n匯入: 支援檔案選擇器開啟 .bin/.mfd/.eml 檔案。"
-                    android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
+                <TextView android:text="Access Conditions 解碼：輸入 6 hex（3 bytes）解出各區塊權限；Value Block 解編碼：輸入 32 hex 解出 value／addr 並檢查補數；BCC 計算器：輸入 UID 計算 BCC；Hex+ASCII：輸入 hex 即時顯示 ASCII 對照。"
+                    android:textSize="14sp" android:textColor="@color/text_body"
+                    android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
         <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginBottom="10dp"
             app:cardElevation="2dp" app:cardCornerRadius="10dp"
             app:cardBackgroundColor="@color/card_bg">
             <LinearLayout android:orientation="vertical"
                 android:padding="14dp" android:layout_width="match_parent"
                 android:layout_height="wrap_content">
-                <TextView android:text="金鑰檔案"
+                <TextView android:text="貼卡快速選單（5 項）"
                     android:textSize="16sp" android:textStyle="bold"
                     android:textColor="@color/text_highlight"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="儲存目錄: Downloads/HeliRFID/keys/（.keys）\n格式: 每行一個 6 bytes 金鑰（12 hex 字元），# 開頭為註解。可由金鑰管理或金鑰恢復工具建立。支援 UID 前綴自動查找。"
-                    android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
+                <TextView android:text="在工具箱頁貼上 NFC 卡片會跳出快速選單：標籤資訊、記憶體 Dump、卡片指紋辨識、NFC 流量監聽、金鑰檔案管理。"
+                    android:textSize="14sp" android:textColor="@color/text_body"
+                    android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- ======== 五、ACR122U 設定 ======== -->
-        <TextView
-            android:text="五、ACR122U 外接讀卡器設定"
-            android:textSize="18sp" android:textStyle="bold"
-            android:textColor="@color/text_highlight"
-            android:layout_marginTop="8dp" android:layout_marginBottom="8dp"
-            android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-
         <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginBottom="10dp"
             app:cardElevation="2dp" app:cardCornerRadius="10dp"
             app:cardBackgroundColor="@color/card_bg">
             <LinearLayout android:orientation="vertical"
                 android:padding="14dp" android:layout_width="match_parent"
                 android:layout_height="wrap_content">
-                <TextView android:text="連接方式"
+                <TextView android:text="說明：v4.4.0 起部分舊工具不再從工具箱進入"
                     android:textSize="16sp" android:textStyle="bold"
                     android:textColor="@color/text_highlight"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="1. 使用 USB OTG 線連接 ACR122U 讀卡器\n2. 第一次連接時系統要求授權 USB 裝置權限\n3. 點擊「連接」按鈕\n4. 成功後可讀取 UID、載入金鑰、讀寫區塊\n\n支援命令:\n- 取得韌體版本\n- 讀取 UID\n- 載入金鑰到讀卡器\n- 驗證 Sector (Key A)\n- 讀取/寫入區塊\n- 完整 16 Sector Dump\n- 格式化標籤"
-                    android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
+                <TextView android:text="自 v4.4.0 起工具箱改為分類收納，舊分類「NDEF 與 QR 工具、標籤讀寫、金融卡與識別（EMV 信用卡讀取）、任務自動化（280 種動作）、NFC 生活工具」共 50 個入口已移除；另有 NFC 保險庫、應用程式封鎖器、PC Companion、記憶體地圖、背景 NFC 監控、存取條件解碼器等不列入。對應 Activity 與 manifest 仍保留，只是沒有工具箱入口。"
+                    android:textSize="14sp" android:textColor="@color/text_body"
+                    android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- ======== 六、注意事項 ======== -->
-        <TextView
-            android:text="六、注意事項與法律免責"
-            android:textSize="18sp" android:textStyle="bold"
-            android:textColor="@color/text_highlight"
-            android:layout_marginTop="8dp" android:layout_marginBottom="8dp"
-            android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            app:cardElevation="2dp" app:cardCornerRadius="10dp"
+            app:cardBackgroundColor="@color/card_bg">
+            <LinearLayout android:orientation="vertical"
+                android:padding="14dp" android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <TextView android:text="1. 讀取／辨識（6 項）"
+                    android:textSize="16sp" android:textStyle="bold"
+                    android:textColor="@color/text_highlight"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                <TextView android:text="卡片指紋辨識：比對是否為特定交通卡（Oyster／Navigo／雅典等）並顯示指紋細節。
+訊號強度偵測：開始／停止測量 NFC 訊號強度，協助對準天線位置。
+NFC 輪詢模式：週期性輪詢 NFC 卡並記錄，可停止與清除日誌。
+Reader Mode 快速掃描：以 Reader Mode 快速掃描卡片，可清除記錄。
+UID 掃描日誌：記錄掃到的 UID，可清除與匯出日誌。
+標籤歷史記錄：掃描 NFC 標籤自動記錄，可清除與匯出。"
+                    android:textSize="14sp" android:textColor="@color/text_body"
+                    android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
         <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            app:cardElevation="2dp" app:cardCornerRadius="10dp"
+            app:cardBackgroundColor="@color/card_bg">
+            <LinearLayout android:orientation="vertical"
+                android:padding="14dp" android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <TextView android:text="2. Dump／分析（5 項）"
+                    android:textSize="16sp" android:textStyle="bold"
+                    android:textColor="@color/text_highlight"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                <TextView android:text="Dump 編輯器：以 block 為單位顯示 hex＋ASCII 與 value／trailer 解碼，可編輯、從金鑰庫載入／存回、匯入匯出與寫回卡片。
+Dump ASCII 檢視器：載入 dump 檔顯示 HEX＋ASCII 對照。
+Dump 色彩高亮檢視：載入 dump 檔依區塊類型色彩高亮顯示。
+Dump 匯出 (.nfc/.txt/.bin/.hex)：掃描卡片並勾選區塊，以多種格式匯出。
+Dump 比對工具：載入 Dump A／Dump B，顯示 byte 差異位置與新舊值。"
+                    android:textSize="14sp" android:textColor="@color/text_body"
+                    android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            app:cardElevation="2dp" app:cardCornerRadius="10dp"
+            app:cardBackgroundColor="@color/card_bg">
+            <LinearLayout android:orientation="vertical"
+                android:padding="14dp" android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <TextView android:text="3. 金鑰／認證（9 項）"
+                    android:textSize="16sp" android:textStyle="bold"
+                    android:textColor="@color/text_highlight"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                <TextView android:text="金鑰檔案管理：字典測試（常見＋內建＋auto_keys＋自訂）、金鑰庫列表／匯出庫／匯入庫、寫回卡片（金鑰庫 dump）。
+進階金鑰檔案：以 Std／Extended／Hotel 模板建立 .keys，從 .mfd／.keys 載入並匯出 .keys。
+金鑰恢復工具：Nested／Darkside 攻擊與 hardnested 離線樣本解 key，成功寫入金鑰庫，含進度與取消。
+驗證地圖：以金鑰字典測試所有扇區，逐扇區顯示 Key A／Key B 命中情況（進度條＋取消）。
+魔術卡偵測與配置：偵測 Gen1/Gen2/Gen3/Gen4 魔術卡，可寫入新 UID。
+NTAG 密碼保護與鎖定：對 NTAG 213/215/216 設定密碼（PWD／PACK／AUTH0）、檢查保護狀態與永久鎖定。
+NTAG 簽章驗證：讀取 NTAG 卡片原廠簽章並分析。
+NTAG 原廠檢查：讀取原廠簽章與標籤狀態，顯示檢查結果。
+標籤安全檢查：偵測標籤是否遭篡改。"
+                    android:textSize="14sp" android:textColor="@color/text_body"
+                    android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            app:cardElevation="2dp" app:cardCornerRadius="10dp"
+            app:cardBackgroundColor="@color/card_bg">
+            <LinearLayout android:orientation="vertical"
+                android:padding="14dp" android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <TextView android:text="4. 模擬／HCE（3 項）"
+                    android:textSize="16sp" android:textStyle="bold"
+                    android:textColor="@color/text_highlight"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                <TextView android:text="HCE 標籤模擬：將手機模擬為 NDEF Type 4 標籤；多筆記錄、外部 0xD6 寫入回寫清單、最多 10 筆模擬設定檔，並可設定自訂 AID／APDU 腳本。
+NDEF HCE 模擬：多筆 NDEF 記錄（文字／網址／電話／簡訊）的新增、刪除、排序與啟用模擬。
+NFC Relay 中繼工具：以伺服器／Reader／Tag 模式透過網路中繼 NFC 資料。"
+                    android:textSize="14sp" android:textColor="@color/text_body"
+                    android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            app:cardElevation="2dp" app:cardCornerRadius="10dp"
+            app:cardBackgroundColor="@color/card_bg">
+            <LinearLayout android:orientation="vertical"
+                android:padding="14dp" android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <TextView android:text="5. 除錯／進階（5 項）"
+                    android:textSize="16sp" android:textStyle="bold"
+                    android:textColor="@color/text_highlight"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                <TextView android:text="NFC 流量監聽：開始／停止監聽 NFC 流量，匯出 TXT／PCAPNG 或清除。
+APDU 命令控制台：對 ISO-DEP 卡片發送自訂 APDU 指令並保留指令歷史。
+Proxmark3 Trace 檢視器：載入 Proxmark3 trace（.txt）檔檢視。
+應用程式日誌：檢視應用程式內部日誌，可清除／篩選／匯出。
+ACR122U 外接讀卡器：透過 USB 連接 ACR122U，讀取 UID／Sector／完整轉儲。"
+                    android:textSize="14sp" android:textColor="@color/text_body"
+                    android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <TextView
+            android:text="四、金鑰模組"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:textColor="@color/text_highlight"
+            android:layout_marginTop="8dp" android:layout_marginBottom="8dp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"/>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            app:cardElevation="2dp" app:cardCornerRadius="10dp"
+            app:cardBackgroundColor="@color/card_bg">
+            <LinearLayout android:orientation="vertical"
+                android:padding="14dp" android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <TextView android:text="字典測試（金鑰檔案管理）"
+                    android:textSize="16sp" android:textStyle="bold"
+                    android:textColor="@color/text_highlight"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                <TextView android:text="金鑰來源：605 把常見金鑰（keys_known）＋83 把內建＋M1T auto_keys＋自訂 MCT .keys／M1T .mfd。
+・ 加速：每扇區先試上一扇區成功的 keyA／keyB → 已找到金鑰快取 → 字典；勾「快速模式」只試常見前 20 把＋上一扇區成功的 key
+・ 進度顯示「sector x/y · 本扇區 N 把 · 累計 M 把 · 找到 K」
+・ 「取消字典測試」鈕：等待貼卡或測試中皆可取消，取消後保留已找到金鑰
+・ 結果依扇區排序並標「keyA 命中／keyB 命中」，找到的金鑰自動存入金鑰庫"
+                    android:textSize="14sp" android:textColor="@color/text_body"
+                    android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            app:cardElevation="2dp" app:cardCornerRadius="10dp"
+            app:cardBackgroundColor="@color/card_bg">
+            <LinearLayout android:orientation="vertical"
+                android:padding="14dp" android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <TextView android:text="金鑰庫"
+                    android:textSize="16sp" android:textStyle="bold"
+                    android:textColor="@color/text_highlight"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                <TextView android:text="每個 UID 一個 profile（UID、卡型、扇區數、keyA／keyB、dump、建立／更新時間）。「金鑰庫」列表可點選載入、長按刪除；「匯出庫」／「匯入庫」以 zip 備份整個金鑰庫（同名覆蓋、壞檔略過）。掃到同 UID 卡時會自動帶入金鑰庫金鑰。"
+                    android:textSize="14sp" android:textColor="@color/text_body"
+                    android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            app:cardElevation="2dp" app:cardCornerRadius="10dp"
+            app:cardBackgroundColor="@color/card_bg">
+            <LinearLayout android:orientation="vertical"
+                android:padding="14dp" android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <TextView android:text="金鑰恢復（KeyRecoveryActivity）"
+                    android:textSize="16sp" android:textStyle="bold"
+                    android:textColor="@color/text_highlight"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                <TextView android:text="支援 Nested 攻擊、Darkside 攻擊與 hardnested 離線樣本（選檔 → 解 key）；含進度條＋取消鈕，找到的 key 自動寫入金鑰庫並可儲存恢復的金鑰檔。"
+                    android:textSize="14sp" android:textColor="@color/text_body"
+                    android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            app:cardElevation="2dp" app:cardCornerRadius="10dp"
+            app:cardBackgroundColor="@color/card_bg">
+            <LinearLayout android:orientation="vertical"
+                android:padding="14dp" android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <TextView android:text="驗證地圖（AuthMapActivity）"
+                    android:textSize="16sp" android:textStyle="bold"
+                    android:textColor="@color/text_highlight"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                <TextView android:text="以內建＋常見金鑰字典測試所有扇區，逐扇區顯示 S00 ✓ A=… B=… 或 ✗；有進度條與取消鈕。"
+                    android:textSize="14sp" android:textColor="@color/text_body"
+                    android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            app:cardElevation="2dp" app:cardCornerRadius="10dp"
+            app:cardBackgroundColor="@color/card_bg">
+            <LinearLayout android:orientation="vertical"
+                android:padding="14dp" android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <TextView android:text="進階金鑰檔案（AdvancedKeyManagerActivity）"
+                    android:textSize="16sp" android:textStyle="bold"
+                    android:textColor="@color/text_highlight"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                <TextView android:text="以 Std／Extended／Hotel 模板建立 .keys；從檔案載入 .mfd／.keys 並顯示金鑰數，也可匯出 .keys。"
+                    android:textSize="14sp" android:textColor="@color/text_body"
+                    android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <TextView
+            android:text="五、寫回卡片"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:textColor="@color/text_highlight"
+            android:layout_marginTop="8dp" android:layout_marginBottom="8dp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"/>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            app:cardElevation="2dp" app:cardCornerRadius="10dp"
+            app:cardBackgroundColor="@color/card_bg">
+            <LinearLayout android:orientation="vertical"
+                android:padding="14dp" android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <TextView android:text="入口與流程"
+                    android:textSize="16sp" android:textStyle="bold"
+                    android:textColor="@color/text_highlight"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                <TextView android:text="入口：金鑰檔案管理的「寫回卡片（金鑰庫 dump）」、Dump 編輯器的「寫回卡片」（使用目前編輯中的 dump，支援 1K 64 blocks／4K 256 blocks）。
+1. 差異預覽：先讀目前卡內容比對要寫的 block，列出會變動的 block（最多 20 筆舊→新 hex）
+2. 確認：按確認後才開始；若勾「含 sector trailer」需再輸入卡片 UID 或 WRITE TRAILER 二次確認（預設不寫 sector trailer）
+3. 寫前備份：可讀扇區存到金鑰庫備份槽
+4. 寫入：逐 block 寫入，顯示進度並可取消
+5. 讀回驗證：全部寫完逐 block 讀回比對
+6. 失敗還原：驗證不一致或寫入失敗時，詢問是否用備份還原"
+                    android:textSize="14sp" android:textColor="@color/text_body"
+                    android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <TextView
+            android:text="六、Dump 編輯器"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:textColor="@color/text_highlight"
+            android:layout_marginTop="8dp" android:layout_marginBottom="8dp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"/>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            app:cardElevation="2dp" app:cardCornerRadius="10dp"
+            app:cardBackgroundColor="@color/card_bg">
+            <LinearLayout android:orientation="vertical"
+                android:padding="14dp" android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <TextView android:text="檢視、編輯與金鑰庫"
+                    android:textSize="16sp" android:textStyle="bold"
+                    android:textColor="@color/text_highlight"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                <TextView android:text="・ 每個 block 顯示 hex＋ASCII，下方解碼：value block（value／addr／補數）、sector trailer（Key A／Access bits 補數／GPB／Key B）與各 block 的 C1C2C3 權限文字
+・ 點 block 可編輯，需輸入 32 個 hex 字元（16 bytes）並同步 DumpStore
+・ 「從金鑰庫載入」：列出 dump ≥ 16 bytes 的 profile（UID · 卡型 · 扇區數 · 金鑰數 · dump bytes · 更新時間），點選即載入編輯區
+・ 「存回金鑰庫」：把目前編輯中的 dump 存回剛才載入的同 UID profile（更新 updatedAt）；外部匯入或清除後會解除綁定，避免誤存回別張卡
+・ 可匯入 dump、匯出、清除；「寫回卡片」使用目前編輯中的 dump 與貼卡 UID 的 profile 金鑰（1K／4K）"
+                    android:textSize="14sp" android:textColor="@color/text_body"
+                    android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <TextView
+            android:text="七、HCE 標籤模擬"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:textColor="@color/text_highlight"
+            android:layout_marginTop="8dp" android:layout_marginBottom="8dp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"/>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            app:cardElevation="2dp" app:cardCornerRadius="10dp"
+            app:cardBackgroundColor="@color/card_bg">
+            <LinearLayout android:orientation="vertical"
+                android:padding="14dp" android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <TextView android:text="NDEF 多筆記錄與外部寫入"
+                    android:textSize="16sp" android:textStyle="bold"
+                    android:textColor="@color/text_highlight"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                <TextView android:text="HceActivity／NDEF HCE 模擬可將手機模擬為 NDEF Type 4 標籤：新增多筆文字／網址／電話／簡訊記錄，可上下調整順序或刪除；按「啟動模擬」後讓其他讀取器靠近手機背面讀取。外部讀取器以 0xD6 UPDATE BINARY 寫入時，回到模擬頁會顯示「已被外部寫入（時間）」並更新記錄清單。"
+                    android:textSize="14sp" android:textColor="@color/text_body"
+                    android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            app:cardElevation="2dp" app:cardCornerRadius="10dp"
+            app:cardBackgroundColor="@color/card_bg">
+            <LinearLayout android:orientation="vertical"
+                android:padding="14dp" android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <TextView android:text="自訂 AID／APDU 腳本"
+                    android:textSize="16sp" android:textStyle="bold"
+                    android:textColor="@color/text_highlight"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                <TextView android:text="在 HceActivity 下方「自訂 AID / APDU 腳本」：每行格式為「指令前綴 hex=回應 hex」，# 開頭為註解；最長前綴優先，未命中回 6D00。預設 AID 為 A0000002471001（NDEF 使用 D2760000850101）；輸入其他 AID 會嘗試註冊，失敗時提示只能使用預設 AID。"
+                    android:textSize="14sp" android:textColor="@color/text_body"
+                    android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <TextView
+            android:text="八、已知限制"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:textColor="@color/text_highlight"
+            android:layout_marginTop="8dp" android:layout_marginBottom="8dp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"/>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            app:cardElevation="2dp" app:cardCornerRadius="10dp"
+            app:cardBackgroundColor="@color/card_bg">
+            <LinearLayout android:orientation="vertical"
+                android:padding="14dp" android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <TextView android:text="Android NFC 與模擬限制"
+                    android:textSize="16sp" android:textStyle="bold"
+                    android:textColor="@color/text_highlight"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                <TextView android:text="・ Android 標準 NFC 堆疊無法控制 parity／CRC，也無法送 chosen Nr 或讀 4-bit NACK，因此 darkside 主要供離線樣本分析，nested 成功率受限（parity 約 1/16）
+・ HCE 無法模擬 MIFARE Classic UID，只能模擬 NDEF Type 4／自訂 APDU
+・ EV1 卡（PRNG 修正）不適用 nested／darkside 攻擊
+・ DESFire、FeliCa 等進階功能需卡片支援對應技術
+・ MIFARE Classic 寫入需目標卡 Access Conditions 允許寫入
+・ ACR122U 使用 USB CCID 協定，部分舊裝置可能需要額外供電"
+                    android:textSize="14sp" android:textColor="@color/text_body"
+                    android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <TextView
+            android:text="九、注意事項與法律免責"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:textColor="@color/text_highlight"
+            android:layout_marginTop="8dp" android:layout_marginBottom="8dp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"/>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginBottom="10dp"
             app:cardElevation="2dp" app:cardCornerRadius="10dp"
             app:cardBackgroundColor="#1AFF4444">
@@ -815,34 +737,39 @@
                     android:textSize="16sp" android:textStyle="bold"
                     android:textColor="#FFFF4444"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="本軟體僅供合法安全研究、教育學習、以及您擁有的卡片測試使用。未經授權讀取、複製、或破解他人卡片可能違反當地法律。使用者須自行承擔所有法律責任。"
+                <TextView android:text="本軟體僅供合法安全研究、教育學習、以及您擁有的卡片測試使用。未經授權讀取、複製、破解或寫入他人卡片可能違反當地法律。使用前請確認您有權操作該卡片，使用者須自行承擔所有法律責任。"
                     android:textSize="12sp" android:textColor="#FFFF8888"
-                    android:layout_marginTop="6dp" android:lineSpacingExtra="3dp"
+                    android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
         <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginBottom="10dp"
             app:cardElevation="2dp" app:cardCornerRadius="10dp"
             app:cardBackgroundColor="@color/card_bg">
             <LinearLayout android:orientation="vertical"
                 android:padding="14dp" android:layout_width="match_parent"
                 android:layout_height="wrap_content">
-                <TextView android:text="技術備註"
+                <TextView android:text="操作注意事項"
                     android:textSize="16sp" android:textStyle="bold"
                     android:textColor="@color/text_highlight"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="• 金鑰恢復依賴於已知金鑰字典和可驗證的 Sector Trailer\n• 巢狀攻擊（mfcuk/mfoc 風格）因 Android NFC 硬體限制無法實作\n• ACR122U 使用 USB CCID 原生協定，部分舊裝置可能需要額外供電\n• MIFARE Classic 寫入需目標卡 Sector Trailer 已解鎖（Access Conditions 允許寫入）\n• HCE 功能需 Android 5.0+ 且須註冊 HostApduService（系統層級）\n• 部分功能（DESFire、FeliCa）需卡片支援對應技術"
+                <TextView android:text="・ 寫入卡片前請先備份，並確認卡片可復原；預設不寫 sector trailer
+・ 部分卡片寫入（UID、Block 0、NTAG 鎖定）為不可逆操作，請小心使用
+・ 金鑰庫資料僅儲存在手機本機，請自行保管備份
+・ 若貼卡沒有反應，請確認 NFC 已開啟、卡片靠近天線位置，且未被其他 NFC App 佔用"
                     android:textSize="12sp" android:textColor="@color/text_body"
-                    android:layout_marginTop="4dp" android:lineSpacingExtra="3dp"
+                    android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
         <TextView
-            android:text="HeliRFID v4.1.0 | 禾秝軟體開發團隊"
+            android:id="@+id/txtHelpFooter"
+            android:text="HeliRFID | 禾秝軟體開發團隊"
             android:textSize="12sp"
             android:textColor="@color/text_secondary"
             android:gravity="center"

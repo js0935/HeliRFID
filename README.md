@@ -4,7 +4,7 @@
 
 **禾秝軟體開發團隊**
 
-一款全功能 Android NFC 工具箱應用程式，整合門禁卡讀取、金鑰恢復（nested / darkside / hardnested）、HCE 模擬、標籤分析等工具
+一款 Android NFC／RFID 工具箱應用程式：門禁卡讀取與格式轉換、MIFARE Classic 金鑰字典測試／金鑰庫、金鑰恢復（nested / darkside / hardnested）、寫回卡片安全流程、Dump 編輯器、HCE 標籤模擬（多筆 NDEF／自訂 AID・APDU）
 
 [![Version](https://img.shields.io/badge/version-v4.10.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
@@ -16,21 +16,19 @@
 
 ## 什麼是 HeliRFID？
 
-HeliRFID 是一款專為 Android 設計的全功能 NFC 工具箱，提供從基本門禁卡讀取到進階標籤分析、任務自動化等全方位 NFC 功能。
+HeliRFID 是一款為 Android 設計的 NFC／RFID 工具箱，主打 **門禁卡讀取與格式轉換、MIFARE Classic 金鑰模組與金鑰庫、安全寫回卡片流程、Dump 編輯器與 HCE 標籤模擬**；所有資料只儲存在手機本機。
 
 ### 核心功能一覽
 
-- **門禁卡讀取**：UID → 10碼/8碼/Wiegand26/34 多格式轉換
-- **金鑰恢復（v4.5.0）**：nested（已知金鑰推其他扇區）、darkside、hardnested 離線樣本（`HardnestedCore`）；字典測試／驗證地圖（常見金鑰 605 把＋內建 83 把＋M1T auto_keys＋自訂 `.keys`/`.mfd`）
-- **EMV 信用卡讀取**：PAN/AID/到期日/持卡人 (Visa/Mastercard/Amex/JCB/UnionPay)
-- **HCE NDEF 模擬**：將手機模擬為 NDEF Type 4 Tag（**多筆**文字/網址/電話/簡訊、外部 0xD6 寫入回寫清單）；自訂 AID／APDU 腳本（預設 `A0000002471001`）
-- **任務自動化**：280 種動作，NFC 觸發 WiFi/藍牙/音量/App/TTS/Webhook 等
-- **標籤分析**：Memory Dump / 存取條件解碼 / 原廠簽章檢查 / 金鑰測試
-- **ICODE SLIX**：ISO 15693 AFI 讀寫/DSFID/鎖定
-- **NTAG 進階**：密碼/簽章/計數器/格式化
-- **背景監控**：持續 NFC 監控 + CSV 日誌 + 桌面小工具
-- **NFC 生活工具**：鬧鐘/打卡工時/保險庫/手電筒/媒體控制/TTS（v4.4.0 起不從工具箱進入）
-- **工具箱**：**5 大類 28 項專業工具**（分類收納，貼卡快速選單 5 項）
+- **門禁卡讀取**：UID、8 碼／10 碼十進位、Wiegand 26/34（另顯示 32/37/40）、複製風險分析、金鑰測試（單扇區／跨磁區）、歷史記錄與匯出 CSV
+- **工具箱 5 大類 28 項**：讀取／辨識 6、Dump／分析 5、金鑰／認證 9、模擬／HCE 3、除錯／進階 5；上方 4 張快速工具卡（Access Conditions／Value Block／BCC／Hex+ASCII）＋貼卡快速選單 5 項（詳見「工具箱功能分類」）
+- **金鑰模組**：字典測試（605 常見金鑰＋83 內建＋M1T auto_keys＋自訂 `.keys`/`.mfd`；加速、快速模式前 20 把、取消鈕、自動存金鑰庫）、金鑰庫（列表／載入／刪除／整庫 zip 匯出匯入）、金鑰恢復（nested／darkside／hardnested 樣本）、驗證地圖、進階金鑰檔案（Std／Extended／Hotel 模板）
+- **寫回卡片的安全流程**：差異預覽 → 確認（含 trailer 需二次確認 UID／`WRITE TRAILER`）→ 寫前備份 → 寫入＋讀回驗證 → 失敗還原；由金鑰檔案管理與 Dump 編輯器共用
+- **Dump 編輯器**：block hex＋ASCII、value block／sector trailer 解碼與權限文字、編輯 32 hex、**從金鑰庫載入**／**存回金鑰庫**、匯入匯出與寫回卡片（1K／4K）
+- **Memory Dump／NFC 寫入金鑰庫整合**：同 UID profile 金鑰優先（keyA 再 keyB）、Memory Dump 背景讀取並在完成後更新金鑰庫 dump；NFC 寫入 block 成功後更新同 UID profile dump
+- **HCE 標籤模擬**：將手機模擬為 NDEF Type 4 Tag（**多筆**文字／網址／電話／簡訊、外部 0xD6 寫入回寫清單）；自訂 AID／APDU 腳本（預設 `A0000002471001`，未命中回 `6D00`）
+- **標籤資訊與安全**：進階標籤資訊（TagInfo）、NTAG 密碼／簽章／原廠檢查、魔術卡偵測、標籤安全檢查
+- **App 內使用說明**：主頁「說明」依目前版本顯示完整功能、工具箱 28 項與已知限制
 
 ---
 
@@ -64,7 +62,7 @@ HeliRFID 是一款專為 Android 設計的全功能 NFC 工具箱，提供從基
 1. **開啟 NFC**：前往設定 → NFC → 開啟
 2. **掃描卡片**：將 NFC 卡片靠近手機背面 (1-3 公分)
 3. **查看結果**：UID、10碼、8碼、Wiegand 等多格式顯示
-4. **探索工具箱**：從主畫面點擊「工具箱」進入 30+ 功能
+4. **探索工具箱**：從主畫面點擊「工具箱」進入 5 大類 28 項工具（上方另有 4 張快速工具卡）
 
 ---
 
@@ -168,12 +166,19 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 
 **v4.4.0 起不從工具箱進入（Activity 與 manifest 都保留，可從程式或其他入口開啟）**
 
-- 舊分類整批移除（50 個入口）：NDEF 與 QR 工具、標籤讀寫、金融卡與識別、任務自動化、NFC 生活工具
+- 舊分類整批移除（50 個入口）：NDEF 與 QR 工具、標籤讀寫、金融卡與識別（含 EMV 信用卡讀取）、任務自動化（280 種動作）、NFC 生活工具（鬧鐘／打卡工時／保險庫／手電筒／媒體控制／TTS 等）
 - 再隱藏（6 個）：NFC 保險庫、應用程式封鎖器、PC Companion、記憶體地圖、背景 NFC 監控、存取條件解碼器（與快速工具卡重複）
 
 ---
 
 ## 版本資訊
+
+### master（v4.10.0 之後，尚未發佈）
+
+- **方向 N（Memory Dump／NFC 寫入接金鑰庫）**：`KeyCandidates`（候選金鑰順序：profile 同扇區 keyA／keyB → 其他 profile 金鑰 → 上一扇區成功 key → 605 常見＋內建＋auto_keys，大寫去重）、`DumpSync`（全扇區讀到寫完整 dump；部分讀到只更新金鑰與既有 dump 已讀 block）、`CardProfile.updateProfileBlock`；`MemoryDumpActivity` 背景讀取＋按鈕停用＋「keyA／keyB 命中」標記；`WriteActivity.btnWriteBlock` 用候選金鑰並更新 profile dump、偵測卡片顯示金鑰庫資訊
+- **方向 R（Dump 編輯器金鑰庫入口）**：`btnLoadProfileDump`「從金鑰庫載入」（列 dump ≥ 16 bytes 的 profile）、`btnSaveToProfile`「存回金鑰庫」；外部匯入／清除後解除綁定
+- **方向 T（使用說明同步）**：`HelpActivity` 標題與頁尾改由 `BuildConfig.VERSION_NAME` 動態填入；`activity_help.xml` 全面改寫（基本操作、主畫面功能、5 大類 28 項工具、金鑰模組、寫回卡片、Dump 編輯器、HCE、已知限制、法律免責）；`ToolCatalog` 分類說明同步
+- **測試**：新增 `ToolCatalogTest`（5）→ 合計 **153 tests**
 
 ### v4.10.0 (2026-12-28) - 字典測試取消鈕與 Dump 編輯器寫回
 
@@ -297,12 +302,11 @@ keyPassword=***
 
 ### 專案規模
 
-- Java 檔案：147 個（另 10 個單元測試檔）
-- Activities：96 個
-- Services：4 個
-- Receivers/Providers：2 個
+- Java 檔案：154 個（另 16 個單元測試檔）
+- Activities：96 個（manifest 宣告 95 個）
+- Services：5 個
+- Receivers/Providers：2 個（1＋1）
 - 工具箱功能：28 項（5 大分類）
-- 任務自動化動作：280 種（v4.4.0 起不從工具箱進入）
 
 ---
 
@@ -312,9 +316,9 @@ keyPassword=***
 
 ```bash
 export JAVA_HOME=<JDK 17>
-./gradlew test     # 148 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample /
+./gradlew test     # 153 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample /
                    #   KeyDictionary / KeyTester / KeyCandidates / NdefCodec / ApduScript / ProfileStore /
-                   #   ProfileArchive / WritePlan / WriteDiff / WriteBackFlow / DumpView）
+                   #   ProfileArchive / WritePlan / WriteDiff / WriteBackFlow / DumpView / ToolCatalog）
 ```
 
 | 測試類別 | 內容 |
@@ -334,6 +338,7 @@ export JAVA_HOME=<JDK 17>
 | `WriteDiffTest`（8） | 寫卡前差異預覽（相同／不同 block、trailer 比對、null／長度不足、空計畫） |
 | `WriteBackFlowTest`（7） | 共用寫回流程純邏輯：`sectorsForBlocks`（只收 1K 64／4K 256）、確認框訊息、trailer 二次確認（UID／`WRITE TRAILER` 忽略大小寫）、差異預覽提醒、備份 profile、寫入／還原結果與「是否詢問備份還原」規則 |
 | `DumpViewTest`（9） | block hex/ascii、`setBlockHex`、value block 解碼、trailer（keyA/access bits 補數/keyB）、權限文字、扇區版面 |
+| `ToolCatalogTest`（5） | 工具箱 5 分類／28 項與各分類數量、分類說明反映現行功能（字典測試／金鑰庫／寫回／APDU／0xD6）、標籤與 Activity 唯一、`findById` 邊界、`activity_help.xml` 動態版本（無寫死 v4.1.0）＋列出全部 28 項工具與各章節關鍵字 |
 
 **字典測試加速**：每扇區先試上一扇區成功的 keyA／keyB，再試已找到金鑰快取 → 完整字典；勾「快速模式」只試常見前 20 把（＋上一扇區成功的 key），適合先快速掃常見卡，找不到再取消勾選跑完整字典。
 
@@ -345,10 +350,10 @@ export JAVA_HOME=<JDK 17>
 A: 是的，HeliRFID 完全免費且開源 (MIT License)。
 
 **Q: 需要網路連線嗎？**
-A: 大部分功能離線運作，Webhook/對外 IP 功能需要網路。
+A: 主要功能皆離線運作；NFC Relay 中繼等透過網路的功能才需要連線。
 
 **Q: 支援哪些卡片？**
-A: MIFARE Classic/Ultralight、NTAG 系列、DESFire、FeliCa、ISO 14443 A/B、ISO 15693、EMV 信用卡
+A: MIFARE Classic／Ultralight、NTAG 系列、DESFire、FeliCa、ISO 14443 A/B、ISO 15693；另可透過 USB 連接 ACR122U 外接讀卡器。
 
 **Q: 應用程式會上傳資料嗎？**
 A: 不會，所有資料僅儲存在您的手機上。

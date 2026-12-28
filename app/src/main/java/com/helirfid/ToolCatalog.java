@@ -76,7 +76,7 @@ public final class ToolCatalog {
         List<Category> list = new ArrayList<>();
 
         // ── 讀取／辨識 ──
-        Category read = new Category("read", "讀取／辨識", "卡片指紋、訊號強度、掃描模式、掃描日誌、標籤歷史");
+        Category read = new Category("read", "讀取／辨識", "卡片指紋、訊號強度、輪詢／Reader Mode、掃描日誌、標籤歷史");
         read.add("卡片指紋辨識", "CardFingerprintActivity");
         read.add("訊號強度偵測", "SignalStrengthActivity");
         read.add("NFC 輪詢模式", "NfcPollerActivity");
@@ -86,7 +86,7 @@ public final class ToolCatalog {
         list.add(read);
 
         // ── Dump／分析 ──
-        Category dump = new Category("dump", "Dump／分析", "Dump 編輯、ASCII 檢視、高亮、匯出、比對");
+        Category dump = new Category("dump", "Dump／分析", "Dump 編輯／解碼、ASCII 與高亮檢視、匯出、比對（編輯器可從金鑰庫載入／存回 dump）");
         dump.add("Dump 編輯器", "DumpEditorActivity");
         dump.add("Dump ASCII 檢視器", "DumpAsciiActivity");
         dump.add("Dump 色彩高亮檢視", "DumpHighlightActivity");
@@ -95,7 +95,7 @@ public final class ToolCatalog {
         list.add(dump);
 
         // ── 金鑰／認證 ──
-        Category key = new Category("key", "金鑰／認證", "金鑰管理、恢復、驗證地圖、魔術卡、NTAG 安全");
+        Category key = new Category("key", "金鑰／認證", "字典測試與金鑰庫、金鑰恢復（nested／darkside／hardnested）、驗證地圖、寫回卡片安全流程、魔術卡、NTAG 安全");
         key.add("金鑰檔案管理", "KeyManagementActivity");
         key.add("進階金鑰檔案", "AdvancedKeyManagerActivity");
         key.add("金鑰恢復工具", "KeyRecoveryActivity");
@@ -108,14 +108,14 @@ public final class ToolCatalog {
         list.add(key);
 
         // ── 模擬／HCE ──
-        Category hce = new Category("hce", "模擬／HCE", "HCE 標籤模擬、NDEF 模擬、Relay 中繼");
+        Category hce = new Category("hce", "模擬／HCE", "HCE 標籤模擬（多筆 NDEF／外部寫入 0xD6）、自訂 AID／APDU 腳本、NFC Relay 中繼");
         hce.add("HCE 標籤模擬", "HceActivity");
         hce.add("NDEF HCE 模擬", "HceNdefEmulationActivity");
         hce.add("NFC Relay 中繼工具", "NfcRelayActivity");
         list.add(hce);
 
         // ── 除錯／進階 ──
-        Category debug = new Category("debug", "除錯／進階", "NFC 流量監聽、APDU 控制台、Proxmark3 trace、日誌、ACR122U");
+        Category debug = new Category("debug", "除錯／進階", "NFC 流量監聽、APDU 命令控制台、Proxmark3 Trace 檢視、應用程式日誌、ACR122U 外接讀卡器");
         debug.add("NFC 流量監聽", "NfcMonitorActivity");
         debug.add("APDU 命令控制台", "ApduConsoleActivity");
         debug.add("Proxmark3 Trace 檢視器", "TraceViewerActivity");
