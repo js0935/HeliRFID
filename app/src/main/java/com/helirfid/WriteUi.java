@@ -21,6 +21,17 @@ public final class WriteUi {
     }
 
     /**
+     * 步驟進度文字：label 為 null／空 → 用「進度」；total <= 0 → 「label…」；
+     * 否則「label done/total」（done 夾在 0..total），例如「格式化頁面 5/40」。
+     */
+    public static String formatSteps(String label, int done, int total) {
+        String l = (label == null || label.trim().isEmpty()) ? "進度" : label;
+        if (total <= 0) return l + "…";
+        int d = Math.max(0, Math.min(done, total));
+        return l + " " + d + "/" + total;
+    }
+
+    /**
      * 把 NFCWriter.writeMifareBlock 的原始結果組合成顯示文字。
      * 成功（rawResult 等於「區塊 block 寫入成功」）時依金鑰庫狀態附加一行；
      * 其他結果（含取消／錯誤）原樣回傳；null → 空字串。

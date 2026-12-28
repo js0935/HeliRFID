@@ -37,6 +37,44 @@ public class WriteUiTest {
         assertEquals("嘗試金鑰中…", WriteUi.formatProgress(-1, -1));
     }
 
+    // ── formatSteps ───────────────────────────────────
+
+    @Test
+    public void formatStepsNormalRange() {
+        assertEquals("格式化頁面 5/40", WriteUi.formatSteps("格式化頁面", 5, 40));
+        assertEquals("格式化頁面 0/40", WriteUi.formatSteps("格式化頁面", 0, 40));
+        assertEquals("格式化頁面 40/40", WriteUi.formatSteps("格式化頁面", 40, 40));
+    }
+
+    @Test
+    public void formatStepsClampsDoneAboveTotal() {
+        assertEquals("格式化頁面 40/40", WriteUi.formatSteps("格式化頁面", 41, 40));
+        assertEquals("進度 1/1", WriteUi.formatSteps("進度", Integer.MAX_VALUE, 1));
+    }
+
+    @Test
+    public void formatStepsClampsNegativeDone() {
+        assertEquals("格式化頁面 0/40", WriteUi.formatSteps("格式化頁面", -1, 40));
+        assertEquals("格式化頁面 0/1", WriteUi.formatSteps("格式化頁面", Integer.MIN_VALUE, 1));
+    }
+
+    @Test
+    public void formatStepsZeroOrNegativeTotal() {
+        assertEquals("格式化頁面…", WriteUi.formatSteps("格式化頁面", 0, 0));
+        assertEquals("格式化頁面…", WriteUi.formatSteps("格式化頁面", 5, 0));
+        assertEquals("格式化頁面…", WriteUi.formatSteps("格式化頁面", 3, -7));
+        assertEquals("進度…", WriteUi.formatSteps(null, 1, 0));
+    }
+
+    @Test
+    public void formatStepsNullOrEmptyLabelUsesDefault() {
+        assertEquals("進度 5/40", WriteUi.formatSteps(null, 5, 40));
+        assertEquals("進度 5/40", WriteUi.formatSteps("", 5, 40));
+        assertEquals("進度 5/40", WriteUi.formatSteps("   ", 5, 40));
+        // 非空 label 保持原樣（不 trim）
+        assertEquals("頁面 A 2/3", WriteUi.formatSteps("頁面 A", 2, 3));
+    }
+
     // ── resultText ────────────────────────────────────
 
     @Test

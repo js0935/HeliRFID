@@ -237,17 +237,53 @@ public class NFCWriter {
     }
 
     public static String writeManufacturerBlock(Tag tag, byte[] data) {
+        return writeManufacturerBlock(tag, data, null, null);
+    }
+
+    /**
+     * 取消＋進度回呼重載（方向 X）：在內建 keyA 清單中每把嘗試前檢查 cancel 並回報
+     * listener.onAttempt(tried, total)（total = 合法 6-byte key 數）；認證成功後、
+     * writeBlock 前再檢查取消；取消時關閉連線並回傳「已取消（未寫入）」。
+     */
+    public static String writeManufacturerBlock(Tag tag, byte[] data, AtomicBoolean cancel,
+                                                KeyAttemptListener listener) {
+        MifareClassic mfc = null;
         try {
-            MifareClassic mfc = MifareClassic.get(tag);
+            if (isCancelled(cancel)) return "已取消（未寫入）";
+            mfc = MifareClassic.get(tag);
             if (mfc == null) {
                 return "不支援 MIFARE Classic";
             }
             mfc.connect();
 
-            boolean auth = false;
+            if (isCancelled(cancel)) {
+                mfc.close();
+                return "已取消（未寫入）";
+            }
+
+            int total = 0;
             for (int k = 0; k < KeyTester.getKeyCount(); k++) {
                 byte[] key = KeyTester.getKeyByKeyIndex(k);
-                if (key == null) continue;
+                if (key != null && key.length == 6) total++;
+            }
+
+            boolean auth = false;
+            int tried = 0;
+            for (int k = 0; k < KeyTester.getKeyCount(); k++) {
+                byte[] key = KeyTester.getKeyByKeyIndex(k);
+                if (key == null || key.length != 6) continue;
+                if (isCancelled(cancel)) {
+                    mfc.close();
+                    return "已取消（未寫入）";
+                }
+                tried++;
+                if (listener != null) {
+                    try {
+                        listener.onAttempt(tried, total);
+                    } catch (RuntimeException ignored) {
+                        // 回呼失敗不影響寫入流程
+                    }
+                }
                 try {
                     if (mfc.authenticateSectorWithKeyA(0, key)) {
                         auth = true;
@@ -256,9 +292,20 @@ public class NFCWriter {
                 } catch (Exception e) { }
             }
 
+            if (isCancelled(cancel)) {
+                mfc.close();
+                return "已取消（未寫入）";
+            }
+
             if (!auth) {
                 mfc.close();
                 return "無法認證 Sector 0 (無可用金鑰)";
+            }
+
+            // 認證成功後、writeBlock 前再檢查一次取消（取消就不寫入）
+            if (isCancelled(cancel)) {
+                mfc.close();
+                return "已取消（未寫入）";
             }
 
             mfc.writeBlock(0, data);

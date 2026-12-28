@@ -27,6 +27,7 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class WriteActivity extends AppCompatActivity {
@@ -45,8 +46,9 @@ public class WriteActivity extends AppCompatActivity {
     Button btnWriteBlockCancel;
 
     private String storedUid = null;
-    private final AtomicBoolean blockWriting = new AtomicBoolean(false);
-    private final AtomicBoolean blockWriteCancel = new AtomicBoolean(false);
+    /** 共用背景寫入任務互斥（方向 S／X）：所有寫入流程共用 */
+    private final AtomicBoolean writing = new AtomicBoolean(false);
+    private final AtomicBoolean writeCancel = new AtomicBoolean(false);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -81,7 +83,7 @@ public class WriteActivity extends AppCompatActivity {
         btnWriteBlockCancel = findViewById(R.id.btnWriteBlockCancel);
 
         btnWriteBlockCancel.setOnClickListener(v -> {
-            blockWriteCancel.set(true);
+            writeCancel.set(true);
             txtWriteBlockStatus.setText("取消中…");
             btnWriteBlockCancel.setEnabled(false);
         });
@@ -181,9 +183,10 @@ public class WriteActivity extends AppCompatActivity {
                 Toast.makeText(this, "無法建立 NDEF 記錄", Toast.LENGTH_SHORT).show();
                 return;
             }
-            String result = NFCWriter.writeNdefMessage(currentTag, record);
-            txtWriteResult.setText(result);
-            Toast.makeText(this, result, Toast.LENGTH_SHORT).show();
+            // NDEF 記錄在 UI 執行緒建立，實際寫入移到背景
+            final Tag tag = currentTag;
+            final NdefRecord fRecord = record;
+            startWriteTask("寫入 NDEF…", () -> NFCWriter.writeNdefMessage(tag, fRecord), false);
         });
 
         btnWriteBlock.setOnClickListener(v -> {
@@ -202,8 +205,6 @@ public class WriteActivity extends AppCompatActivity {
                 }
 
                 byte[] data = hexStringToByteArray(hexData);
-                if (!blockWriting.compareAndSet(false, true)) return;
-                blockWriteCancel.set(false);
                 final Tag tag = currentTag;
                 final String uid = NfcUid.hex(tag.getId());
                 final int fSector = sector;
@@ -211,67 +212,31 @@ public class WriteActivity extends AppCompatActivity {
                 final byte[] fData = data;
                 final Context appCtx = getApplicationContext();
 
-                pbWriteBlock.setVisibility(View.VISIBLE);
-                txtWriteBlockStatus.setVisibility(View.VISIBLE);
-                txtWriteBlockStatus.setText("準備候選金鑰…");
-                btnWriteBlockCancel.setVisibility(View.VISIBLE);
-                btnWriteBlockCancel.setEnabled(true);
-                btnWriteBlockCancel.setText("取消");
-                btnWriteBlock.setEnabled(false);
-                txtWriteResult.setText("寫入中…");
-
-                new Thread(() -> {
-                    String raw;
+                startWriteTask("準備候選金鑰…", () -> {
+                    if (writeCancel.get()) return WriteUi.CANCELLED;
                     boolean profileExists = false;
                     boolean profileUpdated = false;
-                    try {
-                        // 背景：候選金鑰（金鑰庫同 UID 同扇區 keyA／keyB → 其他 profile 金鑰 → 605 常見＋內建＋auto_keys）
-                        ProfileStore store = ProfileStore.forContext(appCtx);
-                        CardProfile profile = store.load(uid);
-                        profileExists = profile != null;
-                        List<String> base = new ArrayList<>();
-                        base.addAll(KeyManager.loadKnownKeys(appCtx));
-                        base.addAll(KeyDictionary.builtin());
-                        base.addAll(KeyManager.loadAutoKeys(appCtx, uid));
-                        List<String> candidates = KeyCandidates.forSector(profile, fSector, null, base);
-                        List<byte[]> byteKeys = KeyCandidates.toByteKeys(candidates);
-                        raw = NFCWriter.writeMifareBlock(tag, fSector, fBlock, fData, byteKeys,
-                                blockWriteCancel, (tried, total) -> {
-                                    if (tried == 1 || tried == total || tried % 5 == 0) {
-                                        final String msg = WriteUi.formatProgress(tried, total);
-                                        runOnUiThread(() -> {
-                                            if (blockWriting.get() && !blockWriteCancel.get()
-                                                    && !isFinishing() && !isDestroyed()) {
-                                                txtWriteBlockStatus.setText(msg);
-                                            }
-                                        });
-                                    }
-                                });
-                        if (raw != null && raw.equals("區塊 " + fBlock + " 寫入成功") && profile != null) {
-                            profileUpdated = CardProfile.updateProfileBlock(profile, fBlock, fData) && store.save(profile);
-                        }
-                    } catch (Throwable t) {
-                        String msg = t.getMessage();
-                        raw = "寫入失敗: " + (msg == null ? t.toString() : msg);
+                    // 背景：候選金鑰（金鑰庫同 UID 同扇區 keyA／keyB → 其他 profile 金鑰 → 605 常見＋內建＋auto_keys）
+                    ProfileStore store = ProfileStore.forContext(appCtx);
+                    CardProfile profile = store.load(uid);
+                    profileExists = profile != null;
+                    List<String> base = new ArrayList<>();
+                    base.addAll(KeyManager.loadKnownKeys(appCtx));
+                    base.addAll(KeyDictionary.builtin());
+                    base.addAll(KeyManager.loadAutoKeys(appCtx, uid));
+                    List<String> candidates = KeyCandidates.forSector(profile, fSector, null, base);
+                    List<byte[]> byteKeys = KeyCandidates.toByteKeys(candidates);
+                    String raw = NFCWriter.writeMifareBlock(tag, fSector, fBlock, fData, byteKeys,
+                            writeCancel, (tried, total) -> {
+                                if (tried == 1 || tried == total || tried % 5 == 0) {
+                                    postStatus(WriteUi.formatProgress(tried, total));
+                                }
+                            });
+                    if (raw != null && raw.equals("區塊 " + fBlock + " 寫入成功") && profile != null) {
+                        profileUpdated = CardProfile.updateProfileBlock(profile, fBlock, fData) && store.save(profile);
                     }
-                    final String rawResult = raw;
-                    final boolean exists = profileExists;
-                    final boolean updated = profileUpdated;
-                    runOnUiThread(() -> {
-                        if (isFinishing() || isDestroyed()) {
-                            blockWriting.set(false);
-                            return;
-                        }
-                        String shown = WriteUi.resultText(rawResult, fBlock, exists, updated);
-                        txtWriteResult.setText(shown);
-                        Toast.makeText(this, shown, Toast.LENGTH_SHORT).show();
-                        pbWriteBlock.setVisibility(View.GONE);
-                        txtWriteBlockStatus.setVisibility(View.GONE);
-                        btnWriteBlockCancel.setVisibility(View.GONE);
-                        btnWriteBlock.setEnabled(true);
-                        blockWriting.set(false);
-                    });
-                }, "write-block").start();
+                    return WriteUi.resultText(raw, fBlock, profileExists, profileUpdated);
+                }, false);
             } catch (NumberFormatException e) {
                 Toast.makeText(this, "請輸入有效的磁區和區塊編號", Toast.LENGTH_SHORT).show();
             }
@@ -292,9 +257,10 @@ public class WriteActivity extends AppCompatActivity {
                 }
 
                 byte[] data = hexStringToByteArray(hexData);
-                String result = NFCWriter.writeUltralightPage(currentTag, page, data);
-                txtWriteResult.setText(result);
-                Toast.makeText(this, result, Toast.LENGTH_SHORT).show();
+                final Tag tag = currentTag;
+                final int fPage = page;
+                final byte[] fData = data;
+                startWriteTask("寫入頁面…", () -> NFCWriter.writeUltralightPage(tag, fPage, fData), false);
             } catch (NumberFormatException e) {
                 Toast.makeText(this, "請輸入有效的頁碼", Toast.LENGTH_SHORT).show();
             }
@@ -325,9 +291,14 @@ public class WriteActivity extends AppCompatActivity {
             byte[] uidBytes = hexStringToByteArray(storedUid);
             byte[] block0 = new byte[16];
             System.arraycopy(uidBytes, 0, block0, 0, Math.min(uidBytes.length, 16));
-            String result = NFCWriter.writeManufacturerBlock(currentTag, block0);
-            txtWriteResult.setText(result);
-            Toast.makeText(this, result, Toast.LENGTH_LONG).show();
+            final Tag tag = currentTag;
+            final byte[] fBlock0 = block0;
+            startWriteTask("嘗試金鑰…", () -> NFCWriter.writeManufacturerBlock(tag, fBlock0, writeCancel,
+                    (tried, total) -> {
+                        if (tried == 1 || tried == total || tried % 5 == 0) {
+                            postStatus(WriteUi.formatProgress(tried, total));
+                        }
+                    }), true);
         });
 
         btnWriteBlock0.setOnClickListener(v -> {
@@ -341,9 +312,14 @@ public class WriteActivity extends AppCompatActivity {
                 return;
             }
             byte[] data = hexStringToByteArray(hexData);
-            String result = NFCWriter.writeManufacturerBlock(currentTag, data);
-            txtWriteResult.setText(result);
-            Toast.makeText(this, result, Toast.LENGTH_LONG).show();
+            final Tag tag = currentTag;
+            final byte[] fData = data;
+            startWriteTask("嘗試金鑰…", () -> NFCWriter.writeManufacturerBlock(tag, fData, writeCancel,
+                    (tried, total) -> {
+                        if (tried == 1 || tried == total || tried % 5 == 0) {
+                            postStatus(WriteUi.formatProgress(tried, total));
+                        }
+                    }), true);
         });
 
         btnSetNtagPassword.setOnClickListener(v -> {
@@ -357,9 +333,9 @@ public class WriteActivity extends AppCompatActivity {
                 return;
             }
             byte[] pwd = hexStringToByteArray(pwdHex);
-            String result = NfcUltralightUtils.setPassword(currentTag, pwd);
-            txtWriteResult.setText(result);
-            Toast.makeText(this, result, Toast.LENGTH_LONG).show();
+            final Tag tag = currentTag;
+            final byte[] fPwd = pwd;
+            startWriteTask("設定密碼…", () -> NfcUltralightUtils.setPassword(tag, fPwd), true);
         });
 
         btnRemoveNtagPassword.setOnClickListener(v -> {
@@ -367,9 +343,8 @@ public class WriteActivity extends AppCompatActivity {
                 Toast.makeText(this, "請先掃描 NFC 卡", Toast.LENGTH_SHORT).show();
                 return;
             }
-            String result = NfcUltralightUtils.removePassword(currentTag);
-            txtWriteResult.setText(result);
-            Toast.makeText(this, result, Toast.LENGTH_LONG).show();
+            final Tag tag = currentTag;
+            startWriteTask("解除密碼…", () -> NfcUltralightUtils.removePassword(tag), true);
         });
 
         btnLockNtag.setOnClickListener(v -> {
@@ -377,9 +352,8 @@ public class WriteActivity extends AppCompatActivity {
                 Toast.makeText(this, "請先掃描 NFC 卡", Toast.LENGTH_SHORT).show();
                 return;
             }
-            String result = NfcUltralightUtils.lockTag(currentTag);
-            txtWriteResult.setText(result);
-            Toast.makeText(this, result, Toast.LENGTH_LONG).show();
+            final Tag tag = currentTag;
+            startWriteTask("鎖定卡片…", () -> NfcUltralightUtils.lockTag(tag), true);
         });
 
         btnFormatNtag.setOnClickListener(v -> {
@@ -387,10 +361,82 @@ public class WriteActivity extends AppCompatActivity {
                 Toast.makeText(this, "請先掃描 NFC 卡", Toast.LENGTH_SHORT).show();
                 return;
             }
-            String result = NfcUltralightUtils.formatUltralight(currentTag);
-            txtWriteResult.setText(result);
-            Toast.makeText(this, result, Toast.LENGTH_LONG).show();
+            final Tag tag = currentTag;
+            startWriteTask("格式化中…", () -> NfcUltralightUtils.formatUltralight(tag, writeCancel,
+                    (done, total) -> {
+                        if (done == 0 || done == total - 1 || done % 5 == 0) {
+                            postStatus(WriteUi.formatSteps("格式化頁面", done, total));
+                        }
+                    }), true);
         });
+    }
+
+    /**
+     * 共用背景寫入 runner（方向 X）：所有寫入流程共用同一顆進度列／狀態文字／取消鈕與互斥旗標；
+     * work 在背景執行緒執行，例外一律轉「寫入失敗: …」，回 UI 顯示結果並一定收尾恢復按鈕。
+     */
+    private void startWriteTask(String initialStatus, Callable<String> work, boolean longToast) {
+        if (!writing.compareAndSet(false, true)) {
+            Toast.makeText(this, "寫入進行中，請稍候", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        writeCancel.set(false);
+        pbWriteBlock.setVisibility(View.VISIBLE);
+        txtWriteBlockStatus.setVisibility(View.VISIBLE);
+        txtWriteBlockStatus.setText(initialStatus == null ? "寫入中…" : initialStatus);
+        btnWriteBlockCancel.setVisibility(View.VISIBLE);
+        btnWriteBlockCancel.setEnabled(true);
+        btnWriteBlockCancel.setText("取消");
+        setWriteButtonsEnabled(false);
+        txtWriteResult.setText("寫入中…");
+
+        new Thread(() -> {
+            String raw;
+            try {
+                // 開始前已取消就不呼叫寫入 API
+                raw = writeCancel.get() ? WriteUi.CANCELLED : work.call();
+            } catch (Throwable t) {
+                String msg = t.getMessage();
+                raw = "寫入失敗: " + (msg == null ? t.toString() : msg);
+            }
+            final String shown = raw == null ? "" : raw;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    writing.set(false);
+                    return;
+                }
+                txtWriteResult.setText(shown);
+                Toast.makeText(this, shown, longToast ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show();
+                pbWriteBlock.setVisibility(View.GONE);
+                txtWriteBlockStatus.setVisibility(View.GONE);
+                btnWriteBlockCancel.setVisibility(View.GONE);
+                btnWriteBlockCancel.setEnabled(true);
+                btnWriteBlockCancel.setText("取消");
+                setWriteButtonsEnabled(true);
+                writing.set(false);
+            });
+        }, "write-task").start();
+    }
+
+    /** 背景執行緒回報進度：只在仍寫入中且未取消時更新（不覆蓋「取消中…」） */
+    private void postStatus(String msg) {
+        runOnUiThread(() -> {
+            if (writing.get() && !writeCancel.get() && !isFinishing() && !isDestroyed()) {
+                txtWriteBlockStatus.setText(msg);
+            }
+        });
+    }
+
+    private void setWriteButtonsEnabled(boolean enabled) {
+        btnWriteNdef.setEnabled(enabled);
+        btnWriteBlock.setEnabled(enabled);
+        btnWriteULPage.setEnabled(enabled);
+        btnWriteUidClone.setEnabled(enabled);
+        btnWriteBlock0.setEnabled(enabled);
+        btnSetNtagPassword.setEnabled(enabled);
+        btnRemoveNtagPassword.setEnabled(enabled);
+        btnLockNtag.setEnabled(enabled);
+        btnFormatNtag.setEnabled(enabled);
     }
 
     private byte[] hexStringToByteArray(String s) {
@@ -419,7 +465,7 @@ public class WriteActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        if (blockWriting.get()) blockWriteCancel.set(true);
+        if (writing.get()) writeCancel.set(true);
         super.onDestroy();
     }
 

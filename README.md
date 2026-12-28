@@ -316,7 +316,7 @@ keyPassword=***
 
 ```bash
 export JAVA_HOME=<JDK 17>
-./gradlew test     # 163 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample /
+./gradlew test     # 168 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample /
                    #   KeyDictionary / KeyTester / KeyCandidates / NdefCodec / ApduScript / ProfileStore /
                    #   ProfileArchive / WritePlan / WriteDiff / WriteBackFlow / DumpView / ToolCatalog / WriteUi）
 ```
@@ -339,7 +339,7 @@ export JAVA_HOME=<JDK 17>
 | `WriteBackFlowTest`（7） | 共用寫回流程純邏輯：`sectorsForBlocks`（只收 1K 64／4K 256）、確認框訊息、trailer 二次確認（UID／`WRITE TRAILER` 忽略大小寫）、差異預覽提醒、備份 profile、寫入／還原結果與「是否詢問備份還原」規則 |
 | `DumpViewTest`（9） | block hex/ascii、`setBlockHex`、value block 解碼、trailer（keyA/access bits 補數/keyB）、權限文字、扇區版面 |
 | `ToolCatalogTest`（5） | 工具箱 5 分類／28 項與各分類數量、分類說明反映現行功能（字典測試／金鑰庫／寫回／APDU／0xD6）、標籤與 Activity 唯一、`findById` 邊界、`activity_help.xml` 動態版本（無寫死 v4.1.0）＋列出全部 28 項工具與各章節關鍵字 |
-| `WriteUiTest`（10） | 寫入區塊背景流程純邏輯：`formatProgress`（正常範圍／tried 超過 total 夾住／負值夾 0／total ≤ 0「嘗試金鑰中…」）、`resultText`（成功×無 profile／已更新 dump／dump 未更新、取消與錯誤原樣回傳、不同 block 不視為成功、null → 空字串） |
+| `WriteUiTest`（15） | 寫入背景流程純邏輯：`formatProgress`（正常範圍／tried 超過 total 夾住／負值夾 0／total ≤ 0「嘗試金鑰中…」）、`formatSteps`（正常範圍／done 超過 total 夾住／負值夾 0／total ≤ 0「label…」／null 或空 label 用「進度」）、`resultText`（成功×無 profile／已更新 dump／dump 未更新、取消與錯誤原樣回傳、不同 block 不視為成功、null → 空字串） |
 
 **字典測試加速**：每扇區先試上一扇區成功的 keyA／keyB，再試已找到金鑰快取 → 完整字典；勾「快速模式」只試常見前 20 把（＋上一扇區成功的 key），適合先快速掃常見卡，找不到再取消勾選跑完整字典。
 

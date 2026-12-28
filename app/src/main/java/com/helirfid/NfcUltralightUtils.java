@@ -8,8 +8,14 @@ import android.nfc.Tag;
 import android.nfc.tech.MifareUltralight;
 
 import java.io.IOException;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class NfcUltralightUtils {
+
+    /** 格式化頁面進度回呼：寫入每頁前回報（done = 已寫入頁數、total = 總頁數） */
+    public interface ProgressListener {
+        void onPage(int done, int total);
+    }
 
     public static String setPassword(Tag tag, byte[] password) {
         try {
@@ -95,21 +101,56 @@ public class NfcUltralightUtils {
     }
 
     public static String formatUltralight(Tag tag) {
+        return formatUltralight(tag, null, null);
+    }
+
+    /**
+     * 可取消＋進度的格式化重載（方向 X）：connect 後與每一頁 writePage 前檢查 cancel；
+     * 已寫入 > 0 頁才取消 → 「已取消（已部分寫入 N 頁，請重新讀取確認）」；
+     * 尚未寫任何頁 → 「已取消（未寫入）」。每頁寫入前回報 listener.onPage(done, total)。
+     */
+    public static String formatUltralight(Tag tag, AtomicBoolean cancel, ProgressListener listener) {
+        MifareUltralight mu = null;
         try {
-            MifareUltralight mu = MifareUltralight.get(tag);
+            if (isCancelled(cancel)) return "已取消（未寫入）";
+            mu = MifareUltralight.get(tag);
             if (mu == null) {
                 return "不支援 MIFARE Ultralight/NTAG";
             }
             mu.connect();
 
             int maxPage = getMaxPage(mu);
+            int total = Math.max(0, maxPage - 4);
+            int done = 0;
             for (int p = 4; p <= maxPage - 4; p++) {
+                if (isCancelled(cancel)) {
+                    mu.close();
+                    return done > 0
+                            ? "已取消（已部分寫入 " + done + " 頁，請重新讀取確認）"
+                            : "已取消（未寫入）";
+                }
+                if (listener != null) {
+                    try {
+                        listener.onPage(done, total);
+                    } catch (RuntimeException ignored) {
+                        // 回呼失敗不影響格式化流程
+                    }
+                }
                 mu.writePage(p, new byte[]{0, 0, 0, 0});
+                done++;
             }
             mu.close();
             return "NTAG 已格式化完成";
         } catch (Exception e) {
             return "格式化失敗: " + e.getMessage();
+        }
+    }
+
+    private static boolean isCancelled(AtomicBoolean cancel) {
+        try {
+            return cancel != null && cancel.get();
+        } catch (RuntimeException e) {
+            return false;
         }
     }
 
