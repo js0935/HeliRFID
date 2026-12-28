@@ -72,6 +72,32 @@
         android:layout_marginBottom="6dp">
 
         <Button
+            android:id="@+id/btnLoadProfileDump"
+            android:text="從金鑰庫載入"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="4dp"
+            android:layout_height="wrap_content"
+            android:backgroundTint="@color/btn_blue"/>
+
+        <Button
+            android:id="@+id/btnSaveToProfile"
+            android:text="存回金鑰庫"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_marginStart="4dp"
+            android:layout_height="wrap_content"
+            android:backgroundTint="@color/btn_green"/>
+
+    </LinearLayout>
+
+    <LinearLayout
+        android:orientation="horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="6dp">
+
+        <Button
             android:id="@+id/btnWriteBackDump"
             android:text="寫回卡片"
             android:layout_width="0dp"

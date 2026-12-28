@@ -28,6 +28,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class DumpEditorActivity extends BaseNfcActivity {
@@ -48,6 +49,10 @@ public class DumpEditorActivity extends BaseNfcActivity {
     private ProfileStore profileStore;
     private WriteBackFlow writeController;
 
+    // ── 金鑰庫載入／存回（方向 R）────────────────────────
+    Button btnLoadProfileDump, btnSaveToProfile;
+    String loadedProfileUid = null;
+
     BlockAdapter adapter;
     ArrayList<byte[]> blocks = new ArrayList<>();
     String currentFilePath;
@@ -66,6 +71,8 @@ public class DumpEditorActivity extends BaseNfcActivity {
         btnWriteCancelDump = findViewById(R.id.btnWriteCancelDump);
         pbWriteDump = findViewById(R.id.pbWriteDump);
         txtDumpWriteStatus = findViewById(R.id.txtDumpWriteStatus);
+        btnLoadProfileDump = findViewById(R.id.btnLoadProfileDump);
+        btnSaveToProfile = findViewById(R.id.btnSaveToProfile);
 
         profileStore = ProfileStore.forContext(this);
         writeController = new WriteBackFlow(new WriteBackFlow.Listener() {
@@ -123,6 +130,16 @@ public class DumpEditorActivity extends BaseNfcActivity {
             adapter.notifyDataSetChanged();
             txtDumpInfo.setText("已清除");
             DumpStore.clearDump();
+            loadedProfileUid = null;
+        });
+
+        btnLoadProfileDump.setOnClickListener(v -> {
+            if (writing || waitingWriteTag) return;
+            showLoadProfileDialog();
+        });
+        btnSaveToProfile.setOnClickListener(v -> {
+            if (writing || waitingWriteTag) return;
+            saveBackToProfile();
         });
 
         btnWriteBackDump.setOnClickListener(v -> beginWriteBackDump());
@@ -137,6 +154,58 @@ public class DumpEditorActivity extends BaseNfcActivity {
             btnWriteCancelDump.setText("取消中…");
             btnWriteCancelDump.setEnabled(false);
         });
+    }
+
+    // ── 金鑰庫載入／存回（方向 R）────────────────────────
+
+    /** 「從金鑰庫載入」：列出 dump >= 16 bytes 的 profile，點選載入編輯區並記住 UID */
+    private void showLoadProfileDialog() {
+        List<CardProfile> all = profileStore == null ? new ArrayList<>() : profileStore.list();
+        final List<CardProfile> profiles = ProfileStore.profilesWithDump(all);
+        if (profiles.isEmpty()) {
+            Toast.makeText(this, "金鑰庫沒有 dump（先做字典測試或 Memory Dump）", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final String[] labels = new String[profiles.size()];
+        for (int i = 0; i < profiles.size(); i++) {
+            labels[i] = ProfileStore.formatDumpProfileLabel(profiles.get(i));
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("從金鑰庫載入 dump")
+                .setItems(labels, (d, which) -> {
+                    CardProfile p = profiles.get(which);
+                    loadDump(p.dump);
+                    loadedProfileUid = p.uid;
+                    txtDumpInfo.setText("已從金鑰庫載入 " + p.uid + "（" + blocks.size() + " blocks）");
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    /** 「存回金鑰庫」：把目前編輯中的 dump 寫回 loadedProfileUid 的 profile 並存檔 */
+    private void saveBackToProfile() {
+        if (loadedProfileUid == null) {
+            Toast.makeText(this, "先用『從金鑰庫載入』選一張卡", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (blocks.isEmpty()) {
+            Toast.makeText(this, "沒有 dump 可存回", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        CardProfile p = profileStore == null ? null : profileStore.load(loadedProfileUid);
+        if (p == null) {
+            Toast.makeText(this, "金鑰庫找不到 " + loadedProfileUid, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        p.putDump(dumpBytes());
+        p.updatedAt = System.currentTimeMillis();
+        if (profileStore.save(p)) {
+            String msg = "已存回金鑰庫（" + p.uid + "，" + blocks.size() + " blocks）";
+            txtDumpInfo.setText(msg);
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+        } else {
+            Toast.makeText(this, "存回金鑰庫失敗", Toast.LENGTH_SHORT).show();
+        }
     }
 
     // ── 寫回卡片（方向 M：DumpEditorActivity → 共用 WriteBackFlow）──────
@@ -160,6 +229,8 @@ public class DumpEditorActivity extends BaseNfcActivity {
         btnImport.setEnabled(false);
         btnSave.setEnabled(false);
         btnClear.setEnabled(false);
+        btnLoadProfileDump.setEnabled(false);
+        btnSaveToProfile.setEnabled(false);
         btnWriteCancelDump.setText("取消");
         btnWriteCancelDump.setEnabled(true);
         btnWriteCancelDump.setVisibility(View.VISIBLE);
@@ -222,6 +293,8 @@ public class DumpEditorActivity extends BaseNfcActivity {
             btnImport.setEnabled(true);
             btnSave.setEnabled(true);
             btnClear.setEnabled(true);
+            btnLoadProfileDump.setEnabled(true);
+            btnSaveToProfile.setEnabled(true);
         }
     }
 
@@ -237,6 +310,8 @@ public class DumpEditorActivity extends BaseNfcActivity {
             btnImport.setEnabled(!busy);
             btnSave.setEnabled(!busy);
             btnClear.setEnabled(!busy);
+            btnLoadProfileDump.setEnabled(!busy);
+            btnSaveToProfile.setEnabled(!busy);
             if (!busy) pbWriteDump.setProgress(0);
         });
     }
@@ -294,6 +369,8 @@ public class DumpEditorActivity extends BaseNfcActivity {
             } else {
                 loadDump(fileBytes);
             }
+            // 匯入外部 dump 後不再與原本的金鑰庫 profile 綁定，避免誤存回別張卡
+            loadedProfileUid = null;
             Toast.makeText(this, "已匯入: " + fileName + " (" + (blocks.size() * 16) + " bytes)", Toast.LENGTH_SHORT).show();
         } catch (Exception e) {
             Toast.makeText(this, "匯入失敗: " + e.getMessage(), Toast.LENGTH_SHORT).show();

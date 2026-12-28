@@ -149,4 +149,96 @@ public class ProfileStoreTest {
         assertEquals(0, store.list().size());
         assertTrue(store.count() >= 1);
     }
+
+    // ── 方向 R：Dump 編輯器「從金鑰庫載入」清單純邏輯 ──────────
+
+    @Test
+    public void profilesWithDumpKeepsOnlyDumpAtLeast16BytesInOrder() {
+        CardProfile none = new CardProfile("00000001", 16, 64);
+        none.dump = null;
+        CardProfile empty = new CardProfile("00000002", 16, 64);
+        empty.dump = new byte[0];
+        CardProfile shortDump = new CardProfile("00000003", 16, 64);
+        shortDump.dump = new byte[15];
+        CardProfile minDump = new CardProfile("00000004", 16, 64);
+        minDump.dump = new byte[16];
+        CardProfile full = new CardProfile("00000005", 16, 64);
+        full.dump = new byte[64 * 16];
+
+        List<CardProfile> all = new java.util.ArrayList<>();
+        all.add(null);
+        all.add(none);
+        all.add(full);
+        all.add(shortDump);
+        all.add(minDump);
+        all.add(empty);
+
+        List<CardProfile> out = ProfileStore.profilesWithDump(all);
+        assertEquals(2, out.size());
+        assertEquals("00000005", out.get(0).uid);
+        assertEquals("00000004", out.get(1).uid);
+        assertTrue(ProfileStore.profilesWithDump(null).isEmpty());
+        assertTrue(ProfileStore.profilesWithDump(new java.util.ArrayList<>()).isEmpty());
+    }
+
+    @Test
+    public void formatDumpProfileLabelShowsAllFields() {
+        CardProfile p = new CardProfile("a0b1c2d3", 16, 64);
+        p.putKey(0, "FFFFFFFFFFFF", "A0A1A2A3A4A5");
+        p.putKey(3, null, "D3F7D3F7D3F7");
+        p.dump = new byte[64 * 16];
+        p.updatedAt = 1700000000000L;
+        String expectedTime = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US)
+                .format(new java.util.Date(1700000000000L));
+        assertEquals("A0B1C2D3 · 1K · 16 扇區 · 3 把金鑰 · dump 1024 bytes · " + expectedTime,
+                ProfileStore.formatDumpProfileLabel(p));
+
+        // 4K / 沒有更新時間 / null 防護
+        CardProfile p4k = new CardProfile("11223344", 40, 256);
+        p4k.dump = new byte[256 * 16];
+        p4k.cardType = "4K";
+        p4k.updatedAt = 0;
+        assertEquals("11223344 · 4K · 40 扇區 · 0 把金鑰 · dump 4096 bytes · 未更新",
+                ProfileStore.formatDumpProfileLabel(p4k));
+
+        CardProfile odd = new CardProfile("55667788", 0, 0);
+        odd.cardType = null;
+        odd.dump = null;
+        odd.updatedAt = -5;
+        assertEquals("55667788 · UNKNOWN · 0 扇區 · 0 把金鑰 · dump 0 bytes · 未更新",
+                ProfileStore.formatDumpProfileLabel(odd));
+        assertEquals("", ProfileStore.formatDumpProfileLabel(null));
+    }
+
+    @Test
+    public void formatUpdatedAtHandlesNonPositive() {
+        assertEquals("未更新", ProfileStore.formatUpdatedAt(0));
+        assertEquals("未更新", ProfileStore.formatUpdatedAt(-1));
+        String t = ProfileStore.formatUpdatedAt(1700000000000L);
+        assertTrue(t.matches("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}"));
+    }
+
+    @Test
+    public void saveBackToProfileReplacesDumpAndBumpsUpdatedAt() throws Exception {
+        ProfileStore store = new ProfileStore(tempDir());
+        CardProfile p = new CardProfile("A0B1C2D3", 16, 64);
+        p.putKey(0, "FFFFFFFFFFFF", null);
+        p.dump = new byte[64 * 16];
+        p.updatedAt = 1000L;
+        assertTrue(store.save(p));
+
+        byte[] edited = new byte[64 * 16];
+        for (int i = 0; i < edited.length; i++) edited[i] = (byte) (i * 3 + 1);
+        CardProfile loaded = store.load("A0B1C2D3");
+        assertNotNull(loaded);
+        loaded.putDump(edited);
+        loaded.updatedAt = System.currentTimeMillis();
+        assertTrue(store.save(loaded));
+
+        CardProfile reloaded = store.load("A0B1C2D3");
+        assertNotNull(reloaded);
+        assertArrayEquals(edited, reloaded.dump);
+        assertTrue(reloaded.updatedAt > 1000L);
+        assertEquals("FFFFFFFFFFFF", reloaded.keyA[0]);   // 金鑰保留
+    }
 }

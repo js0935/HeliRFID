@@ -146,6 +146,34 @@ public class ProfileStore {
         return n;
     }
 
+    // ── Dump 編輯器「從金鑰庫載入」清單（方向 R，純邏輯可測）──────
+
+    /** 有 dump 的 profile（dump 長度 >= 16 bytes），保持原順序 */
+    public static List<CardProfile> profilesWithDump(List<CardProfile> all) {
+        List<CardProfile> out = new ArrayList<>();
+        if (all == null) return out;
+        for (CardProfile p : all) {
+            if (p != null && p.dump != null && p.dump.length >= 16) out.add(p);
+        }
+        return out;
+    }
+
+    /** 載入清單項目文字：UID · 卡型 · N 扇區 · K 把金鑰 · dump B bytes · 更新時間 */
+    public static String formatDumpProfileLabel(CardProfile p) {
+        if (p == null) return "";
+        String uid = p.uid == null ? "" : p.uid;
+        String type = (p.cardType == null || p.cardType.isEmpty()) ? "UNKNOWN" : p.cardType;
+        int dumpBytes = p.dump == null ? 0 : p.dump.length;
+        return uid + " · " + type + " · " + p.sectorCount + " 扇區 · " + p.keyCount()
+                + " 把金鑰 · dump " + dumpBytes + " bytes · " + formatUpdatedAt(p.updatedAt);
+    }
+
+    /** 更新時間（yyyy-MM-dd HH:mm；沒有時間戳顯示「未更新」） */
+    public static String formatUpdatedAt(long ms) {
+        if (ms <= 0) return "未更新";
+        return new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new java.util.Date(ms));
+    }
+
     private static String readText(File f) throws Exception {
         byte[] buf = new byte[(int) f.length()];
         try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {

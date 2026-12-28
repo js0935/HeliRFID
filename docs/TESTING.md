@@ -1,6 +1,6 @@
 # HeliRFID v4.10.0 真機測試清單（QA）
 
-本文件是 **真機驗收** 清單：照順序打勾即可。單元測試（`./gradlew test`，144 tests）覆蓋純邏輯，
+本文件是 **真機驗收** 清單：照順序打勾即可。單元測試（`./gradlew test`，148 tests）覆蓋純邏輯，
 這裡只列 **需要實機／實卡／讀卡器** 的項目。
 
 版本：v4.10.0（`versionCode 19`），分支 `master`
@@ -31,7 +31,7 @@
 
 ```bash
 export JAVA_HOME=<JDK 17>          # JDK 21 與 Gradle 8.0 不相容
-./gradlew test                     # 144 tests, 0 failures
+./gradlew test                     # 148 tests, 0 failures
 ./gradlew assembleDebug
 ./gradlew assembleRelease          # 需 keystore.properties
 ```
@@ -233,6 +233,10 @@ source=PN532
 - [ ] 改完 trailer 的 access bits 後，本扇區資料 block 的權限文字跟著更新
 - [ ] 4K dump（40 扇區 / 256 block）→ sector 32 以後的 block 編號與 trailer 高亮位置正確
 - [ ] 離開再進入／切換畫面 → 編輯結果有保留（同步 `DumpStore`）
+- [ ] 按「**從金鑰庫載入**」：金鑰庫沒有 dump 時 Toast「金鑰庫沒有 dump（先做字典測試或 Memory Dump）」；有 dump 的 profile 列為清單（每項 `UID · 卡型 · N 扇區 · K 把金鑰 · dump B bytes · yyyy-MM-dd HH:mm`），點選後列表載入該 dump、`txtDumpInfo` 顯示「已從金鑰庫載入 UID …（N blocks）」
+- [ ] 未先載入就按「**存回金鑰庫**」→ Toast「先用『從金鑰庫載入』選一張卡」
+- [ ] 從金鑰庫載入後改某個 block → 按「**存回金鑰庫**」→ Toast／`txtDumpInfo` 顯示「已存回金鑰庫（UID …，N blocks）」；回金鑰管理載入同 UID profile 確認 dump 已更新、金鑰仍在
+- [ ] 載入後按「匯入 Dump」或「清除」→ 再按「存回金鑰庫」會被要求先從金鑰庫載入（不會誤存回別張卡）
 
 ### 4.1 寫回卡片（`DumpEditorActivity`，共用 `WriteBackFlow`）
 

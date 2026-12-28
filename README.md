@@ -126,7 +126,7 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 | 金鑰恢復（`KeyRecoveryActivity`） | 字典掃描（進度：`sector x/y · 已試 N 把金鑰 · 找到 M`）→ **Nested 攻擊**／**Darkside 攻擊**／**hardnested 樣本**（選檔 → `HardnestedCore.solve` → 顯示 key，貼卡時驗證）；**進度條＋取消鈕**（取消顯示「已取消（已驗證 N）」）；找到的 key 自動寫入金鑰庫 |
 | 進階金鑰檔案（`AdvancedKeyManagerActivity`） | 建立 Std/Extended/Hotel 模板 `.keys`；**從檔案載入 `.mfd`/`.keys`**（顯示金鑰數）並匯出 `.keys` |
 | **寫回卡片**（`WritePlan`／`CardWriter`／`WriteDiff`／`WriteBackFlow`） | `KeyManagementActivity` 按「寫回卡片（金鑰庫 dump）」、`DumpEditorActivity` 按「寫回卡片」（用目前編輯中的 dump，1K／4K；同 UID 金鑰庫帶入 keyA／keyB）：差異預覽（前 20 筆 block 舊→新 hex）→ 確認 →（勾 trailer 需再輸入 UID 或 `WRITE TRAILER`）→ **寫前備份**（存 `ProfileStore` 備份槽）→ 逐 block 寫入（進度＋取消）→ **讀回驗證** → 失敗問「要用備份還原嗎？」；**預設跳過 sector trailer** |
-| **Dump 檢視／編輯**（`DumpView`） | `DumpEditorActivity` 每個 block 顯示 hex＋ASCII，下方解碼：value block（value／addr）、trailer（Key A／Access bits＋補數／GPB／Key B）、`C1C2C3` 與 MF1S50 權限文字；點 block 可編輯（驗證 32 hex）；可把編輯後的 dump **寫回卡片**（等待貼卡可取消、金鑰取自金鑰庫同 UID profile） |
+| **Dump 檢視／編輯**（`DumpView`） | `DumpEditorActivity` 每個 block 顯示 hex＋ASCII，下方解碼：value block（value／addr）、trailer（Key A／Access bits＋補數／GPB／Key B）、`C1C2C3` 與 MF1S50 權限文字；點 block 可編輯（驗證 32 hex）；可把編輯後的 dump **寫回卡片**（等待貼卡可取消、金鑰取自金鑰庫同 UID profile）；**從金鑰庫載入**（列 dump ≥ 16 bytes 的 profile：UID · 卡型 · 扇區數 · 金鑰數 · dump bytes · 更新時間）並可**存回金鑰庫**（更新原 profile dump；外部匯入／清除後解除綁定） |
 | 核心 | `Crapto1`（Crypto1 / LFSR recovery 32·64 / rollback）、`NestedAttack`、`DarksideAttack`+`DarksideCore`+`DarksideSample`、`HardnestedSample`+`HardnestedCore`、`KeyDictionary`、`KeyTester`（含 cancel 重載）、`NfcUid` |
 
 **字典來源優先序**：常見金鑰（raw）→ `KeyDictionary.builtin()` → `auto_keys/<uid>.key.mfd`（`Downloads/HeliRFID/auto_keys` 或 `Downloads/auto_keys`）→ 使用者自訂（`.keys` 一行一把 / `.mfd` 讀 sector trailer 的 keyA・keyB）→ `Downloads/HeliRFID/keys/*.keys`
@@ -312,7 +312,7 @@ keyPassword=***
 
 ```bash
 export JAVA_HOME=<JDK 17>
-./gradlew test     # 144 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample /
+./gradlew test     # 148 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample /
                    #   KeyDictionary / KeyTester / KeyCandidates / NdefCodec / ApduScript / ProfileStore /
                    #   ProfileArchive / WritePlan / WriteDiff / WriteBackFlow / DumpView）
 ```
@@ -328,7 +328,7 @@ export JAVA_HOME=<JDK 17>
 | `KeyCandidatesTest`（11） | `KeyCandidates.forSector`（金鑰庫同扇區→其他→上一扇區→base 順序、大寫去重、非法金鑰略過、hex→bytes）、`CardProfile.updateProfileBlock` 邊界、`DumpSync`（完整 dump 建立／覆蓋、部分讀取只更新已讀 block 與金鑰、不覆蓋殘缺 dump、無金鑰不建檔、小 profile 擴充 4K） |
 | `NdefCodecTest`（10） | NDEF 多筆編解碼（TNF、語言碼、URI 前綴表）、prefs 往返 |
 | `ApduScriptTest`（7） | APDU 腳本解析、最長前綴、未命中 null、hex 工具 |
-| `ProfileStoreTest`（6） | `CardProfile` JSON round-trip、`ProfileStore` save/load/list/delete、備份槽 |
+| `ProfileStoreTest`（10） | `CardProfile` JSON round-trip、`ProfileStore` save/load/list/delete、備份槽、有 dump profile 篩選（≥16 bytes）、載入清單項目文字（UID／卡型／扇區數／金鑰數／dump bytes／更新時間）、存回 profile 更新 dump |
 | `ProfileArchiveTest`（6） | 整庫 zip 匯出/匯入 round-trip、同名覆蓋、壞 zip、zip-slip |
 | `WritePlanTest`（12） | 寫卡計畫（trailer 排除／含 trailer、keyA/keyB 選擇、4K 版面）、驗證比對、備份／還原計畫 |
 | `WriteDiffTest`（8） | 寫卡前差異預覽（相同／不同 block、trailer 比對、null／長度不足、空計畫） |
