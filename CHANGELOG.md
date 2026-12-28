@@ -14,6 +14,26 @@
 
 ## 📅 版本歷史
 
+### [4.14.0] - 2026-12-28 - HCE 實機紀錄歷史與規則命中統計
+
+#### 新增
+
+- **HCE 實機紀錄擴充為最近 10 筆（方向 AE）**：`ApduHitLog` 新增 `DEFAULT_HISTORY_LIMIT = 10`、`pushEntry`（回傳新清單不改動傳入清單、最新在 index 0、超過 limit 截掉最舊、`limit <= 0` 回空、`e == null` 仍套用 limit、略過 null）、`encodeHistory`／`decodeHistory`（`\n` 連接 `toStorage`／`\r?\n` 切行、非法／空行略過、順序維持最新在前、`limit` 截斷、不丟例外）、`toDisplayList`（`#N` 編號＋`toDisplay`、跳過 null 且編號連續、`max` 截斷、空清單「尚無實機 APDU 紀錄」）、多筆 `formatSummary(int, int, List<Entry>, TimeZone)`（計數行＋最近 10 筆）；既有單筆 `formatSummary` 保留「最近：」格式；`HceSimulationService` 新增 `KEY_APDU_HISTORY = "apdu_history"`、`recordApduHit`（`synchronized`）同步寫入歷史、`getApduHistory`、`clearApduHitStats` 一併清除；`HceActivity` 實機紀錄顯示最近 10 筆（最新在上、`#1`～`#10`、`txtHceApduLastHit` 多行不截斷、`onCreate`／`onResume` 更新）；`ApduHitLogTest` 13 → 25
+- **APDU 規則命中統計（方向 AG）**：新純邏輯 `ApduRuleStats`（`bump`：`LinkedHashMap` 前綴 hex 大寫正規化 → 命中次數、不改動傳入 map、上限 20 條、超過先淘汰次數最少者（同次數取最早加入者）、既有 key 遞增不淘汰、`maxRules <= 0` 不限制；`encode`／`decode`：`前綴=次數` 依次數 desc、同次數前綴 asc，重複前綴相加、非法行略過、不丟例外；`formatTop`：`1. 前綴 · N 次` 排名；`totalHits`）；`HceSimulationService` 新增 `KEY_APDU_RULE_STATS = "apdu_rule_stats"`、`DEFAULT_RULE_STATS_LIMIT = 20`、`recordApduHit` 僅命中時 bump（未命中不動統計）、`getApduRuleStats`、`clearApduHitStats` 一併移除；`HceActivity`／`activity_hce.xml` 新增 `txtHceApduRuleStats` 顯示「熱門規則（前 5）：」＋`formatTop(stats, 5)`（次數 desc、同次數前綴 asc）；新增 `ApduRuleStatsTest`（21）；測試 212 → 233
+- **測試**：`ApduHitLogTest`（25）、`ApduRuleStatsTest`（21）→ 合計 **233 tests**
+
+#### 變更
+
+- **版本**：versionName 4.13.0 → **4.14.0**、versionCode 22 → **23**
+- **HceActivity 實機區塊**：`txtHceApduLastHit` 改為多行顯示最近 10 筆（`singleLine="false"`、`minLines="1"`、`maxLines="24"`）；新增 `txtHceApduRuleStats`（`maxLines="12"`）；「清除實機紀錄」同時清除最近一次、命中／未命中計數、最近 10 筆歷史與規則統計
+
+#### 文件
+
+- **`activity_help.xml`**：HCE 章節更新為最近 10 筆歷史（最新在上、含命中／未命中、行號、前綴、回應與 APDU）與規則命中統計「熱門規則（前 5）」（依命中次數排序、同次數前綴字母升冪），清除鈕一併清除歷史、計數與規則統計
+- **`README.md`**：HCE 段落補最近 10 筆歷史、`apdu_history`、規則命中統計與 `apdu_rule_stats`；版本資訊新增 v4.14.0 條目（方向 AE＋AG）；專案規模 Java 157 個（另 19 個單元測試檔）；測試章節 233 tests、`ApduHitLogTest`（25）、`ApduRuleStatsTest`（21）
+- **`docs/TESTING.md`**：5.3 HCE 手動驗收補最近 10 筆清單（編號 `#1` 最新在上、超過 10 筆只留最新 10 筆）與規則命中統計（不同規則次數排行、同次數前綴字母升冪、只顯示前 5、未命中不計入、清除歸零、onResume 更新）；版本更新至 v4.14.0（versionCode 23）／233 tests
+
+---
 ### [4.13.0] - 2026-12-28 - APDU 腳本模擬專精與實機命中紀錄
 
 #### 新增
@@ -809,6 +829,7 @@
 
 ## 🔗 版本比較連結
 
+[4.14.0]: https://github.com/js0935/HeliRFID/compare/v4.13.0...v4.14.0
 [4.13.0]: https://github.com/js0935/HeliRFID/compare/v4.12.0...v4.13.0
 [4.12.0]: https://github.com/js0935/HeliRFID/compare/v4.11.0...v4.12.0
 [4.11.0]: https://github.com/js0935/HeliRFID/compare/v4.10.0...v4.11.0

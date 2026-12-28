@@ -6,7 +6,7 @@
 
 一款 Android NFC／RFID 工具箱應用程式：門禁卡讀取與格式轉換、MIFARE Classic 金鑰字典測試／金鑰庫、金鑰恢復（nested / darkside / hardnested）、寫回卡片安全流程、Dump 編輯器、HCE 標籤模擬（多筆 NDEF／自訂 AID・APDU）
 
-[![Version](https://img.shields.io/badge/version-v4.13.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
+[![Version](https://img.shields.io/badge/version-v4.14.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Android](https://img.shields.io/badge/android-6.0%2B-green.svg)](https://developer.android.com/)
 
@@ -44,9 +44,9 @@ HeliRFID 是一款為 Android 設計的 NFC／RFID 工具箱，主打 **門禁�
 
 ### 下載 APK
 
-**最新版本：v4.13.0** (2026-12-28)
+**最新版本：v4.14.0** (2026-12-28)
 
-[📥 下載 v4.13.0 Release APK](https://github.com/js0935/HeliRFID/releases/tag/v4.13.0)（asset：`app-release.apk`）
+[📥 下載 v4.14.0 Release APK](https://github.com/js0935/HeliRFID/releases/tag/v4.14.0)（asset：`app-release.apk`）
 
 ### 安裝步驟
 
@@ -79,7 +79,7 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 5. **將手機靠近讀取器**：另一台 NFC 裝置或讀卡器靠近手機背面即可讀取
 6. **外部寫入（0xD6 UPDATE BINARY）**：讀卡器寫入後，回到模擬頁會顯示「已被外部寫入（時間）」並更新記錄清單
 
-### 自訂 AID / APDU 腳本（v4.5.0；v4.13.0 強化）
+### 自訂 AID / APDU 腳本（v4.5.0；v4.14.0 強化）
 
 在 `HceActivity` 下方「自訂 AID / APDU 腳本」：
 
@@ -119,7 +119,7 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 
 ---
 
-## 金鑰模組（v4.13.0）
+## 金鑰模組（v4.14.0）
 
 | 工具 | 說明 |
 |---|---|
@@ -178,10 +178,11 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 
 ## 版本資訊
 
-### master（v4.13.0 之後，尚未發佈）
+### v4.14.0 (2026-12-28) - HCE 實機紀錄歷史與規則命中統計
 
 - **HCE 實機紀錄擴充為最近 10 筆（方向 AE）**：`ApduHitLog` 新增 `DEFAULT_HISTORY_LIMIT = 10`、`pushEntry`（回傳新清單不改動傳入清單、最新在 index 0、超過 limit 截掉最舊、`limit <= 0` 回空、`e == null` 仍套用 limit）、`encodeHistory`（`\n` 連接 `toStorage`、略過 null／空清單回空字串）、`decodeHistory`（`\r?\n` 切行、非法／空行略過、維持最新在前、`limit > 0` 只取前 limit 筆）、`toDisplayList`（`#N` 編號＋`toDisplay`、跳過 null 且編號連續、`max > 0` 截斷、空清單「尚無實機 APDU 紀錄」）、多筆 `formatSummary(int, int, List<Entry>, TimeZone)`（計數行＋`#1` 最新清單、最多顯示 10 筆）；既有單筆 `formatSummary` 保留「最近：」格式；`HceSimulationService` 新增 `KEY_APDU_HISTORY = "apdu_history"`、`recordApduHit` 同步 push 歷史、`getApduHistory`、`clearApduHitStats` 一併移除歷史；`HceActivity` 實機紀錄改顯示最近 10 筆（`txtHceApduLastHit` 可多行，`onCreate`／`onResume` 刷新），清除鈕同時清歷史與計數
 - **APDU 規則命中統計（方向 AG）**：新純邏輯 `ApduRuleStats`（key 為大寫正規化前綴 hex、value 為命中次數）——`bump`（回傳新 `LinkedHashMap` 不改動傳入 map、前綴去空白／冒號轉大寫、非法前綴原樣回新 map、既有 key +1（null 視 0）、新 key 為 1、`maxRules > 0` 超過上限先淘汰次數最少者（同次數取最早加入者）再放入新 key、既有 key 遞增不觸發淘汰、`maxRules <= 0` 不限制）、`encode`（`前綴=次數` 依次數 desc、同次數前綴 asc，略過 null／空 key 或非正數）、`decode`（`\r?\n` 切行、前綴正規化、次數需正整數、重複前綴相加、非法行略過、不丟例外）、`formatTop`（`1. 前綴 · N 次` 排名、`max` 截斷、空 map「尚無規則命中統計」）、`totalHits`（總和、null／負數視 0）；`HceSimulationService` 新增 `KEY_APDU_RULE_STATS = "apdu_rule_stats"`、`DEFAULT_RULE_STATS_LIMIT = 20`，`recordApduHit`（synchronized）僅在命中時更新統計、新增 `getApduRuleStats`、`clearApduHitStats` 一併移除規則統計；`HceActivity`／`activity_hce.xml` 新增 `txtHceApduRuleStats`（小字 monospace、多行、`maxLines=12`、預設「尚無規則命中統計」），`refreshApduHitStatus` 顯示「熱門規則（前 5）：」＋`formatTop(stats, 5)`，清除鈕同時清規則統計
+- **文件**：`activity_help.xml` HCE 章節、`docs/TESTING.md` 5.3 手動驗收與版本更新（v4.14.0／versionCode 23）同步（最近 10 筆歷史、熱門規則前 5、清除範圍）
 - **測試**：`ApduHitLogTest` 13 → 25、`ApduRuleStatsTest`（21）→ 合計 **233 tests**
 
 ### v4.13.0 (2026-12-28) - APDU 腳本模擬專精與實機命中紀錄
