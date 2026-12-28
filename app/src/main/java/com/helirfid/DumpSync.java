@@ -23,6 +23,45 @@ public class DumpSync {
         public String[] keyB;
     }
 
+    /**
+     * MIFARE Classic 扇區的 trailer block 編號（純邏輯，方向 AJ）：
+     * 0–31 扇區（1K 與 4K 前段）→ sector * 4 + 3；
+     * 32–39 扇區（4K 後段，每扇區 16 blocks）→ 128 + (sector - 32) * 16 + 15；
+     * 超出範圍回 -1。
+     */
+    public static int trailerBlockIndex(int sector) {
+        if (sector < 0 || sector > 39) return -1;
+        if (sector <= 31) return sector * 4 + 3;
+        return 128 + (sector - 32) * 16 + 15;
+    }
+
+    /**
+     * 單一已找到金鑰的讀取結果（nested／darkside／hardnested 寫回金鑰庫用，方向 AJ）：
+     * 只設 keyA 或 keyB 其中一邊，讓既有 profile 另一側金鑰不被覆蓋；
+     * trailerBytes 為 16 bytes 時放進 readBlocks（clone），不加入 completeSectors。
+     * 參數不合法回 null。
+     */
+    public static ReadResult singleKeyResult(int sectorCount, int totalBlocks, int sector,
+                                             String keyHex, boolean isKeyA, byte[] trailerBytes) {
+        String normalized = KeyCandidates.normalize(keyHex);
+        if (sectorCount <= 0 || sector < 0 || sector >= sectorCount || normalized == null) return null;
+        ReadResult rr = new ReadResult();
+        rr.sectorCount = sectorCount;
+        rr.totalBlocks = totalBlocks;
+        rr.keyA = new String[sectorCount];
+        rr.keyB = new String[sectorCount];
+        if (isKeyA) {
+            rr.keyA[sector] = normalized;
+        } else {
+            rr.keyB[sector] = normalized;
+        }
+        int trailerBlock = trailerBlockIndex(sector);
+        if (trailerBytes != null && trailerBytes.length == 16 && trailerBlock >= 0) {
+            rr.readBlocks.put(trailerBlock, trailerBytes.clone());
+        }
+        return rr;
+    }
+
     /** 是否全部扇區都完整讀到（可組完整 dump） */
     public static boolean isComplete(ReadResult rr) {
         return rr != null && rr.sectorCount > 0 && rr.totalBlocks > 0

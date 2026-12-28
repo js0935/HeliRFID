@@ -517,7 +517,7 @@ ACR122U 外接讀卡器：透過 USB 連接 ACR122U，讀取 UID／Sector／完�
                     android:textSize="16sp" android:textStyle="bold"
                     android:textColor="@color/text_highlight"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="字典掃描候選順序：金鑰庫同扇區 keyA／keyB → 金鑰庫其他扇區 → 上一扇區成功金鑰 → 常見／內建／檔案金鑰 → MIFARE 自動金鑰（auto_keys）→ 自訂暴力破解（?? 排最後）；每把金鑰先試 keyA，失敗自動再試 keyB，成功結果標示來源與命中方式（keyA／keyB）。掃描結果以 DumpSync 寫回金鑰庫：更新扇區 keyA／keyB 與已讀取的 trailer block，不覆蓋其他既有 dump block，全新卡片不產生零填充假 dump。另支援 Nested 攻擊、Darkside 攻擊與 hardnested 離線樣本（選檔 → 解 key）；含進度條＋取消鈕，找到的 key 自動寫入金鑰庫並可儲存恢復的金鑰檔。"
+                <TextView android:text="字典掃描候選順序：金鑰庫同扇區 keyA／keyB → 金鑰庫其他扇區 → 上一扇區成功金鑰 → 常見／內建／檔案金鑰 → MIFARE 自動金鑰（auto_keys）→ 自訂暴力破解（?? 排最後）；每把金鑰先試 keyA，失敗自動再試 keyB，成功結果標示來源與命中方式（keyA／keyB）。掃描結果以 DumpSync 寫回金鑰庫：更新扇區 keyA／keyB 與已讀取的 trailer block，不覆蓋其他既有 dump block，全新卡片不產生零填充假 dump。另支援 Nested 攻擊、Darkside 攻擊與 hardnested 離線樣本（選檔 → 解 key）；含進度條＋取消鈕。Nested／Darkside／hardnested 找到並驗證的金鑰統一由 DumpSync 寫回金鑰庫：Nested／Darkside 會嘗試讀取該扇區 trailer 以更新既有 dump 的 trailer block（讀不到就只更新金鑰，不影響已找到結果）；hardnested 貼卡由驗證 dump 取 trailer、離線樣本以 sample.uid 寫入；keyB 只更新 keyB 不覆蓋既有 keyA，全新 profile 不產生零填充假 dump。找到的 key 可儲存恢復的金鑰檔。"
                     android:textSize="14sp" android:textColor="@color/text_body"
                     android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>

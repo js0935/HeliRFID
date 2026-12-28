@@ -524,36 +524,68 @@ public class KeyRecoveryActivity extends AppCompatActivity {
 
     // ── 方向 A：nested / darkside / hardnested 樣本 ──────────
 
-    /** 把找到的金鑰記進結果（並更新畫面） */
-    private void recordKey(int sector, String keyHex, boolean isKeyA) {
+    /**
+     * 把找到的金鑰記進結果（並以 DumpSync 寫回金鑰庫，方向 AJ）。
+     * uid 空／null 或金鑰庫不可用時仍更新畫面，只是不寫入金鑰庫。
+     */
+    private void recordKey(String uid, int sector, String keyHex, boolean isKeyA, byte[] trailerBytes) {
         authKeyHex.put(sector, keyHex);
         authIsKeyA.put(sector, isKeyA);
         recoveredKeys.put(sector, hexToBytes(keyHex));
-        String uid = currentTag != null ? NfcUid.hex(currentTag.getId()) : "";
-        saveProfileKey(uid, sector, keyHex, isKeyA);
+
+        // Nested／Darkside 未提供 trailer 時，嘗試用目前卡片讀該扇區 trailer（失敗不影響已找到的金鑰）。
+        // 僅在目前卡片 UID 與寫入目標一致時才讀，避免離線樣本（sample.uid）誤用旁卡 trailer。
+        if (trailerBytes == null && currentTag != null && uid != null && !uid.isEmpty()) {
+            try {
+                if (uid.equalsIgnoreCase(NfcUid.hex(currentTag.getId()))) {
+                    trailerBytes = readTrailerBytes(currentTag, sector, keyHex, isKeyA);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        boolean savedToStore = false;
+        if (uid != null && !uid.isEmpty()) {
+            try {
+                int sectors = Math.max(lastSectorCount > 0 ? lastSectorCount : 16, sector + 1);
+                DumpSync.ReadResult rr = DumpSync.singleKeyResult(
+                        sectors, sectors * 4, sector, keyHex, isKeyA, trailerBytes);
+                if (rr != null) {
+                    ProfileStore store = profileStore != null ? profileStore : ProfileStore.forContext(this);
+                    savedToStore = DumpSync.apply(store, uid, rr) != null;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
         StringBuilder sb = new StringBuilder();
         sb.append("Sector ").append(sector).append("  找到金鑰（").append(isKeyA ? "Key A" : "Key B").append("）：")
                 .append(keyHex).append('\n');
+        if (savedToStore) sb.append("（已更新金鑰庫）\n");
         recoveryDetails.put(sector, sb.toString());
+        final String added = sb.toString();
         runOnUiThread(() -> {
             btnSave.setEnabled(!recoveredKeys.isEmpty());
-            txtResult.append("\n" + sb.toString());
+            txtResult.append("\n" + added);
         });
     }
 
-    /** 寫進金鑰庫（profile）：nested / darkside / hardnested 找到金鑰時呼叫 */
-    private void saveProfileKey(String uid, int sector, String keyHex, boolean isKeyA) {
-        if (profileStore == null || uid == null || uid.isEmpty()) return;
+    /** 用指定金鑰讀取扇區並取出 trailer block 的 16 bytes；失敗回 null */
+    private static byte[] readTrailerBytes(Tag tag, int sector, String keyHex, boolean isKeyA) {
+        if (tag == null) return null;
         try {
-            CardProfile p = profileStore.load(uid);
-            if (p == null || p.sectorCount <= sector) {
-                int sectors = Math.max(lastSectorCount > 0 ? lastSectorCount : 16, sector + 1);
-                p = new CardProfile(uid, sectors, sectors * 4);
-            }
-            p.ensureSize();
-            p.putKey(sector, isKeyA ? keyHex : null, isKeyA ? null : keyHex);
-            profileStore.save(p);
+            byte[] key = KeyCandidates.hexToBytes(keyHex);
+            if (key == null) return null;
+            byte[] buf = new byte[256 * 16];
+            if (!KeyTester.readSectorWithKey(tag, sector, key, isKeyA, buf)) return null;
+            int idx = DumpSync.trailerBlockIndex(sector);
+            if (idx < 0) return null;
+            int off = idx * 16;
+            if (off + 16 > buf.length) return null;
+            byte[] trailer = new byte[16];
+            System.arraycopy(buf, off, trailer, 0, 16);
+            return trailer;
         } catch (Exception ignored) {
+            return null;
         }
     }
 
@@ -591,7 +623,8 @@ public class KeyRecoveryActivity extends AppCompatActivity {
                             s, targetA, cancel,
                             msg -> runOnUiThread(() -> txtStatus.setText("Nested：" + msg)));
                     if (nr.ok) {
-                        recordKey(s, targetA ? nr.keyA : nr.keyB, targetA);
+                        recordKey(NfcUid.hex(currentTag.getId()), s, targetA ? nr.keyA : nr.keyB,
+                                targetA, null);
                         found++;
                         break;
                     }
@@ -644,7 +677,8 @@ public class KeyRecoveryActivity extends AppCompatActivity {
                     DarksideAttack.Result dr = DarksideAttack.attack(currentTag, s, targetA, cancel,
                             msg -> runOnUiThread(() -> txtStatus.setText("Darkside：" + msg)));
                     if (dr.ok) {
-                        recordKey(s, targetA ? dr.keyA : dr.keyB, targetA);
+                        recordKey(NfcUid.hex(currentTag.getId()), s, targetA ? dr.keyA : dr.keyB,
+                                targetA, null);
                         found++;
                         break;
                     }
@@ -740,16 +774,23 @@ public class KeyRecoveryActivity extends AppCompatActivity {
                         boolean okB = !okA && KeyTester.readSectorWithKey(tag, sample.sector, kb, false, dump);
                         if (okA || okB) {
                             sb.append("  ✓ 卡片驗證通過（").append(okA ? "Key A" : "Key B").append("）");
-                            recordKey(sample.sector, k, okA);
+                            byte[] trailerBytes = null;
+                            int ti = DumpSync.trailerBlockIndex(sample.sector);
+                            if (ti >= 0) {
+                                int off = ti * 16;
+                                if (off + 16 <= dump.length) {
+                                    trailerBytes = new byte[16];
+                                    System.arraycopy(dump, off, trailerBytes, 0, 16);
+                                }
+                            }
+                            recordKey(NfcUid.hex(tag.getId()), sample.sector, k, okA, trailerBytes);
                             verified++;
                         } else {
                             sb.append("  ✗ 卡片驗證失敗（可能不是這張卡）");
                         }
                     } else {
                         sb.append("  （未貼卡，僅顯示結果）");
-                        authKeyHex.put(sample.sector, k);
-                        authIsKeyA.put(sample.sector, true);
-                        saveProfileKey(sample.uid, sample.sector, k, true);
+                        recordKey(sample.uid, sample.sector, k, true, null);
                         verified++;
                     }
                     sb.append('\n');
