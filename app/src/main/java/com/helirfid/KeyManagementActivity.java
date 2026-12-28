@@ -62,6 +62,7 @@ public class KeyManagementActivity extends BaseNfcActivity {
     // ── 字典測試（方向 A）──────────────────────────────
     Button btnScanDictTest, btnLoadDictFile, btnExportMfd, btnExportKeys;
     TextView txtDictTestResult;
+    android.widget.CheckBox chkQuickMode;
     private Tag currentTag;
     private boolean waitingTag = false;
     private final List<String> extraKeys = new ArrayList<>();   // 從 .keys / .mfd 載入
@@ -82,6 +83,7 @@ public class KeyManagementActivity extends BaseNfcActivity {
         btnExportMfd = findViewById(R.id.btnExportMfd);
         btnExportKeys = findViewById(R.id.btnExportKeys);
         txtDictTestResult = findViewById(R.id.txtDictTestResult);
+        chkQuickMode = findViewById(R.id.chkQuickMode);
 
         profileStore = ProfileStore.forContext(this);
         btnKeyLibrary = findViewById(R.id.btnKeyLibrary);
@@ -573,11 +575,14 @@ public class KeyManagementActivity extends BaseNfcActivity {
         dict.addAll(auto);
         dict.addAll(extraKeys);
         final int autoCount = auto.size();
+        final boolean quick = chkQuickMode != null && chkQuickMode.isChecked();
         txtDictTestResult.setText("字典測試中…（" + dict.size() + " 把金鑰"
-                + (autoCount > 0 ? "，含 auto_keys " + autoCount + " 把" : "") + "）");
+                + (autoCount > 0 ? "，含 auto_keys " + autoCount + " 把" : "")
+                + (quick ? "，快速模式：前 " + KeyTester.QUICK_LIMIT + " 把＋上一扇區 key" : "") + "）");
         new Thread(() -> {
             final KeyTester.Result r = KeyTester.test(tag, dict,
-                    msg -> runOnUiThread(() -> txtDictTestResult.setText("字典測試：" + msg)));
+                    msg -> runOnUiThread(() -> txtDictTestResult.setText("字典測試：" + msg)),
+                    null, quick);
             lastTestResult = r;
             saveProfileFromResult(r);
             final String saved = lastProfileSaved;
@@ -588,16 +593,20 @@ public class KeyManagementActivity extends BaseNfcActivity {
                 }
                 StringBuilder sb = new StringBuilder();
                 sb.append("UID ").append(r.uid).append(" · ").append(r.sectorCount).append(" 扇區 / ")
-                        .append(r.blockCount).append(" block\n");
+                        .append(r.blockCount).append(" block")
+                        .append(quick ? "（快速模式）" : "").append('\n');
                 sb.append("找到 ").append(r.found.size()).append("/").append(r.sectorCount)
                         .append(" 扇區 · 試 ").append(r.triedKeys).append(" 次 · ").append(r.elapsedMs).append(" ms\n");
-                for (KeyTester.Found f : r.found) {
+                // 依扇區排序後顯示，標出 keyA／keyB 命中
+                List<KeyTester.Found> sorted = new ArrayList<>(r.found);
+                sorted.sort((x, y) -> Integer.compare(x.sector, y.sector));
+                for (KeyTester.Found f : sorted) {
                     sb.append(String.format(Locale.US, "S%02d ", f.sector));
-                    if (f.keyA != null) sb.append("A=").append(f.keyA).append(' ');
-                    if (f.keyB != null) sb.append("B=").append(f.keyB);
+                    if (f.keyA != null) sb.append("A=").append(f.keyA).append("（keyA 命中）").append(' ');
+                    if (f.keyB != null) sb.append("B=").append(f.keyB).append("（keyB 命中）");
                     sb.append('\n');
                 }
-                if (r.found.isEmpty()) sb.append("（字典沒中；可載入自訂 .keys / .mfd）\n");
+                if (r.found.isEmpty()) sb.append("（字典沒中；可載入自訂 .keys / .mfd，或關閉快速模式再試）\n");
                 if (!saved.isEmpty()) sb.append(saved).append('\n');
                 txtDictTestResult.setText(sb.toString());
             });

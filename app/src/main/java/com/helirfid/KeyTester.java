@@ -343,20 +343,117 @@ public class KeyTester {
 
     public interface Progress { void onProgress(String msg); }
 
+    /** 快速模式只試前 N 把常見金鑰（＋上一扇區成功的 key） */
+    public static final int QUICK_LIMIT = 20;
+
+    /**
+     * 組出某扇區的候選順序（純邏輯，可單元測試）：
+     * 1) 上一扇區成功的 key（lastGoodKey）最優先
+     * 2) 已找到的金鑰快取（cache，最近找到的排前面）
+     * 3) 完整字典（quickMode = true 時只取前 QUICK_LIMIT 把）
+     * 全部去重（大寫）。
+     */
+    public static List<String> buildCandidates(List<String> keys, String lastGoodKey,
+                                               List<String> cache, boolean quickMode) {
+        java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
+        if (lastGoodKey != null && !lastGoodKey.isEmpty()) {
+            out.add(lastGoodKey.toUpperCase(java.util.Locale.US));
+        }
+        if (cache != null) {
+            for (String k : cache) {
+                if (k != null && !k.isEmpty()) out.add(k.toUpperCase(java.util.Locale.US));
+            }
+        }
+        if (keys != null) {
+            int limit = quickMode ? Math.min(QUICK_LIMIT, keys.size()) : keys.size();
+            for (int i = 0; i < limit; i++) {
+                String k = keys.get(i);
+                if (k != null && k.length() == 12) out.add(k.toUpperCase(java.util.Locale.US));
+            }
+        }
+        return new ArrayList<>(out);
+    }
+
+    /** 進度文字（含「本扇區已試」）：sector x/y · 本扇區 N 把 · 累計 M 把 · 找到 K */
+    public static String progressLineDetail(int sector, int totalSectors, int sectorTried,
+                                            int totalTried, int foundSectors) {
+        return "sector " + sector + "/" + totalSectors
+                + " · 本扇區 " + sectorTried + " 把 · 累計 " + totalTried + " 把 · 找到 " + foundSectors;
+    }
+
+    /** 嘗試一把候選 key：回傳 0=沒中、1=keyA 命中、2=keyB 命中 */
+    public interface CandidateTrier {
+        int tryKey(String keyHex);
+    }
+
+    /** 候選嘗試進度回呼（tried = 本次已試把數，含這一把；total = 候選總數） */
+    public interface StepListener {
+        void onStep(int tried, int total);
+    }
+
+    /** runCandidates 的結果（純資料） */
+    public static class CandidateRun {
+        public int tried;
+        public boolean cancelled;
+        public String matchedKey;
+        public int hit;   // 0=沒中、1=keyA、2=keyB
+    }
+
+    /**
+     * 候選清單逐一嘗試（純邏輯，可單元測試）：
+     * 每次嘗試前先檢查 cancel（已取消就不試）、命中或取消即停。
+     * listener 可為 null。
+     */
+    public static CandidateRun runCandidates(List<String> candidates,
+                                             java.util.concurrent.atomic.AtomicBoolean cancel,
+                                             CandidateTrier trier, StepListener listener) {
+        CandidateRun run = new CandidateRun();
+        if (candidates == null) return run;
+        for (String k : candidates) {
+            if (cancel != null && cancel.get()) { run.cancelled = true; break; }
+            run.tried++;
+            if (listener != null) listener.onStep(run.tried, candidates.size());
+            int hit = trier == null ? 0 : trier.tryKey(k);
+            if (hit != 0) { run.hit = hit; run.matchedKey = k; break; }
+        }
+        return run;
+    }
+
+    /** 把成功命中的 key 移到快取最前面（最近找到的優先，大寫去重） */
+    public static void promoteKey(List<String> cache, String keyHex) {
+        if (cache == null || keyHex == null || keyHex.isEmpty()) return;
+        String k = keyHex.toUpperCase(java.util.Locale.US);
+        cache.remove(k);
+        cache.add(0, k);
+    }
+
     /** 逐扇區試字典（key A / key B），找到就讀該扇區進 dump */
     public static Result test(Tag tag, List<String> keys, Progress p) {
-        return test(tag, keys, p, null);
+        return test(tag, keys, p, null, false);
     }
 
     /** 同上，額外支援取消（AtomicBoolean cancel） */
     public static Result test(Tag tag, List<String> keys, Progress p,
                               java.util.concurrent.atomic.AtomicBoolean cancel) {
+        return test(tag, keys, p, cancel, false);
+    }
+
+    /**
+     * 字典測試主流程（方向 K：加速）
+     * - 每扇區先試「上一扇區成功的 key」（keyA／keyB 各自記）
+     * - 再試「已找到金鑰快取」→ 完整字典（quickMode 只試前 QUICK_LIMIT 把）
+     * - 支援 cancel 與進度（含本扇區／累計已試數量）
+     */
+    public static Result test(Tag tag, List<String> keys, Progress p,
+                              java.util.concurrent.atomic.AtomicBoolean cancel, boolean quickMode) {
         Result r = new Result();
         r.uid = NfcUid.hex(tag.getId());
         MifareClassic mfc = MifareClassic.get(tag);
         if (mfc == null) { r.isMifareClassic = false; return r; }
         r.isMifareClassic = true;
         long t0 = System.currentTimeMillis();
+        final List<String> foundCache = new ArrayList<>();   // 已找到的金鑰（最近找到的排前面）
+        String lastGoodA = null, lastGoodB = null;           // 上一扇區成功的 keyA / keyB
         try {
             mfc.connect();
             r.sectorCount = mfc.getSectorCount();
@@ -367,25 +464,68 @@ public class KeyTester {
                 if (cancel != null && cancel.get()) { r.cancelled = true; break; }
                 Found f = new Found();
                 f.sector = s;
-                for (String kHex : keys) {
-                    if (cancel != null && cancel.get()) { r.cancelled = true; break; }
-                    byte[] k = NfcUid.fromHex(kHex);
-                    if (k.length != 6) continue;
+                int sectorTried = 0;
+
+                // 1) 先試上一扇區成功的 key（keyA / keyB 各自記）
+                if (lastGoodA != null) {
+                    sectorTried++;
                     r.triedKeys++;
-                    boolean okA = false;
-                    try { okA = mfc.authenticateSectorWithKeyA(s, k); } catch (Exception ignored) {}
-                    if (okA) {
-                        f.keyA = kHex;
-                    } else {
-                        try {
-                            if (mfc.authenticateSectorWithKeyB(s, k)) f.keyB = kHex;
-                        } catch (Exception ignored) {}
+                    try {
+                        if (mfc.authenticateSectorWithKeyA(s, NfcUid.fromHex(lastGoodA))) f.keyA = lastGoodA;
+                    } catch (Exception ignored) {}
+                }
+                if (f.keyA == null && lastGoodB != null) {
+                    sectorTried++;
+                    r.triedKeys++;
+                    try {
+                        if (mfc.authenticateSectorWithKeyB(s, NfcUid.fromHex(lastGoodB))) f.keyB = lastGoodB;
+                    } catch (Exception ignored) {}
+                }
+
+                // 2) 候選清單（快取優先 → 完整字典／快速模式前 20 把）
+                if (f.keyA == null && f.keyB == null) {
+                    final int sector = s;
+                    final int baseTried = sectorTried;
+                    List<String> all = buildCandidates(keys, null, foundCache, quickMode);
+                    List<String> cands = new ArrayList<>();
+                    for (String kHex : all) {
+                        if (kHex.equals(lastGoodA) || kHex.equals(lastGoodB)) continue;   // 已試過
+                        cands.add(kHex);
                     }
-                    if (f.keyA != null || f.keyB != null) break;
+                    CandidateRun run = runCandidates(cands, cancel, kHex -> {
+                        byte[] k = NfcUid.fromHex(kHex);
+                        if (k == null || k.length != 6) return 0;
+                        try {
+                            if (mfc.authenticateSectorWithKeyA(sector, k)) return 1;
+                        } catch (Exception ignored) {}
+                        try {
+                            if (mfc.authenticateSectorWithKeyB(sector, k)) return 2;
+                        } catch (Exception ignored) {}
+                        return 0;
+                    }, (tried, total) -> {
+                        // 節流：每 16 把更新一次進度，避免 UI 被洗版
+                        if (p != null && (tried == 1 || tried % 16 == 0)) {
+                            p.onProgress(progressLineDetail(sector + 1, r.sectorCount,
+                                    baseTried + tried, r.triedKeys + tried, r.found.size()));
+                        }
+                    });
+                    sectorTried += run.tried;
+                    r.triedKeys += run.tried;
+                    if (run.cancelled) { r.cancelled = true; break; }
+                    if (run.hit == 1) f.keyA = run.matchedKey;
+                    else if (run.hit == 2) f.keyB = run.matchedKey;
                 }
                 if (r.cancelled) break;
                 if (f.keyA != null || f.keyB != null) {
                     r.found.add(f);
+                    if (f.keyA != null) {
+                        lastGoodA = f.keyA;
+                        promoteKey(foundCache, f.keyA);
+                    }
+                    if (f.keyB != null) {
+                        lastGoodB = f.keyB;
+                        promoteKey(foundCache, f.keyB);
+                    }
                     try {
                         int first = mfc.sectorToBlock(s);
                         int blocks = mfc.getBlockCountInSector(s);
@@ -399,7 +539,7 @@ public class KeyTester {
                     } catch (Exception ignored) {}
                 }
                 if (p != null) {
-                    p.onProgress(progressLine(s + 1, r.sectorCount, r.triedKeys, r.found.size()));
+                    p.onProgress(progressLineDetail(s + 1, r.sectorCount, sectorTried, r.triedKeys, r.found.size()));
                 }
             }
         } catch (Exception ignored) {

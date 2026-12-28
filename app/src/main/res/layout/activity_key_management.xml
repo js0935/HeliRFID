@@ -30,6 +30,14 @@
         android:layout_marginBottom="6dp"
         android:backgroundTint="@color/btn_blue"/>
 
+    <CheckBox
+        android:id="@+id/chkQuickMode"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="6dp"
+        android:text="快速模式（只試常見前 20 把＋上一扇區成功的 key）"
+        android:textSize="12sp"/>
+
     <LinearLayout
         android:orientation="horizontal"
         android:layout_width="match_parent"
