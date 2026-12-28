@@ -6,7 +6,7 @@
 
 一款 Android NFC／RFID 工具箱應用程式：門禁卡讀取與格式轉換、MIFARE Classic 金鑰字典測試／金鑰庫、金鑰恢復（nested / darkside / hardnested）、寫回卡片安全流程、Dump 編輯器、HCE 標籤模擬（多筆 NDEF／自訂 AID・APDU）
 
-[![Version](https://img.shields.io/badge/version-v4.16.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
+[![Version](https://img.shields.io/badge/version-v4.17.0-blue.svg)](https://github.com/js0935/HeliRFID/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Android](https://img.shields.io/badge/android-6.0%2B-green.svg)](https://developer.android.com/)
 
@@ -28,7 +28,13 @@ HeliRFID 是一款為 Android 設計的 NFC／RFID 工具箱，主打 **門禁�
 - **Memory Dump／NFC 寫入金鑰庫整合**：同 UID profile 金鑰優先（keyA 再 keyB）、Memory Dump 背景讀取＋進度列／狀態文字／取消鈕（保留已讀 block 與已命中金鑰、離開畫面自動取消），完成後更新金鑰庫 dump；**匯出 `.bin` 為原始二進位**（16 bytes/block、block 對齊、失敗／跳號補 00、不輸出失敗文字列）、**`.eml` 為標準文字格式**（`+Sector:` 標頭＋每 block 一行 32 碼 hex，可被 Dump 編輯器重新匯入）；NFC 寫入 block 成功後更新同 UID profile dump；WriteActivity 所有寫入動作（Classic 區塊／NDEF／UL 頁面／UID clone／Block 0／NTAG 密碼・解除・鎖定・格式化）都在背景執行並共用進度列／取消鈕
 - **HCE 標籤模擬**：將手機模擬為 NDEF Type 4 Tag（**多筆**文字／網址／電話／簡訊、外部 0xD6 寫入回寫清單）；自訂 AID／APDU 腳本（預設 `A0000002471001`，未命中回 `6D00`；行首／行尾 `#`、`//` 註解、儲存前驗證錯誤行、App 內即時測試 APDU、實機 APDU 命中紀錄與清除、四組預設 AID／APDU 範本（NDEF Type 4／EMV Visa／ISO 7816／門禁自訂，載入只填入編輯區、不自動儲存））
 - **標籤資訊與安全**：進階標籤資訊（TagInfo）、NTAG 密碼／簽章／原廠檢查、魔術卡偵測、標籤安全檢查
-- **App 內使用說明**：主頁「說明」依目前版本顯示完整功能、工具箱 28 項與已知限制
+- **App 內使用說明**：主頁「說明」依目前版本動態顯示，共十章：使用前須知與快速上手、基本操作、主畫面功能、工具箱 5 大類 28 項、金鑰模組（含多字典統計／缺漏扇區／下一步建議／hardnested 樣本格式）、寫回卡片、Dump 編輯器、HCE（含 4 個 APDU 範本與腳本規格）、已知限制、注意事項與法律免責、快速排錯；金鑰模組附完整 hardnested 樣本範例
+
+### 本次更新亮點（v4.17.0）
+
+- **HCE APDU 範本（方向 AO）**：HCE 自訂 AID／APDU 腳本新增「載入範本」，內建 4 個可直接使用的範本（NDEF Type 4 基本、EMV 支付 Visa AID、ISO 7816 通用選卡、門禁自訂 AID 起手式）；選取只填入編輯區，按「儲存 APDU 腳本」才驗證並註冊 AID。
+- **金鑰恢復徹底化（方向 AP）**：結果區顯示候選字典去重統計、缺漏扇區摘要（連續 3 個以上壓縮為 a–b）與下一步建議；多個 `.keys` 檔載入時統計重複／無效 token；新增純邏輯 `KeyRecoveryPlanner` 與 16 個單元測試。
+- **軟體說明全面擴充（方向 AQ）**：App 內說明改寫為十章並新增「快速排錯」、hardnested 樣本格式完整說明與 4 個 APDU 範本清單；README、CHANGELOG、GitHub Release 說明同步詳細撰寫。
 
 ---
 
@@ -44,9 +50,11 @@ HeliRFID 是一款為 Android 設計的 NFC／RFID 工具箱，主打 **門禁�
 
 ### 下載 APK
 
-**最新版本：v4.16.0** (2026-12-28)
+**最新版本：v4.17.0** (2026-12-28)
 
-[📥 下載 v4.16.0 Release APK](https://github.com/js0935/HeliRFID/releases/tag/v4.16.0)（asset：`app-release.apk`）
+[📥 下載 v4.17.0 Release APK](https://github.com/js0935/HeliRFID/releases/tag/v4.17.0)（asset：`app-release.apk`）
+
+> 從 v4.16.0 升級可直接覆蓋安裝（相同簽章）；版本序號 26，支援 Android 6.0 以上。
 
 ### 安裝步驟
 
@@ -94,7 +102,7 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 - **行內註解**：每行先切除第一個 `#` 或 `//` 之後的內容；行尾註解不會被吃進回應（`00A40400=9000 # select` → 回應 `9000`）
 - **嚴格解析**：只允許 hex 字元與空白／冒號 `:` 作為分隔；前綴需非空、偶數長度，回應可為空但需為偶數 hex
 - **儲存前驗證**：錯誤行會以「第 N 行：原因」列出（最多 10 行，超過加「…其餘 K 行」），可選「仍要儲存」（狀態列加註「已略過 N 行錯誤」）或「取消」
-- **載入範本（方向 AO，master 未發佈）**：按「載入範本」提供 4 個可直接用的預設範本——NDEF Type 4 基本（`D2760000850101`）、EMV 支付（Visa AID，`A0000000031010`）、ISO 7816 通用選卡（`A0000006472F0001`）、門禁自訂 AID 起手式（`F001020304050607`）；選取只填入 AID 與腳本編輯區（狀態列顯示「已載入範本…（尚未儲存，請確認後按儲存 APDU 腳本）」、清空測試結果），不自動儲存、不註冊 AID、不動實機紀錄／統計；可再自行修改指令與回應，確認後按「儲存 APDU 腳本」才會驗證並註冊 AID。
+- **載入範本（v4.17.0，方向 AO）**：按「載入範本」提供 4 個可直接用的預設範本——NDEF Type 4 基本（`D2760000850101`）、EMV 支付（Visa AID，`A0000000031010`）、ISO 7816 通用選卡（`A0000006472F0001`）、門禁自訂 AID 起手式（`F001020304050607`）；選取只填入 AID 與腳本編輯區（狀態列顯示「已載入範本…（尚未儲存，請確認後按儲存 APDU 腳本）」、清空測試結果），不自動儲存、不註冊 AID、不動實機紀錄／統計；可再自行修改指令與回應，確認後按「儲存 APDU 腳本」才會驗證並註冊 AID。
 - **App 內即時測試**：在編輯區下方輸入 APDU 按「測試 APDU（用上方目前腳本）」，直接以編輯區目前內容（不必先儲存）顯示「命中第 N 行規則（前綴 …）→ 回應 …」、「未命中任何規則 → 服務會回 6D00」或「APDU 格式錯誤（需為非空、偶數長度的 hex）」
 - **AID 驗證**：需 5–16 bytes 的 hex（10–32 碼，可含空白／冒號）；留空使用預設 `A0000002471001`；輸入其他 AID 按儲存會嘗試 `CardEmulation.registerAidsForService()`，失敗會提示只能用預設 AID
 - **實機 APDU 命中紀錄**：`HceApduService` 每次被外部讀卡機／另一支手機打到都會記錄命中／未命中（時間、命中第 N 行、前綴、回應、APDU，存於 `hce_v5` 的 `apdu_last_hit`／`apdu_hit_count`／`apdu_miss_count`／`apdu_history`／`apdu_rule_stats`）；`HceSimulationService` 保留最近 10 筆歷史（`recordApduHit` 同步 push、`getApduHistory` 讀取）與規則命中統計（僅命中計入、`ApduRuleStats.bump` 上限 20 條前綴、`getApduRuleStats` 讀取），`clearApduHitStats` 一併清除歷史、計數與統計；`HceActivity` 下方顯示「實機 APDU 紀錄：命中 X · 未命中 Y」＋編號清單 `#1`～`#10`（最新在上）＋「熱門規則（前 5）：」規則命中統計排行（依命中次數排序、同次數依前綴字母升冪，`onCreate`／`onResume` 更新，不必看 logcat），按「清除實機紀錄」清除歷史、計數與規則統計
@@ -120,7 +128,7 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 
 ---
 
-## 金鑰模組（v4.15.0）
+## 金鑰模組（v4.17.0）
 
 | 工具 | 說明 |
 |---|---|
@@ -179,12 +187,14 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 
 ## 版本資訊
 
-### master（v4.16.0 之後，尚未發佈）
+### v4.17.0 (2026-12-28) - HCE APDU 範本、金鑰恢復徹底化與使用說明全面擴充
 
-- **金鑰恢復徹底化（方向 AP）**：新增純邏輯 `KeyRecoveryPlanner`（不 import Android）：`DictionaryMerge`／`merge(hexKeys, labels)`（`KeyCandidates.normalize` 正規化大寫、去重、保留首次出現與首個來源標籤（首次為空也不覆蓋）、統計 `total`／`unique`／`invalid`／`duplicates`、回傳不可修改清單與 map、不改動傳入清單）、`missingSectors(sectorCount, found)`（0..sectorCount-1 缺漏扇區升冪，found 超界／負數／null 安全、sectorCount <= 0 回空清單）、`formatSectorList`（排序去重、連續 ≥3 壓縮 `a–b`、2 個以逗號分隔、空或全負數回「無」）、`missingSummary`（「已找到 x/y 扇區 · 尚缺 N 個：…」／「全部 y 個扇區已找到金鑰」／sectorCount <= 0「尚未取得扇區數（請貼卡掃描）」）、`nextStep`（0 扇區→先掃卡；0 把→Darkside／hardnested；部分→Nested／hardnested；全部→可寫回金鑰庫或儲存；foundCount 夾在 0..sectorCount）；`KeyDictionary.ParseStats`／`parseKeysTextStats`（解析 `.keys` 文字統計 `validCount`／`invalidCount`／`duplicateCount`，大寫去重保留首次順序、回傳不可修改清單）；`KeyManager.loadKeysStats`（UTF-8 讀檔，`loadKeys` 改走同一解析）；`KeyRecoveryActivity`：載入多個 `.keys` 統計重複／無效並顯示於狀態列、字典候選以 `KeyRecoveryPlanner.merge` 去重統計並於結果顯示「候選字典：T 把 · 去重後 U 把 · 無效 I 已略過」、掃描／Nested／Darkside／hardnested（已掃描目前卡片時）結果附缺漏扇區摘要與建議下一步；`KeyDictionaryTest` 7 → 10、新增 `KeyRecoveryPlannerTest`（16）→ 測試 293 → **312 tests**；版本維持 4.16.0／versionCode 25（未發佈）
-- **文件（方向 AP）**：`activity_help.xml` 金鑰恢復段補缺漏扇區／下一步建議／字典去重統計；`docs/TESTING.md` 3.7 補手動驗收（多檔 `.keys` 狀態列統計、結果候選字典統計、缺漏扇區壓縮、下一步建議、Nested／Darkside 完成狀態、hardnested 附摘要）與測試數 312；`README.md` 金鑰模組列表與金鑰恢復段、測試章節 312 tests 與 `KeyRecoveryPlannerTest`（16）／`KeyDictionaryTest`（10）、專案規模 Java 161 個／測試檔 24 個
-- **HCE 自訂 AID／APDU 腳本加入「載入範本」（方向 AO）**：新增純邏輯 `ApduTemplates`（不 import Android）：`Template`（`name`／`note`／`aidHex`／`script`）、`all()`（不可修改清單，提供 4 個可直接用範本：NDEF Type 4 基本 `D2760000850101`、EMV 支付（Visa AID） `A0000000031010`、ISO 7816 通用選卡 `A0000006472F0001`、門禁自訂 AID 起手式 `F001020304050607`；每個 script 通過 `ApduScript.validate` 且有 `00A40400` 選 AID 規則）、`findByName(name)`（名稱完全相符，null／找不到回 null）；`activity_hce.xml` 新增 `btnHceApduTemplate`「載入範本」；`HceActivity.showTemplatePicker()` 以 AlertDialog 標題「APDU 範本」列出 4 個「name — note」選項與取消鈕，`applyTemplate(t)` 只填入 AID／腳本編輯區、狀態列顯示「已載入範本「name」（尚未儲存，請確認後按儲存 APDU 腳本）」、清空測試 APDU 結果，不自動儲存／註冊 AID／動實機紀錄或統計；新增 `ApduTemplatesTest`（11）→ 測試 282 → **293 tests**；版本維持 4.16.0／versionCode 25（未發佈）
-- **文件（方向 AO）**：`activity_help.xml` HCE 章節補「載入範本」四個範本、只填入編輯區（尚未儲存）、按「儲存 APDU 腳本」才驗證並註冊 AID、可自行修改；`README.md` HCE 段落與核心功能列補 APDU 範本、測試章節 293 tests 與 `ApduTemplatesTest`（11）、專案規模 Java 160 個／測試檔 23 個；`docs/TESTING.md` 5.3 HCE 補手動驗收（4 個範本、NDEF 範本填入與狀態列、取消不改編輯區、儲存後規則數與 AID 註冊結果、測試 APDU 回 9000、實機紀錄／統計不變）與測試數 293
+- **HCE 自訂 AID／APDU 腳本加入「載入範本」（方向 AO）**：新增純邏輯 `ApduTemplates`（純 Java、不 import Android，可單元測試）：`Template`（`name`／`note`／`aidHex`／`script`）、`all()`（不可修改清單，提供 4 個可直接用範本：**NDEF Type 4 基本** `D2760000850101`（選 NDEF App、選 CC E103、讀 CC）、**EMV 支付（Visa AID）** `A0000000031010`（選 AID、GET PROCESSING OPTIONS 示範）、**ISO 7816 通用選卡** `A0000006472F0001`（選卡、讀取二進位範例）、**門禁自訂 AID 起手式** `F001020304050607`（選自訂 AID、自訂指令 `8050000004` 範例）；每個 script 通過 `ApduScript.validate` 且含 `00A40400` 選 AID 規則）、`findByName(name)`（名稱完全相符，null／找不到回 null）；`activity_hce.xml` 新增 `btnHceApduTemplate`「載入範本」；`HceActivity.showTemplatePicker()` 以 AlertDialog 標題「APDU 範本」列出 4 個「name — note」選項與取消鈕，`applyTemplate(t)` 只填入 AID／腳本編輯區、狀態列顯示「已載入範本「name」（尚未儲存，請確認後按儲存 APDU 腳本）」、清空測試 APDU 結果，不自動儲存／不註冊 AID／不動實機紀錄與統計；新增 `ApduTemplatesTest`（11）
+- **金鑰恢復徹底化（方向 AP）**：新增純邏輯 `KeyRecoveryPlanner`（不 import Android）：`DictionaryMerge`／`merge(hexKeys, labels)`（`KeyCandidates.normalize` 正規化大寫、去重、保留首次出現與首個來源標籤（首次為空也不覆蓋）、統計 `total`／`unique`／`invalid`／`duplicates`、回傳不可修改清單與 map、不改動傳入清單）、`missingSectors(sectorCount, found)`（0..sectorCount-1 缺漏扇區升冪，found 超界／負數／null 安全、sectorCount <= 0 回空清單）、`formatSectorList`（排序去重、連續 ≥3 壓縮 `a–b`、2 個以逗號分隔、空或全負數回「無」）、`missingSummary`（「已找到 x/y 扇區 · 尚缺 N 個：…」／「全部 y 個扇區已找到金鑰」／sectorCount <= 0「尚未取得扇區數（請貼卡掃描）」）、`nextStep`（0 扇區→先掃卡；0 把→Darkside／hardnested；部分→Nested／hardnested；全部→可寫回金鑰庫或儲存；foundCount 夾在 0..sectorCount）；`KeyDictionary.ParseStats`／`parseKeysTextStats`（解析 `.keys` 文字統計 `validCount`／`invalidCount`／`duplicateCount`，大寫去重保留首次順序、回傳不可修改清單）；`KeyManager.loadKeysStats`（UTF-8 讀檔，`loadKeys` 改走同一解析）；`KeyRecoveryActivity`：載入多個 `.keys` 統計重複／無效並顯示於狀態列、字典候選以 `KeyRecoveryPlanner.merge` 去重統計並於結果顯示「候選字典：T 把 · 去重後 U 把 · 無效 I 已略過」、掃描／Nested／Darkside／hardnested（已掃描目前卡片時）結果附缺漏扇區摘要與建議下一步、Nested／Darkside 完成狀態列附缺漏摘要；`KeyDictionaryTest` 7 → 10、新增 `KeyRecoveryPlannerTest`（16）
+- **App 內使用說明全面擴充（方向 AQ）**：`activity_help.xml` 擴充為十章——新增「使用前須知與快速上手」（版本動態顯示、首次使用步驟、建議金鑰恢復流程、安全前提）；金鑰模組補自訂字典檔位置與格式、多字典載入統計、缺漏扇區摘要與下一步建議、Nested／Darkside／hardnested 流程與結果寫回規則，並新增「hardnested 樣本檔格式（KEY=VALUE）」卡片（範例、`auth=nt:ntEnc:par` 欄位定義、512 筆上限、2 筆不同 nt 才易收斂、外部工具輸出需轉檔）；HCE 章節改為條列並詳列 4 個 APDU 範本的 AID／指令／示範回應與載入規則；已知限制補 hardnested 格式限制、CPU 求解、HCE 0xD6 offset 0、APDU 靜態回應、本機資料備份提醒；新增「十、快速排錯」涵蓋貼卡、字典、Nested／Darkside、hardnested 匯入、金鑰庫、HCE、APDU 未命中、Dump 匯入、寫回失敗與金鑰庫備份
+- **GitHub 說明與文件（方向 AQ）**：`README.md` 更新版本徽章／最新版本／下載連結與「本次更新亮點（v4.17.0）」，金鑰模組與 HCE 段落更新，版本資訊改為正式 v4.17.0 條目，測試章節維持 312 tests（`KeyDictionaryTest` 10、`KeyRecoveryPlannerTest` 16、`ApduTemplatesTest` 11）、專案規模 Java 161 個／測試檔 24 個；`CHANGELOG.md` 新增 4.17.0 詳細條目；`docs/TESTING.md` 更新版本 v4.17.0（versionCode 26）、App 版號範例（`v4.17.0 (26)`）與說明頁十章節驗收；GitHub Release 說明詳細列出功能、檔案、測試與驗證資訊
+- **測試**：`KeyDictionaryTest` 7 → 10、`KeyRecoveryPlannerTest`（16）、`ApduTemplatesTest`（11），合計 **312 tests**（24 個測試檔）
+- **版本與發佈**：versionName 4.16.0 → **4.17.0**、versionCode 25 → **26**；`./gradlew test`（312 tests, 0 failures）、`assembleDebug`／`assembleRelease` BUILD SUCCESSFUL；Release APK 上傳至 GitHub Releases（asset：`app-release.apk`）
 
 ### v4.16.0 (2026-12-28) - Memory Dump 讀取進度取消與匯出匯入互通
 
@@ -392,7 +402,7 @@ export JAVA_HOME=<JDK 17>
 | `WriteDiffTest`（8） | 寫卡前差異預覽（相同／不同 block、trailer 比對、null／長度不足、空計畫） |
 | `WriteBackFlowTest`（7） | 共用寫回流程純邏輯：`sectorsForBlocks`（只收 1K 64／4K 256）、確認框訊息、trailer 二次確認（UID／`WRITE TRAILER` 忽略大小寫）、差異預覽提醒、備份 profile、寫入／還原結果與「是否詢問備份還原」規則 |
 | `DumpViewTest`（9） | block hex/ascii、`setBlockHex`、value block 解碼、trailer（keyA/access bits 補數/keyB）、權限文字、扇區版面 |
-| `ToolCatalogTest`（5） | 工具箱 5 分類／28 項與各分類數量、分類說明反映現行功能（字典測試／金鑰庫／寫回／APDU／0xD6）、標籤與 Activity 唯一、`findById` 邊界、`activity_help.xml` 動態版本（無寫死 v4.1.0）＋列出全部 28 項工具與各章節關鍵字 |
+| `ToolCatalogTest`（5） | 工具箱 5 分類／28 項與各分類數量、分類說明反映現行功能（字典測試／金鑰庫／寫回／APDU／0xD6）、標籤與 Activity 唯一、`findById` 邊界、`activity_help.xml` 動態版本（無寫死 v4.1.0）＋十章節關鍵字（含 hardnested 樣本格式、4 個 APDU 範本、缺漏扇區／下一步建議、快速排錯）與全部 28 項工具 |
 | `WriteUiTest`（15） | 寫入背景流程純邏輯：`formatProgress`（正常範圍／tried 超過 total 夾住／負值夾 0／total ≤ 0「嘗試金鑰中…」）、`formatSteps`（正常範圍／done 超過 total 夾住／負值夾 0／total ≤ 0「label…」／null 或空 label 用「進度」）、`resultText`（成功×無 profile／已更新 dump／dump 未更新、取消與錯誤原樣回傳、不同 block 不視為成功、null → 空字串） |
 
 **字典測試加速**：每扇區先試上一扇區成功的 keyA／keyB，再試已找到金鑰快取 → 完整字典；勾「快速模式」只試常見前 20 把（＋上一扇區成功的 key），適合先快速掃常見卡，找不到再取消勾選跑完整字典。

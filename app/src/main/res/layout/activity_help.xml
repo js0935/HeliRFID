@@ -32,6 +32,29 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"/>
 
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            app:cardElevation="2dp" app:cardCornerRadius="10dp"
+            app:cardBackgroundColor="@color/card_bg">
+            <LinearLayout android:orientation="vertical"
+                android:padding="14dp" android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <TextView android:text="使用前須知與快速上手"
+                    android:textSize="16sp" android:textStyle="bold"
+                    android:textColor="@color/text_highlight"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                <TextView android:text="・ 本說明涵蓋目前 App 版本的所有主要功能，版本編號由系統動態顯示於標題與頁尾。全書共十章：基本操作、主畫面功能、工具箱（5 大類 28 項）、金鑰模組、寫回卡片、Dump 編輯器、HCE 標籤模擬、已知限制、注意事項與法律免責、快速排錯。
+・ 首次使用：① 開啟手機 NFC → ② 主畫面貼卡確認可讀到 UID → ③ 進入工具箱探索 5 大類 28 項工具 → ④ 進階金鑰操作請先讀「四、金鑰模組」與「八、已知限制」。
+・ 建議流程（MIFARE Classic 金鑰）：金鑰檔案管理／金鑰恢復 → 字典掃描 → 查看缺漏扇區與下一步建議 → Nested／Darkside／hardnested 樣本 → 結果自動以 DumpSync 寫回金鑰庫 → 需要時再使用「寫回卡片」。
+・ 安全前提：僅操作您本人持有或已獲授權的卡片與門禁系統；寫入前務必備份，部分寫入（UID、Block 0、NTAG 永久鎖定等）不可逆。"
+                    android:textSize="14sp" android:textColor="@color/text_body"
+                    android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <TextView
             android:text="一、基本操作"
             android:textSize="18sp"
@@ -477,10 +500,12 @@ ACR122U 外接讀卡器：透過 USB 連接 ACR122U，讀取 UID／Sector／完�
                     android:textColor="@color/text_highlight"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
                 <TextView android:text="金鑰來源：605 把常見金鑰（keys_known）＋83 把內建＋M1T auto_keys＋自訂 MCT .keys／M1T .mfd。
+・ 自訂字典檔：Downloads/HeliRFID/keys 下的 .keys 檔（MCT 格式：一行可放一把或多把，以空白／逗號／分號分隔，# 與 // 為註解，大小寫皆可）；M1T auto_keys 放在 Downloads/HeliRFID/auto_keys 或 Downloads/auto_keys，檔名需為 uid小寫.key.mfd（例如 a0b1c2d3.key.mfd）
 ・ 加速：每扇區先試上一扇區成功的 keyA／keyB → 已找到金鑰快取 → 字典；勾「快速模式」只試常見前 20 把＋上一扇區成功的 key
 ・ 進度顯示「sector x/y · 本扇區 N 把 · 累計 M 把 · 找到 K」
 ・ 「取消字典測試」鈕：等待貼卡或測試中皆可取消，取消後保留已找到金鑰
-・ 結果依扇區排序並標「keyA 命中／keyB 命中」，找到的金鑰自動存入金鑰庫"
+・ 結果依扇區排序並標「keyA 命中／keyB 命中」，找到的金鑰自動存入金鑰庫
+・ 每把金鑰先試 keyA，失敗再試 keyB；金鑰庫同扇區既有的 keyA／keyB 最優先嘗試"
                     android:textSize="14sp" android:textColor="@color/text_body"
                     android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
@@ -520,7 +545,52 @@ ACR122U 外接讀卡器：透過 USB 連接 ACR122U，讀取 UID／Sector／完�
                     android:textSize="16sp" android:textStyle="bold"
                     android:textColor="@color/text_highlight"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="字典掃描候選順序：金鑰庫同扇區 keyA／keyB → 金鑰庫其他扇區 → 上一扇區成功金鑰 → 常見／內建／檔案金鑰 → MIFARE 自動金鑰（auto_keys）→ 自訂暴力破解（?? 排最後）；每把金鑰先試 keyA，失敗自動再試 keyB，成功結果標示來源與命中方式（keyA／keyB）。掃描結果以 DumpSync 寫回金鑰庫：更新扇區 keyA／keyB 與已讀取的 trailer block，不覆蓋其他既有 dump block，全新卡片不產生零填充假 dump。另支援 Nested 攻擊、Darkside 攻擊與 hardnested 離線樣本（選檔 → 解 key）；含進度條＋取消鈕。Nested／Darkside／hardnested 找到並驗證的金鑰統一由 DumpSync 寫回金鑰庫：Nested／Darkside 會嘗試讀取該扇區 trailer 以更新既有 dump 的 trailer block（讀不到就只更新金鑰，不影響已找到結果）；hardnested 貼卡由驗證 dump 取 trailer、離線樣本以 sample.uid 寫入；keyB 只更新 keyB 不覆蓋既有 keyA，全新 profile 不產生零填充假 dump。結果附「候選字典」去重統計、缺漏扇區（連續 3 個以上顯示 a–b）與建議下一步（尚無金鑰→Darkside／hardnested；部分→Nested／hardnested；全部→寫回金鑰庫或儲存）；多個 .keys 檔載入時統計重複／無效 token。找到的 key 可儲存恢復的金鑰檔。"
+                <TextView android:text="金鑰恢復把「字典掃描 → Nested → Darkside → hardnested 樣本」整合在同一頁；已找到的扇區會自動跳過，缺漏扇區與下一步建議直接顯示在結果區。
+・ 候選金鑰順序：金鑰庫同扇區 keyA／keyB → 金鑰庫其他扇區 → 上一扇區成功金鑰 → 常見／內建／檔案金鑰 → MIFARE 自動金鑰（auto_keys）→ 自訂暴力破解（?? 排最後，最多支援 2 組 ??）；每把先試 keyA，失敗自動再試 keyB，成功結果標示來源與命中方式（keyA／keyB）
+・ 多字典載入與統計：啟動時合併金鑰庫、內建、常見字典、auto_keys 與 Downloads/HeliRFID/keys 下所有 .keys；多個 .keys 以同一規則解析（轉大寫、去重、保留首次出現順序），狀態列顯示「（K 個檔案，載入 M 把 · 重複 D 已略過 · 無效 I 已略過）」
+・ 字典掃描：貼卡自動開始，狀態列顯示「進度: x/y sectors · 已試 N 把金鑰」與進度條；可取消並保留已找到金鑰；結果上方顯示「候選字典：T 把 · 去重後 U 把 · 無效 I 已略過」、缺漏扇區摘要與建議下一步
+・ 缺漏扇區摘要：例「已找到 12/16 扇區 · 尚缺 4 個：1, 3–5」；扇區排序去重，連續 3 個以上壓縮為 a–b、2 個以逗號分隔；全部找到顯示「全部 16 個扇區已找到金鑰」，尚未掃描顯示「尚未取得扇區數（請貼卡掃描）」
+・ 建議下一步：0 把→確認完整字典後重掃，仍找不到按 Darkside 或匯入 hardnested 樣本；部分找到→按 Nested 攻擊用已找到金鑰推導缺漏扇區，失敗或回報不支援改用 hardnested 樣本；全部找到→可寫回金鑰庫或儲存恢復的金鑰
+・ Nested 攻擊：以已找到金鑰逐扇區嘗試缺漏扇區（需至少 1 把已知金鑰），成功顯示「Sector x 找到金鑰（Key A／B）：…」；完成狀態列顯示「Nested 完成：新找到 N 個扇區 · 已找到 x/y 扇區 · 尚缺 …」
+・ Darkside 攻擊：沒有已知金鑰時收集 nonce 推導；Android 標準 NFC 堆疊常回 RAW_UNSUPPORTED／NOT_VULNERABLE（見「八、已知限制」），建議改用外部工具擷取 hardnested 樣本
+・ hardnested 樣本：按「hardnested 樣本」選檔 → 顯示 uid／sector／樣本數／不同 nt → HardnestedCore.solve 求解（進度條＋取消鈕）→ 顯示 key；有貼卡時再以卡片驗證（✓ 卡片驗證通過／✗ 卡片驗證失敗），未貼卡時離線以 sample.uid 寫回金鑰庫；已掃描目前卡片時結果尾端再附缺漏扇區與下一步
+・ 結果寫回：掃描、Nested、Darkside、hardnested 找到並驗證的金鑰統一由 DumpSync 寫回金鑰庫；更新扇區 keyA／keyB 與已讀取的 trailer block，不覆蓋其他既有 dump block；Nested／Darkside 讀得到 trailer 才更新 dump（讀不到只更新金鑰、不影響結果）；keyB 只更新 keyB 不覆蓋既有 keyA；全新卡片不產生零填充假 dump
+・ 儲存：按「儲存恢復的金鑰」可把目前找到的金鑰存成 .keys 檔"
+                    android:textSize="14sp" android:textColor="@color/text_body"
+                    android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            app:cardElevation="2dp" app:cardCornerRadius="10dp"
+            app:cardBackgroundColor="@color/card_bg">
+            <LinearLayout android:orientation="vertical"
+                android:padding="14dp" android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <TextView android:text="hardnested 樣本檔格式（KEY=VALUE）"
+                    android:textSize="16sp" android:textStyle="bold"
+                    android:textColor="@color/text_highlight"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                <TextView android:text="# HeliRFID hardnested sample v1
+uid=A0B1C2D3
+sector=1
+block=7
+auth=11223344:4BF5A913:A0
+auth=55667788:2F1588A3:F0
+source=PN532"
+                    android:textSize="13sp" android:textColor="@color/text_body"
+                    android:typeface="monospace"
+                    android:background="#14000000" android:padding="8dp"
+                    android:layout_marginTop="6dp" android:lineSpacingExtra="3dp"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                <TextView android:text="・ 欄位：uid（4–8 bytes hex，8–16 碼）、sector（整數）、block（整數）、auth（每行一筆，最多 512 筆）、source（自由文字，例如 PN532／ACR122U／Proxmark3 轉檔）；空行與 #、// 開頭為註解，未知欄位忽略
+・ auth=nt:ntEnc:par：nt 與 ntEnc 各 4 bytes（8 碼 hex）；par 為 1 byte（2 碼 hex），bit7..bit4 對應 nonce byte 0..3 的 parity bits，bit3..bit0 保留 0；行尾可用 |備註
+・ 至少 2 筆且 nt 不同才容易收斂到唯一 key；樣本筆數與不同 nt 越多越可靠
+・ 外部工具（PN532、ACR122U、Proxmark3 等）的原始輸出需先轉成上述 uid／sector／auth 行才可匯入；解析失敗會顯示無法解析的行"
                     android:textSize="14sp" android:textColor="@color/text_body"
                     android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
@@ -677,7 +747,14 @@ ACR122U 外接讀卡器：透過 USB 連接 ACR122U，讀取 UID／Sector／完�
                     android:textSize="16sp" android:textStyle="bold"
                     android:textColor="@color/text_highlight"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="在 HceActivity 下方「自訂 AID / APDU 腳本」：每行格式為「指令前綴 hex=回應 hex」，行首或行尾 #、// 為註解（行尾註解不會被吃進回應）；最長前綴優先，未命中回 6D00。儲存前會驗證錯誤行並列出行號與原因（可選擇「仍要儲存」或「取消」，儲存後狀態列加註已略過 N 行錯誤）。編輯區下方可直接輸入 APDU 按「測試 APDU（用上方目前腳本）」，即時顯示命中第 N 行規則（前綴／回應）、未命中 6D00 或格式錯誤，不必先儲存。「載入範本」提供 NDEF Type 4／EMV Visa／ISO 7816 通用／門禁自訂 AID 四個範本，選取只填入 AID 與腳本編輯區（尚未儲存），確認後按「儲存 APDU 腳本」才會驗證並註冊 AID；可再自行修改指令與回應。AID 需 5–16 bytes 的 hex（10–32 碼，可含空白／冒號），留空使用預設 AID A0000002471001（NDEF 使用 D2760000850101）；輸入其他 AID 會嘗試註冊，失敗時提示只能使用預設 AID。實機每次 APDU 會自動記錄命中／未命中，並保留最近 10 筆（最新在上，含命中／未命中、行號、前綴、回應與 APDU）；HceActivity 下方顯示「實機 APDU 紀錄：命中 X · 未命中 Y」與編號清單 #1～#10（回到頁面自動更新，不必看 logcat），HceActivity 另顯示規則命中統計「熱門規則（前 5）」（依命中次數排序、同次數依前綴字母升冪，只計入命中、未命中不計入）；按「清除實機紀錄」可清除歷史、計數與規則統計並歸零。"
+                <TextView android:text="在 HceActivity 下方「自訂 AID / APDU 腳本」：
+・ 腳本格式：每行「指令前綴 hex=回應 hex」，例如 00A4040007A0000002471001=6F0A9000、00A40400=9000 # select、00CA9F7F=9F7F029000 // get data；行首或行尾 #、// 為註解（行尾註解不會被吃進回應）；只允許 hex 字元與空白／冒號分隔，前綴需非空且偶數長度，回應可為空但需為偶數 hex；最長前綴優先，未命中回 6D00
+・ 儲存前驗證：錯誤行會以「第 N 行：原因」列出（最多 10 行，超過加「…其餘 K 行」），可選「仍要儲存」或「取消」，儲存後狀態列加註已略過 N 行錯誤
+・ 載入範本：按「載入範本」開啟「APDU 範本」對話框，提供 4 個可直接使用的範本——① NDEF Type 4 基本（AID D2760000850101：選 NDEF App、選 CC 檔 E103、讀 CC）② EMV 支付（Visa AID A0000000031010：選 AID、GET PROCESSING OPTIONS 示範）③ ISO 7816 通用選卡（AID A0000006472F0001：選卡、讀取二進位範例）④ 門禁自訂 AID 起手式（AID F001020304050607：選自訂 AID、自訂指令 8050000004 範例）。範本內的指令與 9000 回應皆為示範值，請自行修改；選取只填入 AID 與腳本編輯區（狀態列顯示「已載入範本「名稱」（尚未儲存，請確認後按儲存 APDU 腳本）」並清空測試結果），不自動儲存、不註冊 AID、不動實機紀錄與統計；確認後按「儲存 APDU 腳本」才會驗證並註冊 AID
+・ 測試 APDU：編輯區下方輸入 APDU 按「測試 APDU（用上方目前腳本）」，直接以編輯區目前內容顯示「命中第 N 行規則（前綴 …）→ 回應 …」、「未命中任何規則 → 服務會回 6D00」或「APDU 格式錯誤（需為非空、偶數長度的 hex）」，不必先儲存
+・ AID 驗證與註冊：AID 需 5–16 bytes 的 hex（10–32 碼，可含空白／冒號）；留空使用預設 AID A0000002471001（NDEF 使用 D2760000850101）；輸入其他 AID 按儲存會嘗試註冊，失敗時提示只能使用預設 AID
+・ 實機 APDU 紀錄：每次外部讀卡機／另一支手機打到都會記錄命中／未命中，保留最近 10 筆（最新在上，含命中／未命中、時間、行號、前綴、回應與 APDU）；HceActivity 下方顯示「實機 APDU 紀錄：命中 X · 未命中 Y」與編號清單 #1～#10（回到頁面自動更新，不必看 logcat）
+・ 熱門規則：顯示「熱門規則（前 5）」（依命中次數排序、同次數依前綴字母升冪，只計入命中、未命中不計入）；按「清除實機紀錄」可清除歷史、計數與規則統計並歸零"
                     android:textSize="14sp" android:textColor="@color/text_body"
                     android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
@@ -706,12 +783,17 @@ ACR122U 外接讀卡器：透過 USB 連接 ACR122U，讀取 UID／Sector／完�
                     android:textSize="16sp" android:textStyle="bold"
                     android:textColor="@color/text_highlight"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-                <TextView android:text="・ Android 標準 NFC 堆疊無法控制 parity／CRC，也無法送 chosen Nr 或讀 4-bit NACK，因此 darkside 主要供離線樣本分析，nested 成功率受限（parity 約 1/16）
-・ HCE 無法模擬 MIFARE Classic UID，只能模擬 NDEF Type 4／自訂 APDU
-・ EV1 卡（PRNG 修正）不適用 nested／darkside 攻擊
+                <TextView android:text="・ Android 標準 NFC 堆疊無法控制 parity／CRC，也無法送 chosen Nr 或讀 4-bit NACK，因此 darkside 主要供離線樣本分析，nested 成功率受限（parity 約 1/16）；可多試幾次或改用外部工具擷取樣本
+・ 金鑰恢復的字典／Nested／Darkside 在 Android 內建 NFC 上成功率有限；Crypto1 48-bit 金鑰無純暴力可行，需靠字典、弱 PRNG 或外部 hardnested 樣本
+・ hardnested 求解目前只接受 HeliRFID hardnested sample v1（KEY=VALUE 格式）；PN532／ACR122U／Proxmark3 等外部工具輸出需先轉成 uid／sector／auth 行才能匯入
+・ hardnested 求解為 CPU 運算，時間依樣本數與候選數而異（可中途取消）；樣本至少 2 筆不同 nt 才容易收斂
+・ HCE 無法模擬 MIFARE Classic UID，只能模擬 NDEF Type 4／自訂 APDU；HCE 的 0xD6 UPDATE BINARY 只處理 offset 0 的寫入，其他 offset 不會更新 NDEF 內容（仍回 9000）
+・ 自訂 APDU 腳本為靜態前綴比對＋固定回應，不支援動態加密或卡片內部狀態；AID 動態註冊失敗時只能用預設 AID
+・ EV1 卡（PRNG 修正）不適用 nested／darkside 攻擊，需改用 hardnested 樣本
 ・ DESFire、FeliCa 等進階功能需卡片支援對應技術
-・ MIFARE Classic 寫入需目標卡 Access Conditions 允許寫入
-・ ACR122U 使用 USB CCID 協定，部分舊裝置可能需要額外供電"
+・ MIFARE Classic 寫入需目標卡 Access Conditions 允許寫入；預設不寫 sector trailer
+・ ACR122U 使用 USB CCID 協定，部分舊裝置可能需要額外供電
+・ 金鑰庫、設定與歷史記錄只存在手機本機，移除 App 或清除資料會遺失，請定期以「匯出庫」備份"
                     android:textSize="14sp" android:textColor="@color/text_body"
                     android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
@@ -765,6 +847,45 @@ ACR122U 外接讀卡器：透過 USB 連接 ACR122U，讀取 UID／Sector／完�
 ・ 金鑰庫資料僅儲存在手機本機，請自行保管備份
 ・ 若貼卡沒有反應，請確認 NFC 已開啟、卡片靠近天線位置，且未被其他 NFC App 佔用"
                     android:textSize="12sp" android:textColor="@color/text_body"
+                    android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <TextView
+            android:text="十、快速排錯"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:textColor="@color/text_highlight"
+            android:layout_marginTop="8dp" android:layout_marginBottom="8dp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"/>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            app:cardElevation="2dp" app:cardCornerRadius="10dp"
+            app:cardBackgroundColor="@color/card_bg">
+            <LinearLayout android:orientation="vertical"
+                android:padding="14dp" android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <TextView android:text="常見問題與處理方式"
+                    android:textSize="16sp" android:textStyle="bold"
+                    android:textColor="@color/text_highlight"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                <TextView android:text="・ 貼卡沒反應：確認 NFC 已開啟、卡片貼近手機背面天線位置、未被其他 NFC App 佔用；部分保護殼或金屬會干擾感應。
+・ 主畫面讀到 UID 但讀不到扇區：MIFARE Classic 扇區需要對應金鑰，請到「金鑰檔案管理」做字典測試，或用「金鑰恢復」掃描。
+・ 金鑰恢復掃不到任何金鑰：確認 .keys 放在 Downloads/HeliRFID/keys、每把為 12 碼 hex、auto_keys 檔名為 uid小寫.key.mfd；狀態列若顯示無效或重複過多，請先修正檔案。
+・ Nested 失敗或 Darkside 回 RAW_UNSUPPORTED／NOT_VULNERABLE：Android 標準 NFC 無法控制 parity 或送 chosen Nr，屬已知限制；改用外部工具（PN532／ACR122U／Proxmark3 等）擷取 hardnested 樣本後離線求解，或更換卡片重試。
+・ hardnested 樣本匯入失敗：確認第一行與欄位格式（uid=、sector=、auth=nt:ntEnc:par），uid 需 8–16 碼 hex、nt 與 ntEnc 各 8 碼 hex、par 2 碼 hex，且至少 2 筆不同 nt。
+・ 金鑰庫沒有出現新金鑰：確認操作前金鑰庫已有相同 UID profile，或重新掃描；離線 hardnested 以 sample.uid 寫入，請確認樣本 UID 與卡片一致。
+・ HCE 讀卡器讀不到或選卡失敗：確認已按「啟動模擬」、AID 已註冊成功；自訂 AID 註冊失敗時只能用預設 A0000002471001，NDEF 模擬使用 D2760000850101。
+・ APDU 腳本未命中：核對前綴 hex 是否與讀卡器送出的 APDU 開頭一致（最長前綴優先），可先用編輯區下方的「測試 APDU」驗證；未命中時服務回 6D00。
+・ 匯入 .eml／.bin 失敗：.bin 請用原始二進位（不是文字 hex 行）；.eml 需含至少一行合法 hex（裸 32 碼 hex 或舊 Block: HEX 格式）；空檔或無效檔不會覆蓋目前資料。
+・ 寫回卡片失敗：確認目標卡 Access Conditions 允許寫入、金鑰庫有同 UID profile 的金鑰、sector trailer 預設不寫（需勾選並二次確認）；失敗時可用寫前備份還原。
+・ 金鑰庫備份與換機：工具箱 → 金鑰檔案管理 → 金鑰庫 →「匯出庫」以 zip 備份；換機時用「匯入庫」還原（同名覆蓋、壞檔略過）。"
+                    android:textSize="14sp" android:textColor="@color/text_body"
                     android:layout_marginTop="6dp" android:lineSpacingExtra="4dp"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
             </LinearLayout>

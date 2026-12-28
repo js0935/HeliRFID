@@ -14,6 +14,36 @@
 
 ## 📅 版本歷史
 
+### [4.17.0] - 2026-12-28 - HCE APDU 範本、金鑰恢復徹底化與使用說明全面擴充
+
+#### 新增
+
+- **HCE 自訂 AID／APDU 腳本加入「載入範本」（方向 AO）**：新增純邏輯 `ApduTemplates`（不 import Android）：`Template`（`name`／`note`／`aidHex`／`script`）、`all()`（不可修改清單，提供 4 個可直接用範本：NDEF Type 4 基本 `D2760000850101`、EMV 支付（Visa AID）`A0000000031010`、ISO 7816 通用選卡 `A0000006472F0001`、門禁自訂 AID 起手式 `F001020304050607`；每個 script 通過 `ApduScript.validate` 且有 `00A40400` 選 AID 規則）、`findByName(name)`（名稱完全相符，null／找不到回 null）；`activity_hce.xml` 新增 `btnHceApduTemplate`「載入範本」；`HceActivity.showTemplatePicker()` 以 AlertDialog 標題「APDU 範本」列出 4 個「name — note」選項與取消鈕，`applyTemplate(t)` 只填入 AID／腳本編輯區、狀態列顯示「已載入範本「name」（尚未儲存，請確認後按儲存 APDU 腳本）」、清空測試 APDU 結果，不自動儲存／不註冊 AID／不動實機紀錄與統計
+- **金鑰恢復徹底化（方向 AP）**：新增純邏輯 `KeyRecoveryPlanner`（不 import Android）：`DictionaryMerge`／`merge(hexKeys, labels)`（`KeyCandidates.normalize` 正規化大寫、去重、保留首次出現與首個來源標籤（首次為空也不覆蓋）、統計 `total`／`unique`／`invalid`／`duplicates`、回傳不可修改清單與 map、不改動傳入清單）、`missingSectors(sectorCount, found)`（0..sectorCount-1 缺漏扇區升冪，found 超界／負數／null 安全、sectorCount <= 0 回空清單）、`formatSectorList`（排序去重、連續 ≥3 壓縮 `a–b`、2 個以逗號分隔、空或全負數回「無」）、`missingSummary`（「已找到 x/y 扇區 · 尚缺 N 個：…」／「全部 y 個扇區已找到金鑰」／sectorCount <= 0「尚未取得扇區數（請貼卡掃描）」）、`nextStep`（0 扇區→先掃卡；0 把→Darkside／hardnested；部分→Nested／hardnested；全部→可寫回金鑰庫或儲存；foundCount 夾在 0..sectorCount）；`KeyDictionary.ParseStats`／`parseKeysTextStats`（解析 `.keys` 文字統計 `validCount`／`invalidCount`／`duplicateCount`，大寫去重保留首次順序、回傳不可修改清單）；`KeyManager.loadKeysStats`（UTF-8 讀檔，`loadKeys` 改走同一解析）；`KeyRecoveryActivity`：載入多個 `.keys` 統計重複／無效並顯示於狀態列、字典候選以 `KeyRecoveryPlanner.merge` 去重統計並於結果顯示「候選字典：T 把 · 去重後 U 把 · 無效 I 已略過」、掃描／Nested／Darkside／hardnested（已掃描目前卡片時）結果附缺漏扇區摘要與建議下一步、Nested／Darkside 完成狀態列附缺漏摘要
+- **App 內使用說明全面擴充（方向 AQ）**：`activity_help.xml` 擴充為十章——新增「使用前須知與快速上手」（版本動態顯示、首次使用步驟、建議金鑰恢復流程、安全前提）；金鑰模組補自訂字典檔位置與格式、多字典載入統計、缺漏扇區摘要與下一步建議、Nested／Darkside／hardnested 流程與結果寫回規則，並新增「hardnested 樣本檔格式（KEY=VALUE）」卡片（範例、`auth=nt:ntEnc:par` 欄位定義、512 筆上限、2 筆不同 nt 才易收斂、外部工具輸出需轉檔）；HCE 章節改為條列並詳列 4 個 APDU 範本的 AID／指令／示範回應與載入規則；已知限制補 hardnested 格式限制、CPU 求解、HCE 0xD6 offset 0、APDU 靜態回應、本機資料備份提醒；新增「十、快速排錯」涵蓋貼卡、字典、Nested／Darkside、hardnested 匯入、金鑰庫、HCE、APDU 未命中、Dump 匯入、寫回失敗與金鑰庫備份
+- **測試**：新增 `ApduTemplatesTest`（11，方向 AO）、`KeyRecoveryPlannerTest`（16，方向 AP）；`KeyDictionaryTest` 7 → 10；`ToolCatalogTest` 說明頁關鍵字補新章節（仍 5 tests）；合計 282 → **312 tests**（24 個測試檔）
+
+#### 變更
+
+- **版本**：versionName 4.16.0 → **4.17.0**、versionCode 25 → **26**
+- **KeyManager 字典讀取**：新增 `loadKeysStats`（UTF-8、MCT `.keys` 同一規則：`#`／`//` 註解、空白／逗號／分號分隔、一行可多把、大小寫皆可、大寫去重、略過並統計無效 token）；`loadKeys` 改走同一解析
+- **KeyRecoveryActivity 狀態與結果**：多檔 `.keys` 狀態列顯示「（K 個檔案，載入 M 把 · 重複 D 已略過 · 無效 I 已略過）」；結果上方顯示候選字典統計、缺漏扇區摘要與「建議下一步」；Nested／Darkside 完成後同步重繪結果區並於狀態列附缺漏摘要
+- **README／發佈說明**：版本徽章、最新版本與下載連結更新至 v4.17.0；新增「本次更新亮點（v4.17.0）」；金鑰模組與 HCE 章節更新；版本資訊改為正式 v4.17.0 條目；測試章節 312 tests（`ApduTemplatesTest` 11、`KeyRecoveryPlannerTest` 16、`KeyDictionaryTest` 10）與專案規模 Java 161 個／測試檔 24 個
+
+#### 修復
+
+- **`KeyManager.loadKeys` 非 hex 字元可能產生錯誤金鑰**：舊版去除空白後只檢查長度 12，非 hex 字元以 `Character.digit` 取值可能組出非預期 bytes；現改為 `KeyDictionary.parseKeysTextStats` 同一規則，只接受合法 12 碼 hex 並統計無效行
+- **`.keys` 半形空格以外的分隔與註解**：舊版只支援一行一把、只去掉空格；現支援逗號／分號／多把一行與 `#`／`//` 註解，與字典測試共用同一解析
+
+#### 文件
+
+- **`activity_help.xml`**：十章完整使用說明（快速上手、金鑰模組步驟、hardnested 樣本格式範例與欄位說明、4 個 APDU 範本清單、已知限制、快速排錯）
+- **`README.md`**：v4.17.0 版本資訊、亮點、HCE／金鑰模組段落、測試與規模
+- **`docs/TESTING.md`**：版本更新至 v4.17.0（versionCode 26）、App 版號範例 v4.17.0 (26)、說明頁十章節驗收更新；測試數維持 312 tests
+- 版本 4.17.0（versionCode 26）
+
+---
+
 ### [4.16.0] - 2026-12-28 - Memory Dump 讀取進度取消與匯出匯入互通
 
 #### 新增
@@ -881,6 +911,7 @@
 
 ## 🔗 版本比較連結
 
+[4.17.0]: https://github.com/js0935/HeliRFID/compare/v4.16.0...v4.17.0
 [4.16.0]: https://github.com/js0935/HeliRFID/compare/v4.15.0...v4.16.0
 [4.15.0]: https://github.com/js0935/HeliRFID/compare/v4.14.0...v4.15.0
 [4.14.0]: https://github.com/js0935/HeliRFID/compare/v4.13.0...v4.14.0

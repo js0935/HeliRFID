@@ -134,7 +134,11 @@ public class ToolCatalogTest {
                 "Dump 編輯器", "從金鑰庫載入", "存回金鑰庫", "DumpStore",
                 "HCE 標籤模擬", "0xD6", "A0000002471001", "6D00", "D2760000850101",
                 "chosen Nr", "parity 約 1/16", "無法模擬 MIFARE Classic UID", "EV1",
-                "法律免責聲明"
+                "法律免責聲明",
+                // 方向 AQ：十章完整說明（快速上手／金鑰恢復細節／hardnested 樣本格式／APDU 範本／快速排錯）
+                "使用前須知與快速上手", "缺漏扇區", "候選字典", "建議下一步",
+                "hardnested 樣本檔格式", "auth=nt:ntEnc:par", "A0000000031010",
+                "A0000006472F0001", "F001020304050607", "免責", "快速排錯"
         };
         for (String k : keywords) {
             assertTrue("說明缺少關鍵字：" + k, xml.contains(k));
