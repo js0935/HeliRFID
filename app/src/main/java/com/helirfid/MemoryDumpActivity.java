@@ -12,7 +12,10 @@ import android.nfc.tech.MifareClassic;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.view.View;
 import android.widget.Button;
+import android.widget.ProgressBar;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -35,7 +38,11 @@ public class MemoryDumpActivity extends AppCompatActivity {
     private NfcAdapter nfcAdapter;
     private PendingIntent pendingIntent;
     Button btnExportBin, btnExportEml, btnRefreshDump, btnCloneDump;
+    ProgressBar pbDumpRead;
+    TextView txtDumpReadStatus;
+    Button btnDumpReadCancel;
     private final AtomicBoolean reading = new AtomicBoolean(false);
+    private final AtomicBoolean cancelRead = new AtomicBoolean(false);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -49,6 +56,17 @@ public class MemoryDumpActivity extends AppCompatActivity {
         btnExportEml = findViewById(R.id.btnExportEml);
         btnRefreshDump = findViewById(R.id.btnRefreshDump);
         btnCloneDump = findViewById(R.id.btnCloneDump);
+        pbDumpRead = findViewById(R.id.pbDumpRead);
+        txtDumpReadStatus = findViewById(R.id.txtDumpReadStatus);
+        btnDumpReadCancel = findViewById(R.id.btnDumpReadCancel);
+
+        btnDumpReadCancel.setOnClickListener(v -> {
+            if (reading.get()) {
+                cancelRead.set(true);
+                btnDumpReadCancel.setEnabled(false);
+                txtDumpReadStatus.setText("取消中…");
+            }
+        });
 
         dumpList = new ArrayList<>();
         adapter = new DumpAdapter(dumpList);
@@ -92,25 +110,40 @@ public class MemoryDumpActivity extends AppCompatActivity {
         }
     }
 
-    /** 背景讀卡（方向 N）：disable 按鈕防重入，完成後回主執行緒更新列表／Toast */
+    /** 進度回呼（方向 AL；不用 java.util.function 以相容舊 API） */
+    private interface ProgressListener {
+        void onProgress(int sectorIndex, int sectorCount, int keyTried, int keyTotal);
+    }
+
+    /** 背景讀卡（方向 N＋AL）：disable 按鈕防重入，進度列／取消鈕，完成後回主執行緒更新列表／Toast */
     private void startRead(final Tag tag) {
         if (!reading.compareAndSet(false, true)) return;
+        cancelRead.set(false);
         setReadingUi(true);
         new Thread(() -> {
             final List<DumpItem> items = new ArrayList<>();
             String summary;
             try {
-                summary = readDump(tag, items);
+                summary = readDump(tag, items, cancelRead, (sectorIndex, sectorCount, keyTried, keyTotal) ->
+                        runOnUiThread(() -> {
+                            if (isFinishing() || isDestroyed() || !reading.get()) return;
+                            pbDumpRead.setMax(Math.max(1, sectorCount));
+                            pbDumpRead.setProgress(Math.min(sectorCount, Math.max(0, sectorIndex)));
+                            txtDumpReadStatus.setText(
+                                    DumpReadUi.formatProgress(sectorIndex, sectorCount, keyTried, keyTotal));
+                        }));
             } catch (Exception e) {
-                items.add(new DumpItem(-1, -1, "Error", "讀取失敗: " + e.getMessage()));
-                summary = "讀取失敗: " + e.getMessage();
+                items.add(new DumpItem(-1, -1, "Error", DumpReadUi.formatFailure(e.getMessage())));
+                summary = DumpReadUi.formatFailure(e.getMessage());
+            } finally {
+                reading.set(false);
             }
             final String msg = summary;
             runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
                 dumpList.clear();
                 dumpList.addAll(items);
                 adapter.notifyDataSetChanged();
-                reading.set(false);
                 setReadingUi(false);
                 Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
             });
@@ -122,6 +155,17 @@ public class MemoryDumpActivity extends AppCompatActivity {
         btnCloneDump.setEnabled(!busy);
         btnExportBin.setEnabled(!busy);
         btnExportEml.setEnabled(!busy);
+        int vis = busy ? View.VISIBLE : View.GONE;
+        pbDumpRead.setVisibility(vis);
+        txtDumpReadStatus.setVisibility(vis);
+        btnDumpReadCancel.setVisibility(vis);
+        if (busy) {
+            pbDumpRead.setMax(100);
+            pbDumpRead.setProgress(0);
+            txtDumpReadStatus.setText("準備讀取…");
+        }
+        btnDumpReadCancel.setEnabled(true);
+        btnDumpReadCancel.setText("取消");
     }
 
     /**
@@ -129,7 +173,7 @@ public class MemoryDumpActivity extends AppCompatActivity {
      * → 上一扇區成功的 key → 605 常見金鑰＋內建字典＋auto_keys；每把先試 keyA 再試 keyB。
      * 結果同時併入金鑰庫（DumpSync：全讀到寫完整 dump；部分讀到只更新金鑰／既有 dump 的已讀 block）。
      */
-    private String readDump(Tag tag, List<DumpItem> out) {
+    private String readDump(Tag tag, List<DumpItem> out, AtomicBoolean cancelRead, ProgressListener progress) {
         MifareClassic mfc = MifareClassic.get(tag);
         if (mfc == null) {
             out.add(new DumpItem(-1, -1, "Error", "不支援 MIFARE Classic"));
@@ -156,21 +200,32 @@ public class MemoryDumpActivity extends AppCompatActivity {
             rr.keyB = new String[sectorCount];
 
             for (int s = 0; s < sectorCount; s++) {
+                if (cancelRead.get()) break;
                 List<String> candidates = KeyCandidates.forSector(profile, s, lastGood, base);
+                if (progress != null) progress.onProgress(s, sectorCount, 0, candidates.size());
                 String hitA = null, hitB = null;
+                int tried = 0;
                 for (String kHex : candidates) {
+                    if (cancelRead.get()) break;
+                    tried++;
+                    if (progress != null && (tried == 1 || tried == candidates.size() || tried % 8 == 0)) {
+                        progress.onProgress(s, sectorCount, tried, candidates.size());
+                    }
                     byte[] key = KeyCandidates.hexToBytes(kHex);
                     if (key == null) continue;
                     try {
                         if (mfc.authenticateSectorWithKeyA(s, key)) {
                             hitA = kHex;
+                            if (progress != null) progress.onProgress(s, sectorCount, tried, candidates.size());
                             break;
                         }
                     } catch (Exception ignored) {
                     }
+                    if (cancelRead.get()) break;
                     try {
                         if (mfc.authenticateSectorWithKeyB(s, key)) {
                             hitB = kHex;
+                            if (progress != null) progress.onProgress(s, sectorCount, tried, candidates.size());
                             break;
                         }
                     } catch (Exception ignored) {
@@ -181,6 +236,7 @@ public class MemoryDumpActivity extends AppCompatActivity {
                 int firstBlock = mfc.sectorToBlock(s);
 
                 if (hitA == null && hitB == null) {
+                    if (cancelRead.get()) break;
                     out.add(new DumpItem(s, firstBlock, "讀取失敗: 無可用金鑰", "Sector " + s));
                     continue;
                 }
@@ -193,6 +249,10 @@ public class MemoryDumpActivity extends AppCompatActivity {
 
                 boolean sectorOk = true;
                 for (int b = 0; b < blockCount; b++) {
+                    if (cancelRead.get()) {
+                        sectorOk = false;
+                        break;
+                    }
                     int block = firstBlock + b;
                     try {
                         byte[] data = mfc.readBlock(block);
@@ -216,13 +276,14 @@ public class MemoryDumpActivity extends AppCompatActivity {
                 }
             }
         } catch (Exception e) {
-            out.add(new DumpItem(-1, -1, "Error", "讀取失敗: " + e.getMessage()));
-            return "讀取失敗: " + e.getMessage();
+            out.add(new DumpItem(-1, -1, "Error", DumpReadUi.formatFailure(e.getMessage())));
+            return DumpReadUi.formatFailure(e.getMessage());
         } finally {
             try { mfc.close(); } catch (Exception ignored) {
             }
         }
 
+        boolean cancelled = cancelRead.get();
         CardProfile saved = null;
         if (hasHit(rr.keyA, rr.keyB)) {
             try {
@@ -231,10 +292,8 @@ public class MemoryDumpActivity extends AppCompatActivity {
             }
         }
 
-        String msg = "讀取完成：成功 " + okSectors + "/" + rr.sectorCount + " 扇區（keyA "
-                + keyAHits + " · keyB " + keyBHits + "）"
-                + (saved != null ? " · 已更新金鑰庫" : "");
-        return msg;
+        return DumpReadUi.formatSummary(cancelled, okSectors, rr.sectorCount,
+                keyAHits, keyBHits, saved != null);
     }
 
     private static boolean hasHit(String[] a, String[] b) {
@@ -303,6 +362,12 @@ public class MemoryDumpActivity extends AppCompatActivity {
         super.onPause();
         if (nfcAdapter != null)
             nfcAdapter.disableForegroundDispatch(this);
+    }
+
+    @Override
+    protected void onDestroy() {
+        cancelRead.set(true);
+        super.onDestroy();
     }
 
     @Override

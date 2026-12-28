@@ -184,7 +184,8 @@
                     android:textColor="@color/text_highlight"
                     android:layout_width="wrap_content" android:layout_height="wrap_content"/>
                 <TextView android:text="讀取 MIFARE Classic 卡片各扇區資料並匯出。已接入金鑰庫：金鑰庫同 UID profile 的 keyA／keyB 優先，接著其他 profile 金鑰、上一扇區成功的 key，最後是 605 常見金鑰＋內建字典＋auto_keys；每把金鑰先試 keyA 再試 keyB。
-・ 讀取在背景執行緒進行，讀取中按鈕停用防重入，完成後更新列表並以 Toast 顯示成功扇區數與 keyA／keyB 命中數
+・ 讀取在背景執行緒進行，讀取中按鈕停用防重入；讀取時顯示進度列與「讀取 Sector x/y · 金鑰 a/b」狀態，可按「取消」中止（保留已讀到的 block 與已命中金鑰，摘要顯示「已取消：成功 …」，已命中金鑰仍寫回金鑰庫），離開畫面自動取消
+・ 完成後更新列表並以 Toast 顯示「讀取完成：成功 x/y 扇區（keyA a · keyB b）」等摘要，並自動隱藏進度列／狀態文字／取消鈕
 ・ 列表每列標示「keyA 命中」或「keyB 命中」
 ・ 全部扇區讀到 → 在金鑰庫建立／更新同 UID profile 的完整 dump 與金鑰；部分扇區讀到 → 只更新讀到的金鑰與既有 dump 中已讀到的 block（不用殘缺 dump 覆蓋）"
                     android:textSize="14sp" android:textColor="@color/text_body"

@@ -71,6 +71,41 @@
 
     </LinearLayout>
 
+    <ProgressBar
+        android:id="@+id/pbDumpRead"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="4dp"
+        android:max="100"
+        android:visibility="gone"/>
+
+    <LinearLayout
+        android:orientation="horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/txtDumpReadStatus"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="準備讀取…"
+            android:textSize="12sp"
+            android:typeface="monospace"
+            android:textColor="@color/text_body"
+            android:visibility="gone"/>
+
+        <Button
+            android:id="@+id/btnDumpReadCancel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="取消"
+            android:visibility="gone"/>
+    </LinearLayout>
+
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rvDump"
         android:layout_width="match_parent"

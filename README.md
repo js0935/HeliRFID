@@ -25,7 +25,7 @@ HeliRFID 是一款為 Android 設計的 NFC／RFID 工具箱，主打 **門禁�
 - **金鑰模組**：字典測試（605 常見金鑰＋83 內建＋M1T auto_keys＋自訂 `.keys`/`.mfd`；加速、快速模式前 20 把、取消鈕、自動存金鑰庫）、金鑰庫（列表／載入／刪除／整庫 zip 匯出匯入）、金鑰恢復（字典掃描接金鑰庫／keyB／auto_keys／暴力；Nested／Darkside／hardnested 統一 DumpSync 寫回＋trailer 更新）、驗證地圖、進階金鑰檔案（Std／Extended／Hotel 模板）
 - **寫回卡片的安全流程**：差異預覽 → 確認（含 trailer 需二次確認 UID／`WRITE TRAILER`）→ 寫前備份 → 寫入＋讀回驗證 → 失敗還原；由金鑰檔案管理與 Dump 編輯器共用
 - **Dump 編輯器**：block hex＋ASCII、value block／sector trailer 解碼與權限文字、編輯 32 hex、**從金鑰庫載入**／**存回金鑰庫**、匯入匯出與寫回卡片（1K／4K）
-- **Memory Dump／NFC 寫入金鑰庫整合**：同 UID profile 金鑰優先（keyA 再 keyB）、Memory Dump 背景讀取並在完成後更新金鑰庫 dump；NFC 寫入 block 成功後更新同 UID profile dump；WriteActivity 所有寫入動作（Classic 區塊／NDEF／UL 頁面／UID clone／Block 0／NTAG 密碼・解除・鎖定・格式化）都在背景執行並共用進度列／取消鈕
+- **Memory Dump／NFC 寫入金鑰庫整合**：同 UID profile 金鑰優先（keyA 再 keyB）、Memory Dump 背景讀取＋進度列／狀態文字／取消鈕（保留已讀 block 與已命中金鑰、離開畫面自動取消），完成後更新金鑰庫 dump；NFC 寫入 block 成功後更新同 UID profile dump；WriteActivity 所有寫入動作（Classic 區塊／NDEF／UL 頁面／UID clone／Block 0／NTAG 密碼・解除・鎖定・格式化）都在背景執行並共用進度列／取消鈕
 - **HCE 標籤模擬**：將手機模擬為 NDEF Type 4 Tag（**多筆**文字／網址／電話／簡訊、外部 0xD6 寫入回寫清單）；自訂 AID／APDU 腳本（預設 `A0000002471001`，未命中回 `6D00`；行首／行尾 `#`、`//` 註解、儲存前驗證錯誤行、App 內即時測試 APDU、實機 APDU 命中紀錄與清除）
 - **標籤資訊與安全**：進階標籤資訊（TagInfo）、NTAG 密碼／簽章／原廠檢查、魔術卡偵測、標籤安全檢查
 - **App 內使用說明**：主頁「說明」依目前版本顯示完整功能、工具箱 28 項與已知限制
@@ -167,7 +167,7 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 
 **主頁入口（`MainActivity`，不受影響）**：讀取、寫入（`WriteActivity`）、記憶體 Dump、標籤資訊、工具、說明
 
-**金鑰庫整合（Memory Dump／NFC 寫入）**：`MemoryDumpActivity` 背景讀卡（按鈕停用防重入），候選金鑰順序為金鑰庫同扇區 keyA／keyB → 其他金鑰庫金鑰 → 上一扇區成功 key → 605 常見＋內建＋auto_keys（每把先試 keyA 再試 keyB、標「keyA／keyB 命中」）；全扇區讀到寫完整 dump 進金鑰庫，部分讀到只更新金鑰／既有 dump 已讀 block。`WriteActivity` 寫 block 使用同套候選金鑰（keyA 再 keyB），成功後更新同 UID profile dump 並註明「已更新金鑰庫 dump」；偵測卡片時顯示金鑰庫 UID／金鑰數／dump 大小
+**金鑰庫整合（Memory Dump／NFC 寫入）**：`MemoryDumpActivity` 背景讀卡（按鈕停用防重入；進度列＋狀態文字「讀取 Sector x/y · 金鑰 a/b」＋取消鈕，取消顯示「已取消：成功 …」並保留已讀 block 與已命中金鑰、已命中金鑰仍寫回金鑰庫，onDestroy 自動取消），候選金鑰順序為金鑰庫同扇區 keyA／keyB → 其他金鑰庫金鑰 → 上一扇區成功 key → 605 常見＋內建＋auto_keys（每把先試 keyA 再試 keyB、標「keyA／keyB 命中」）；全扇區讀到寫完整 dump 進金鑰庫，部分讀到只更新金鑰／既有 dump 已讀 block。`WriteActivity` 寫 block 使用同套候選金鑰（keyA 再 keyB），成功後更新同 UID profile dump 並註明「已更新金鑰庫 dump」；偵測卡片時顯示金鑰庫 UID／金鑰數／dump 大小
 
 **v4.4.0 起不從工具箱進入（Activity 與 manifest 都保留，可從程式或其他入口開啟）**
 
@@ -177,6 +177,11 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 ---
 
 ## 版本資訊
+
+### master（v4.15.0 之後，尚未發佈）
+
+- **MemoryDumpActivity 讀卡加入進度列、狀態文字與取消鈕（方向 AL）**：新增純邏輯 `DumpReadUi`（不 import Android）：`percent(done, total)`（total <= 0 或 done <= 0 → 0、done >= total → 100、其餘以 long 計算避免溢位）、`formatProgress(sectorIndex, sectorCount, keyTried, keyTotal)`（sectorCount <= 0 →「準備讀取…」；扇區 1 起算並夾在 1..sectorCount、keyTried 夾在 0..keyTotal、keyTotal 負數視 0；格式「讀取 Sector x/y · 金鑰 a/b」）、`formatSummary(cancelled, okSectors, sectorCount, keyAHits, keyBHits, saved)`（「已取消：成功 x/y 扇區（keyA a · keyB b）」／「讀取完成：成功 x/y 扇區（keyA a · keyB b）」，saved 時尾接「 · 已更新金鑰庫」）、`formatFailure(message)`（null／空白 →「讀取失敗: 未知錯誤」，其餘 trim 後「讀取失敗: 」＋訊息）；`activity_memory_dump.xml` 新增 `pbDumpRead`（水平進度列、預設 max 100、預設隱藏）、`txtDumpReadStatus`（12sp monospace 多行、預設「準備讀取…」、預設隱藏）、`btnDumpReadCancel`（「取消」、預設隱藏）；`MemoryDumpActivity` 的 `startRead` 重設 `cancelRead` 並在背景以 `ProgressListener` 回呼（UI 執行緒且 `!isFinishing() && !isDestroyed() && reading.get()` 才更新；進度列 max 為扇區數、progress 為已完成扇區數），節流於每扇區開始（0/N）、`tried == 1`／`tried == candidates.size()`／`tried % 8 == 0` 與命中時；取消鈕按下後設 `cancelRead`、停用按鈕並顯示「取消中…」；扇區開始前、每把認證前、每 block 讀取前檢查取消（被取消扇區不加入 `completeSectors`）；取消後仍保留已讀 block 與已命中金鑰並照常 `DumpSync.apply` 寫回金鑰庫，摘要為「已取消：成功 x/y 扇區（keyA a · keyB b）」（有寫入時加「 · 已更新金鑰庫」）；例外改用 `DumpReadUi.formatFailure`（「不支援 MIFARE Classic」與 mfc == null 文案不變）；背景 `finally` 收尾 `reading`、完成回 UI 前檢查 `isFinishing() || isDestroyed()`，`onDestroy` 設定 `cancelRead` 自動取消；新增 `DumpReadUiTest`（15）→ 測試 251 → **266 tests**
+- **文件**：`activity_help.xml` Memory Dump 章節補進度列／「讀取 Sector x/y · 金鑰 a/b」／取消（保留已讀 block 與已命中金鑰、已取消摘要、離開畫面自動取消）；`README.md` 核心功能與金鑰庫整合段補進度列／取消鈕；`docs/TESTING.md` 1.2 Memory Dump 手動驗收與測試數 266 同步；版本維持 v4.15.0（versionCode 24）；Java 157 → 158 個、測試檔 20 → 21 個
 
 ### v4.15.0 (2026-12-28) - 金鑰恢復整合金鑰庫、keyB 與 DumpSync
 
@@ -334,7 +339,7 @@ keyPassword=***
 
 ### 專案規模
 
-- Java 檔案：157 個（另 20 個單元測試檔）
+- Java 檔案：158 個（另 21 個單元測試檔）
 - Activities：96 個（manifest 宣告 95 個）
 - Services：5 個
 - Receivers/Providers：2 個（1＋1）
@@ -348,8 +353,8 @@ keyPassword=***
 
 ```bash
 export JAVA_HOME=<JDK 17>
-./gradlew test     # 251 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample /
-                   #   KeyDictionary / KeyTester / KeyCandidates / DumpSyncSingleKey / NdefCodec / ApduScript / ApduHitLog / ApduRuleStats / ProfileStore /
+./gradlew test     # 266 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample /
+                   #   KeyDictionary / KeyTester / KeyCandidates / DumpSyncSingleKey / DumpReadUi / NdefCodec / ApduScript / ApduHitLog / ApduRuleStats / ProfileStore /
                    #   ProfileArchive / WritePlan / WriteDiff / WriteBackFlow / DumpView / ToolCatalog / WriteUi）
 ```
 
@@ -363,6 +368,7 @@ export JAVA_HOME=<JDK 17>
 | `KeyTesterTest`（13） | 進度文字、舊 `KEY_ENTRIES` 表完整性；候選排序（上一扇區 key→快取→字典）、快速模式前 20 把、`promoteKey`、`runCandidates`（keyA/keyB 命中、取消、進度回呼）、`buildResultSummary`（完成／取消摘要、排序與 keyA/keyB 標記） |
 | `KeyCandidatesTest`（18） | `KeyCandidates.forSector`（金鑰庫同扇區→其他→上一扇區→base 順序、大寫去重、非法金鑰略過、hex→bytes）、方向 AI `sourceMap`（正規化並保留第一個 label、重複金鑰即使首個 label 為空也不覆蓋、非法／null 略過、labels 不足或 null 用 `""`、不改動傳入清單）、`labelFor`（命中／fallback／非法 hex／空白 label／null sources 或 fallback）、`CardProfile.updateProfileBlock` 邊界、`DumpSync`（完整 dump 建立／覆蓋、部分讀取只更新已讀 block 與金鑰、不覆蓋殘缺 dump、無金鑰不建檔、小 profile 擴充 4K） |
 | `DumpSyncSingleKeyTest`（11） | 方向 AJ 單把金鑰寫回：`trailerBlockIndex` 邊界（0→3、1→7、15→63、31→127、32→143、39→255、-1／40／極值越界→-1）、`singleKeyResult`（keyA／keyB 只設單邊、trailer clone 進 `readBlocks` 且不加入 `completeSectors`、trailer null／長度非 16 不進 readBlocks、非法 sector／sectorCount／keyHex 回 null、4K 扇區 trailer）、`DumpSync.apply` 搭配（全新 profile dump 保持 0 bytes、既有 profile 只更新 trailer block、keyB 不覆蓋既有 keyA、keyA 保留既有 keyB） |
+| `DumpReadUiTest`（15） | 方向 AL Memory Dump 讀卡進度純邏輯：`percent`（total <= 0／done <= 0 → 0、done >= total → 100、部分截斷、大數以 long 不溢位）、`formatProgress`（0 起算轉 1 起算、sectorCount <= 0「準備讀取…」、sectorIndex 越界夾住、keyTried 負數／超過 keyTotal 夾住、keyTotal 負數視 0）、`formatSummary`（完成／取消 × saved true／false 後綴「 · 已更新金鑰庫」）、`formatFailure`（null／空白 →「讀取失敗: 未知錯誤」、前後空白 trim、正常訊息） |
 | `NdefCodecTest`（10） | NDEF 多筆編解碼（TNF、語言碼、URI 前綴表）、prefs 往返 |
 | `ApduScriptTest`（26） | APDU 腳本解析、最長前綴、未命中 null、hex 工具；行尾 `#`／`//` 註解不進回應；`validate` 六類錯誤原因與行號（缺少 `=`／空前綴／前綴非 hex／前綴奇數／回應非 hex／回應奇數）、多行行號、合法腳本與 parse 行數一致；嚴格分隔（只允許空白／冒號）；`isValidApduHex`；`explainHex`（命中行號／前綴／回應、空回應、無行號舊 Entry、未命中 6D00、格式錯誤）；`Entry.line` 原始行號與舊建構子 line=0；`matchEntry`（最長前綴命中 Entry 的 line／prefix／response、短前綴、未命中／空腳本／null 回 null）
 | `ApduHitLogTest`（25） | 實機 APDU 命中紀錄純邏輯：matched／missed 儲存往返與 hex 正規化（小寫／空白／冒號轉大寫去分隔）、`fromStorage` 非法輸入（null／空／欄位不足或過多／數字格式錯／matched 非 0／1／hex 欄位非法）回 null、小寫 hex 正規化、`toStorage(null)` 空字串、`toDisplay`（命中含時間／行號／前綴／回應＋第二行 APDU、空回應「（空，僅回狀態字）」、line≤0 省略行號、未命中 6D00、null「尚無實機 APDU 紀錄」）、`formatSummary`（無紀錄／計數＋最近）、`formatTime`（指定 GMT+8／GMT 與預設時區）；方向 AE 最近 10 筆歷史：`pushEntry`（最新在 index 0、不改動傳入清單、limit 截斷最舊、`limit <= 0` 回空、`e == null` 原樣套 limit、略過 null）、`encodeHistory`／`decodeHistory`（多筆順序往返、非法／空行略過、limit 截斷、null／空字串、略過 null）、`toDisplayList`（空清單「尚無實機 APDU 紀錄」、`#N` 編號、跳過 null 且編號連續、max 截斷、max≤0 不截）、多筆 `formatSummary`（空清單／計數＋`#1` 最新、最多 10 筆）；單筆 `formatSummary` 保留「最近：」格式 |

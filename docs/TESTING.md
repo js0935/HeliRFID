@@ -1,6 +1,6 @@
 # HeliRFID v4.15.0 真機測試清單（QA）
 
-本文件是 **真機驗收** 清單：照順序打勾即可。單元測試（`./gradlew test`，251 tests）覆蓋純邏輯，
+本文件是 **真機驗收** 清單：照順序打勾即可。單元測試（`./gradlew test`，266 tests）覆蓋純邏輯，
 這裡只列 **需要實機／實卡／讀卡器** 的項目。
 
 版本：v4.15.0（`versionCode 24`），分支 `master`
@@ -31,7 +31,7 @@
 
 ```bash
 export JAVA_HOME=<JDK 17>          # JDK 21 與 Gradle 8.0 不相容
-./gradlew test                     # 251 tests, 0 failures
+./gradlew test                     # 266 tests, 0 failures
 ./gradlew assembleDebug
 ./gradlew assembleRelease          # 需 keystore.properties
 ```
@@ -59,6 +59,12 @@ export JAVA_HOME=<JDK 17>          # JDK 21 與 Gradle 8.0 不相容
 - [ ] 「**Memory Dump**」→ 進 `MemoryDumpActivity`，可讀出扇區 dump（需已知金鑰）
 - [ ] Memory Dump 有金鑰庫同 UID profile 時，優先以金鑰庫 keyA／keyB 認證（keyA 失敗再試 keyB），列描述標「keyA 命中／keyB 命中」；讀取中按鈕停用、完成後 Toast 顯示成功扇區數與金鑰命中統計
 - [ ] Memory Dump 全部扇區讀到 → 金鑰庫同 UID profile 更新完整 dump 與金鑰；只有部分扇區讀到 → 只更新讀到的金鑰與既有 dump 已讀 block（不覆蓋其他 block）
+- [ ] Memory Dump 進入即自動讀取時就顯示水平進度列、「取消」鈕與狀態文字「讀取 Sector x/y · 金鑰 a/b」（起始「準備讀取…」）
+- [ ] 讀取中進度文字遞增（每扇區開始、金鑰每 8 把或最後一把、命中時更新），進度條隨扇區推進
+- [ ] 讀取中按「取消」→ 按鈕停用並顯示「取消中…」；狀態列在最後一把金鑰後停止，Toast 顯示「已取消：成功 x/y 扇區（keyA a · keyB b）」（有寫入金鑰庫時尾接「 · 已更新金鑰庫」）
+- [ ] 取消後已讀到的列仍顯示在列表；取消不影響已命中金鑰寫入金鑰庫（回金鑰庫可見同 UID 金鑰／已讀 block 更新）
+- [ ] 正常完成顯示「讀取完成：成功 x/y 扇區（keyA a · keyB b）」（有寫入時尾接「 · 已更新金鑰庫」），進度列／狀態文字／取消鈕自動隱藏、四顆按鈕恢復可用
+- [ ] 讀取中離開畫面（返回）不閃退，背景讀取自動取消；重建進入後再讀取正常
 - [ ] 「**NFC 寫入**」→ 進 `WriteActivity`，可寫 block（需已知金鑰）；偵測到金鑰庫有同 UID profile 的卡時，狀態列顯示「金鑰庫：UID … · N 把金鑰 · dump X bytes」
 - [ ] WriteActivity 寫入 block 成功且金鑰庫有同 UID profile → 狀態列多一行「已更新金鑰庫 dump」；沒有 profile → 「金鑰庫沒有這張卡（僅寫入）」
 - [ ] 所有寫入動作（NDEF／Classic 區塊／UL 頁面／UID clone／Block 0／NTAG 密碼・解除・鎖定・格式化）都在背景執行並共用進度列／狀態文字／取消鈕；進行中其他寫入鈕停用；取消顯示「已取消（未寫入）」（write 前；格式化部分寫入時顯示「已取消（已部分寫入 N 頁，請重新讀取確認）」）；完成後按鈕恢復；未掃卡或格式錯誤仍即時 Toast
