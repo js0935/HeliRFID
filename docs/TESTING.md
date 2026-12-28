@@ -1,9 +1,9 @@
-# HeliRFID v4.5.0 真機測試清單（QA）
+# HeliRFID v4.8.0 真機測試清單（QA）
 
-本文件是 **真機驗收** 清單：照順序打勾即可。單元測試（`./gradlew test`，87 tests）覆蓋純邏輯，
+本文件是 **真機驗收** 清單：照順序打勾即可。單元測試（`./gradlew test`，123 tests）覆蓋純邏輯，
 這裡只列 **需要實機／實卡／讀卡器** 的項目。
 
-版本：v4.5.0（`versionCode 14`），分支 `master`
+版本：v4.8.0（`versionCode 17`），分支 `master`
 
 ---
 
@@ -31,7 +31,7 @@
 
 ```bash
 export JAVA_HOME=<JDK 17>          # JDK 21 與 Gradle 8.0 不相容
-./gradlew test                     # 87 tests, 0 failures
+./gradlew test                     # 123 tests, 0 failures
 ./gradlew assembleDebug
 ./gradlew assembleRelease          # 需 keystore.properties
 ```
@@ -118,8 +118,13 @@ export JAVA_HOME=<JDK 17>          # JDK 21 與 Gradle 8.0 不相容
 
 ### 3.1 字典測試（`KeyManagementActivity`）
 
+- [ ] 上方有「**快速模式（只試常見前 20 把＋上一扇區成功的 key）**」勾選框（預設不勾）
 - [ ] 按「**掃描卡片 · 字典測試（內建 80+ 金鑰）**」→ 狀態列顯示「請將 MIFARE Classic 卡片靠近手機…（內建 83 把…）」
-- [ ] 貼卡 → 顯示 `UID … · 16 扇區 / 64 block`、`找到 N/16 扇區 · 試 M 次 · X ms`，逐扇區 `S00 A=FFFFFFFFFFFF`
+- [ ] 貼卡 → 進行中顯示 `字典測試：sector x/y · 本扇區 N 把 · 累計 M 把 · 找到 K`（目前扇區與已試金鑰數）
+- [ ] 完成顯示 `UID … · 16 扇區 / 64 block`、`找到 N/16 扇區 · 試 M 次 · X ms`
+- [ ] 結果逐列 **依扇區排序**：`S00 A=FFFFFFFFFFFF（keyA 命中）`；只找到 keyB 時顯示 `S05 B=…（keyB 命中）`
+- [ ] **加速驗證**：第一扇區找到 key 後，後續同 key 扇區先命中（總嘗試次數明顯少於「扇區數 × 字典大小」）；上一扇區成功的 keyA／keyB 各自沿用
+- [ ] **快速模式**：勾選後再測 → 狀態列含「快速模式：前 20 把＋上一扇區 key」，完成第一行含「（快速模式）」；不在常見前 20 把且不同於上一扇區的 key 不會被試到
 - [ ] 結果下方出現「已存金鑰庫（UID，金鑰 N 把）」
 - [ ] 再貼同一張卡 → 先顯示「已從金鑰庫載入 N 把金鑰（UID …）」，再跑字典測試
 - [ ] 字典大小：預設 **常見金鑰 605 把（`res/raw/keys_known.txt`）＋ `KeyDictionary.builtin()` 83 把**，加上自訂與 auto_keys
@@ -147,21 +152,34 @@ export JAVA_HOME=<JDK 17>          # JDK 21 與 Gradle 8.0 不相容
 - [ ] 匯入含 `../` 路徑的惡意 zip → 被拒絕（zip-slip 防護），不寫出目錄外檔案
 - [ ] 金鑰庫檔案位置：`filesDir/profiles/<uid>.json`（`adb shell run-as com.helirfid ls files/profiles`）
 
-### 3.5 驗證地圖（`AuthMapActivity`）
+### 3.5 寫回卡片（`KeyManagementActivity`，`WritePlan`／`CardWriter`／`WriteDiff`）
 
-- [ ] 按「**掃描驗證 (靠近卡片)**」→ 顯示進度條＋「取消」鈕，狀態列 `掃描中：sector 3/16 · 已試 812 把金鑰 · 找到 1`
+> 請用可弄壞的卡；預設**不寫 sector trailer**。
+
+- [ ] 金鑰庫載入某卡 dump 後，按「**寫回卡片（金鑰庫 dump）**」→ 先顯示差異預覽（最多 20 筆 block 舊→新 hex；相同 block 不列）
+- [ ] 取消或無差異時不寫入
+- [ ] 未勾 trailer → 確認後開始寫入，流程顯示備份 → 逐 block 寫入（進度訊息＋可取消）→ 讀回驗證
+- [ ] 寫入完成顯示成功訊息；重新讀取卡片內容與 dump 一致，**sector trailer 維持原樣**
+- [ ] 勾「**包含 sector trailer**」→ 出現第二次確認，需輸入卡片 UID 或 `WRITE TRAILER` 才會繼續（輸入錯誤則不寫）
+- [ ] 寫前備份存入金鑰庫備份槽（`<uid>.backup.json`），**不會**出現在金鑰庫列表／數量、也不會被匯出 zip
+- [ ] 寫入中途按取消 → 顯示已取消／部分結果；不會彈還原
+- [ ] 故意用錯誤金鑰造成讀回驗證失敗 → 彈「要用備份還原嗎？」，按「還原」→ 用備份寫回並顯示還原結果；按「不用」→ 只顯示失敗訊息
+
+### 3.6 驗證地圖（`AuthMapActivity`）
+
+- [ ] 按「**掃描驗證 (靠近卡片)**」→ 顯示進度條＋「取消」鈕，狀態列 `掃描中：sector 3/16 · 本扇區 12 把 · 累計 812 把 · 找到 1`
 - [ ] 貼卡 → 完成後逐扇區顯示 `S00 ✓ A=FFFFFFFFFFFF B=--------`／`S05 ✗ A=-------- B=-------- （未找到）`
 - [ ] 掃描中按「**取消**」→ 顯示「已取消（已驗證 N 個扇區，已試 M 把金鑰）」＋目前結果
 - [ ] 掃描中掃描鈕／清除鈕被 disable（不能重入）
 
-### 3.6 金鑰恢復（`KeyRecoveryActivity`）
+### 3.7 金鑰恢復（`KeyRecoveryActivity`）
 
 - [ ] 進入後狀態列顯示「內建 N 組字典金鑰 + 檔案金鑰，請掃描 MIFARE Classic 卡片」（N ≈ 161 + 605 + 檔案金鑰）
 - [ ] 貼卡 → 自動字典掃描：狀態列 `進度: x/16 sectors · 已試 N 把金鑰`、進度條推進、下方逐扇區結果
 - [ ] 掃描中「**取消**」→ 狀態列「已取消（已驗證 N）」
 - [ ] 掃描中 Nested／Darkside／hardnested 按鈕被 disable
 - [ ] **Nested 攻擊**：字典已找到 ≥1 扇區後按 → 逐扇區嘗試，成功時結果多一行 `Sector x 找到金鑰（Key A）：xxxxxxxxxxxx`；按取消 → 「已取消（已驗證 N）」
-- [ ] **Darkside 攻擊**：按 → 開始收集 nonce；若出現 `RAW_UNSUPPORTED`／`NOT_VULNERABLE` 屬正常（見 3.7）
+- [ ] **Darkside 攻擊**：按 → 開始收集 nonce；若出現 `RAW_UNSUPPORTED`／`NOT_VULNERABLE` 屬正常（見 3.8）
 - [ ] **hardnested 樣本**：按 → 選一份樣本檔（格式見下）→ 狀態列顯示 uid / sector / 樣本數 / 不同 nt → 進度訊息「候選 N → parity 後 M → 交集 key K 把」→ 顯示 `key：xxxxxxxxxxxx`
 - [ ] 有貼卡時 hardnested 找到的 key 會顯示 `✓ 卡片驗證通過（Key A/B）` 或 `✗ 卡片驗證失敗`
 - [ ] hardnested 按取消 → 「已取消（已驗證 N）」
@@ -182,7 +200,7 @@ source=PN532
 - `auth=nt:ntEnc:par`：nt（4B）、ntEnc（4B）、par（1 byte；bit7..bit4 = nonce byte0..3 的 parity）
 - 至少 2 筆、不同 nt 才能收斂到唯一 key
 
-### 3.7 已知限制
+### 3.8 已知限制
 
 | 現象 | 原因 |
 |---|---|
@@ -194,11 +212,28 @@ source=PN532
 
 ---
 
-## 4. 卡片模擬（HCE）
+## 4. Dump 檢視／編輯（`DumpEditorActivity`，`DumpView`）
+
+操作：工具箱 → Dump／分析 → **Dump 編輯器**（或由金鑰庫／Memory Dump 流程帶入 dump）。
+
+- [ ] 載入一筆 MIFARE Classic 1K dump（16 扇區 / 64 block）→ 列表顯示 64 列，每列上排 `[NN] HEX ASCII`
+- [ ] **一般資料 block** 下排顯示 `C1C2C3=x,x,x 權限：…`（權限文字依 MF1S50 Table 7/8，隨 sector trailer 的 access bits 改變）
+- [ ] **value block**（例 value=1、addr=0 的 16 bytes）下排顯示 `value block：value=1 addr=0`；把補數改壞 → 顯示補數不符提示
+- [ ] **sector trailer** 列以底色標出（每 4 個 block 最後一個；4K 卡 sector 32–39 為 16 block 的最後一個）
+- [ ] trailer 列下排顯示 `Key A … GPB … Key B …`、`Access xx xx xx`（把 access bytes 的補數位改壞 → 標「補數不一致」）、`trailer 權限：…`，並列出本扇區各資料 block 的 `C1C2C3=x,x,x 權限：…`
+- [ ] 點任一 block → 編輯對話框標題 `編輯區塊 N（S 扇區）`；trailer／value block 會多一行警告提示
+- [ ] 輸入非 32 碼 hex（少於 32 碼或含 G）→ 拒絕並提示；輸入 32 碼 hex → 存檔後列表該列更新，且解碼文字同步重算
+- [ ] 改完 trailer 的 access bits 後，本扇區資料 block 的權限文字跟著更新
+- [ ] 4K dump（40 扇區 / 256 block）→ sector 32 以後的 block 編號與 trailer 高亮位置正確
+- [ ] 離開再進入／切換畫面 → 編輯結果有保留（同步 `DumpStore`）
+
+---
+
+## 5. 卡片模擬（HCE）
 
 > 先確認：設定 → NFC → 預設 NFC 服務沒有把 HCE 攔走。
 
-### 4.1 多筆 NDEF（`HceNdefEmulationActivity`）
+### 5.1 多筆 NDEF（`HceNdefEmulationActivity`）
 
 - [ ] 工具箱 → 模擬／HCE → **NDEF HCE 模擬**
 - [ ] 選「純文字」輸入 `哈囉 HeliRFID` → 按「**新增記錄**」→ 列表出現 `1. 文字：哈囉 HeliRFID`
@@ -209,14 +244,14 @@ source=PN532
 - [ ] 按「**清除**」→ 列表清空、狀態列「已清除模擬內容」
 - [ ] 按「**從 NFC 標籤讀取 NDEF**」→ 貼實體 NDEF 標籤 → 讀到的記錄加入清單並填入編輯欄
 
-### 4.2 外部寫入（0xD6 UPDATE BINARY）
+### 5.2 外部寫入（0xD6 UPDATE BINARY）
 
 - [ ] 模擬啟動中，用讀卡器／另一台手機的寫入功能寫入一筆新 NDEF（文字或網址）
 - [ ] 回到 App 模擬頁（切回前景）→ 狀態列「**已被外部寫入（MM-dd HH:mm:ss）→ 已更新記錄清單**」，列表變成剛剛寫入的內容
 - [ ] 再按「啟動模擬」→ 另一台讀取 → 讀到新內容
 - [ ] 用讀卡器（ACR122U / PN532）：`SELECT AID D2760000850101` → `READ BINARY E103`（CC）→ `READ BINARY E104`（NDEF）順序正確
 
-### 4.3 自訂 AID / APDU 腳本（`HceActivity`）
+### 5.3 自訂 AID / APDU 腳本（`HceActivity`）
 
 - [ ] 工具箱 → 模擬／HCE → **HCE 標籤模擬** → 頁面下方「自訂 AID / APDU 腳本」
 - [ ] AID 欄輸入 `A0000002471001`（或留空用預設），腳本欄輸入：
@@ -236,7 +271,7 @@ source=PN532
 - [ ] 腳本含註解 `# …` 與壞行 → 忽略不影響其他規則
 - [ ] 空回應（`00A4=`）→ 回 0 bytes（無 9000）
 
-### 4.4 已知限制
+### 5.4 已知限制
 
 | 現象 | 原因 |
 |---|---|
@@ -248,7 +283,7 @@ source=PN532
 
 ---
 
-## 5. 已知限制總表（Android 標準 NFC 堆疊）
+## 6. 已知限制總表（Android 標準 NFC 堆疊）
 
 | 限制 | 影響 | 說明 |
 |---|---|---|
@@ -259,19 +294,23 @@ source=PN532
 | HCE 自訂 AID 動態註冊可能失敗 | 卡片模擬 | 退回預設 `A0000002471001` |
 | HCE 寫入需 reader 送 `00 D6` | 卡片模擬 | 手機對手機不一定觸發 |
 | 4K 卡版面 | 金鑰／寫回 | 32+ 扇區為 16 block/扇區 |
+| 快速模式可能漏找 | 字典測試 | 只試常見前 20 把＋上一扇區成功的 key；找不到時取消勾選改跑完整字典 |
+| Dump 編輯器只解析 Classic 結構 | Dump 檢視 | value block／trailer 解碼只適用 MIFARE Classic；NTAG／DESFire 不適用 |
 
 ---
 
-## 6. 驗收回報格式
+## 7. 驗收回報格式
 
 ```
 裝置：<型號> / Android <版本>
-App：v4.5.0 (14)
+App：v4.8.0 (17)
 測試卡：<UID> / <1K|4K> / key=<已知 key>
 結果：
 - 主頁：PASS / FAIL（失敗項：…）
 - 工具箱：PASS / FAIL（…）
-- 金鑰（字典／金鑰庫／驗證地圖／恢復）：PASS / FAIL（…）
+- 金鑰（字典／快速模式／金鑰庫／驗證地圖／恢復）：PASS / FAIL（…）
+- Dump 檢視／編輯（DumpView）：PASS / FAIL（…）
+- 寫回卡片（WritePlan／CardWriter／WriteDiff）：PASS / FAIL（…）
 - 卡片模擬：PASS / FAIL（…）
 備註：<logcat / 截圖 / 失敗訊息>
 ```

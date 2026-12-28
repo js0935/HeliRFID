@@ -116,11 +116,11 @@ HeliRFID 支援 **Host Card Emulation (HCE)**，可將手機模擬為 **NDEF Typ
 
 ---
 
-## 金鑰模組（v4.7.0）
+## 金鑰模組（v4.8.0）
 
 | 工具 | 說明 |
 |---|---|
-| 字典測試（`KeyManagementActivity`） | 常見金鑰 **605 把**（`res/raw/keys_known.txt`）＋內建 83 把＋M1T `auto_keys/<uid>.key.mfd`＋自訂 MCT `.keys`／M1T `.mfd`；**測完自動存金鑰庫**、掃到同 UID 卡自動載入金鑰庫金鑰；結果匯出 `.mfd`、`.keys` |
+| 字典測試（`KeyManagementActivity`） | 常見金鑰 **605 把**（`res/raw/keys_known.txt`）＋內建 83 把＋M1T `auto_keys/<uid>.key.mfd`＋自訂 MCT `.keys`／M1T `.mfd`；**測完自動存金鑰庫**、掃到同 UID 卡自動載入金鑰庫金鑰；結果匯出 `.mfd`、`.keys`；**加速**：每扇區先試上一扇區成功的 keyA／keyB → 已找到金鑰快取 → 字典，可勾「快速模式（只試常見前 20 把＋上一扇區成功的 key）」；進度顯示 `sector x/y · 本扇區 N 把 · 累計 M 把 · 找到 K`，結果依扇區排序並標「keyA 命中／keyB 命中」 |
 | 金鑰庫（`CardProfile`／`ProfileStore`／`ProfileArchive`） | `filesDir/profiles/<uid>.json`（UID・卡型・扇區數・keyA/keyB・dump・時間戳）；「金鑰庫」列表（點載入／長按刪除）、「匯出庫」「匯入庫」整庫 zip（FileProvider 分享；同名覆蓋、壞檔略過、防 zip-slip） |
 | 驗證地圖（`AuthMapActivity`） | 逐扇區顯示 `S00 ✓ A=… B=…`（`KeyTester.test`）；**進度條＋取消鈕**，掃描中鎖按鈕 |
 | 金鑰恢復（`KeyRecoveryActivity`） | 字典掃描（進度：`sector x/y · 已試 N 把金鑰 · 找到 M`）→ **Nested 攻擊**／**Darkside 攻擊**／**hardnested 樣本**（選檔 → `HardnestedCore.solve` → 顯示 key，貼卡時驗證）；**進度條＋取消鈕**（取消顯示「已取消（已驗證 N）」）；找到的 key 自動寫入金鑰庫 |
@@ -294,7 +294,7 @@ keyPassword=***
 
 ```bash
 export JAVA_HOME=<JDK 17>
-./gradlew test     # 116 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample /
+./gradlew test     # 123 tests（Crapto1 / DarksideAttack / HardnestedCore / HardnestedSample /
                    #   KeyDictionary / KeyTester / NdefCodec / ApduScript / ProfileStore /
                    #   ProfileArchive / WritePlan / WriteDiff / DumpView）
 ```
@@ -306,7 +306,7 @@ export JAVA_HOME=<JDK 17>
 | `HardnestedCoreTest`（16） | hardnested 核心（C 版向量）：keystream、候選數、parity 過濾、候選→key、多樣本交集 |
 | `HardnestedSampleTest`（14） | 樣本 parse/serialize round-trip、壞輸入、統計 |
 | `KeyDictionaryTest`（7） | 內建字典、MCT `.keys`、M1T `.mfd`（1K/4K）、auto_keys 檔名規則、`res/raw/keys_known.txt` |
-| `KeyTesterTest`（3） | 進度文字、舊 `KEY_ENTRIES` 表完整性 |
+| `KeyTesterTest`（10） | 進度文字、舊 `KEY_ENTRIES` 表完整性；候選排序（上一扇區 key→快取→字典）、快速模式前 20 把、`promoteKey`、`runCandidates`（keyA/keyB 命中、取消、進度回呼） |
 | `NdefCodecTest`（10） | NDEF 多筆編解碼（TNF、語言碼、URI 前綴表）、prefs 往返 |
 | `ApduScriptTest`（7） | APDU 腳本解析、最長前綴、未命中 null、hex 工具 |
 | `ProfileStoreTest`（6） | `CardProfile` JSON round-trip、`ProfileStore` save/load/list/delete、備份槽 |

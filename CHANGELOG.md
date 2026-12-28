@@ -14,6 +14,16 @@
 
 ## 📅 版本歷史
 
+### [Unreleased]
+
+#### 新增
+
+- **字典測試加速（方向 K）**：`KeyTester.buildCandidates()`（上一扇區成功 key → 已找到金鑰快取 → 完整字典／快速模式前 20 把，大寫去重）、`promoteKey()`、`runCandidates()`（取消檢查／keyA・keyB 命中即停／進度回呼）、`QUICK_LIMIT = 20`；`test()` 新增 5 參數 `quickMode` 重載（保留 3／4 參數），每扇區先試上一扇區成功的 keyA／keyB，再試快取＋字典，每 16 把節流回報進度
+- **`KeyManagementActivity`**：新增「快速模式（只試常見前 20 把＋上一扇區成功的 key）」勾選；進度顯示 `sector x/y · 本扇區 N 把 · 累計 M 把 · 找到 K`；完成結果依扇區排序並標出「keyA 命中／keyB 命中」
+- **測試**：`KeyTesterTest` 3 → 10（候選排序、快速模式清單、快取、取消、進度回呼）→ 合計 **123 tests**
+
+---
+
 ### [4.8.0] - 2026-12-28 - Dump 檢視強化
 
 #### 新增
